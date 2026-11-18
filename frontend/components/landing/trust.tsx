@@ -11,8 +11,9 @@ const STATUS: Array<{ label: string; live: boolean }> = [
   { label: 'Accounts, profiles and photos', live: true },
   { label: 'Security: sessions, password changes, activity', live: true },
   { label: 'In-app notifications', live: true },
-  { label: 'Auctions and bidding', live: false },
-  { label: 'Payment verification workflow', live: false },
+  { label: 'Auctions and bidding', live: true },
+  { label: 'Telebirr payment verification by our team', live: true },
+  { label: 'Refunds, sent by hand through Telebirr', live: true },
   { label: 'Telegram Mini App', live: false },
 ];
 

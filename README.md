@@ -1,11 +1,28 @@
 # Mella
 
-Mella is an auction platform for Ethiopia. This repository contains the first release: a distinctive public site and a secure customer account area (registration, sign-in, dashboard, profile and session management). Auctions themselves are marked **Coming soon** in the UI – nothing in the product pretends otherwise.
+Mella is an auction platform for Ethiopia. Customers register for an auction, pay its registration fee through **Telebirr**, and bid once Mella's team has verified the payment by hand. There is **no payment gateway**: every incoming payment is checked manually against Mella's Telebirr statement, and every refund is transferred by a person and then recorded.
+
+This repository contains:
+
+- **Public site.** Landing page and auction catalogue.
+- **Customer area.** Account, profile and sessions; per-auction registration; submitting Telebirr transactions; live bidding; refunds; disputes.
+- **Admin workspace (`/admin`):**
+  - departments, staff, custom roles and fine-grained permissions;
+  - auction management;
+  - Telebirr payment verification;
+  - the manual refund workflow;
+  - four-eyes approvals;
+  - task assignment;
+  - dashboards and reports;
+  - an append-only audit trail.
+
+**Read [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md)** for the access-control model, separation-of-duties rules, every money workflow and the API reference.
 
 ```
 mella-fullstack/
 ├── backend/    NestJS 10 · TypeScript · Prisma · PostgreSQL   (REST API, /api/v1)
 ├── frontend/   Next.js 15 (App Router) · TypeScript · Tailwind v4 · React Hook Form + Zod
+├── docs/       ADMINISTRATION.md – RBAC, workflows, audit, API reference
 ├── docker-compose.yml
 └── .env.example            (values used by docker compose)
 ```
@@ -20,7 +37,20 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open http://localhost:3000. The backend applies database migrations on start and seeds the RBAC roles/permissions idempotently. Data lives in the `mella_pgdata` volume, avatars in `mella_uploads`.
+Open http://localhost:3000. On start, the backend applies database migrations and seeds the permission catalogue, system roles and six departments. Seeding is safe to repeat. Data lives in the `mella_pgdata` volume; avatars and auction photos live in `mella_uploads`.
+
+**Create the first super admin** once, then sign in at http://localhost:3000/admin:
+
+```bash
+docker compose exec -e SEED_ADMIN_EMAIL=you@company.et -e SEED_ADMIN_PHONE=0911000000 \
+  -e SEED_ADMIN_PASSWORD='a-long-unique-password' backend node dist/database/seed.js
+```
+
+In the admin workspace:
+
+1. Publish the official Telebirr payment instructions under **Settings**.
+2. Appoint a second super admin. Four-eyes approvals need two people.
+3. Create staff accounts and place them in departments.
 
 Serving over HTTPS? Set `APP_ORIGIN=https://your.domain` and `COOKIE_SECURE=true` in `.env`.
 
@@ -42,7 +72,7 @@ npm run start:dev               # http://localhost:4000/api/v1/health
 
 # 3. frontend (new terminal)
 cd frontend
-cp .env.example .env.local      # BACKEND_INTERNAL_URL=http://localhost:4000
+cp .env.example .env.local      # BACKEND_INTERNAL_URL=http://127.0.0.1:4000 (127.0.0.1, not localhost: Node may resolve localhost to IPv6)
 npm ci
 npm run dev                     # http://localhost:3000
 ```
@@ -51,7 +81,7 @@ The browser only ever talks to the Next.js origin. Next proxies `/api/v1/*` to t
 
 ## Environment variables
 
-Backend (`backend/.env.example`): `DATABASE_URL`, `JWT_ACCESS_SECRET` (≥ 32 chars, required – the app refuses to boot without it, and rejects placeholder values in production), `CORS_ORIGINS`, `PORT`, token/session lifetimes, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `THROTTLE_LIMIT`, `COOKIE_SECURE`, `COOKIE_SAMESITE`, `COOKIE_DOMAIN`, `TRUST_PROXY` (number of proxy hops), `UPLOAD_DIR`, `AVATAR_MAX_BYTES`.
+Backend (`backend/.env.example`): `DATABASE_URL`, `JWT_ACCESS_SECRET` (≥ 32 chars, required – the app refuses to boot without it, and rejects placeholder values in production), `CORS_ORIGINS`, `PORT`, token/session lifetimes, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `THROTTLE_LIMIT`, `COOKIE_SECURE`, `COOKIE_SAMESITE`, `COOKIE_DOMAIN`, `TRUST_PROXY` (number of proxy hops), `UPLOAD_DIR`, `AVATAR_MAX_BYTES`, `ADMIN_SESSION_HOURS` (staff session cap, default 8), `ADMIN_IDLE_MINUTES` (staff idle sign-out, default 30), `REAUTH_WINDOW_MINUTES` (how long a password re-confirmation unlocks sensitive actions, default 10), `AUCTION_IMAGE_MAX_BYTES`, `PAYMENT_MAX_AGE_DAYS` (older transfers are flagged), and `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PHONE` / `SEED_ADMIN_PASSWORD` (only for the seed script).
 Frontend (`frontend/.env.example`): `BACKEND_INTERNAL_URL`, `NEXT_PUBLIC_SUPPORT_EMAIL`.
 No real secrets are committed anywhere.
 
@@ -64,7 +94,49 @@ cd frontend && npm test             # Vitest + Testing Library
 cd frontend && npm run typecheck
 ```
 
-Backend e2e covers registration, login (email/phone/Telegram), protected routes, refresh rotation and reuse detection, lockout, profile changes, sessions, avatar upload validation and authorization/RBAC. Frontend tests cover validation schemas, the API client (single-flight refresh, no web-storage), login and register flows, the protected-route middleware and dashboard gate, and profile management.
+**Backend end-to-end tests** run against a real PostgreSQL database:
+
+- **Accounts and sessions:** registration, login by email, phone or Telegram, protected routes, refresh rotation and reuse detection, lockout, profile changes, sessions, avatar validation.
+- **Admin access control** (`admin-access.e2e-spec.ts`):
+  - tiers;
+  - department inheritance and immediate revocation;
+  - department scope limits;
+  - powers of department heads;
+  - the self-action ban;
+  - system-only permissions;
+  - separation-of-duties conflicts;
+  - re-authentication;
+  - forced password change;
+  - staff session cap and idle timeout;
+  - suspension;
+  - expiring grants;
+  - custom roles;
+  - audit immutability.
+- **Financial workflows** (`financial-workflow.e2e-spec.ts`):
+  - registration-fee verification, which is never automatic;
+  - duplicate and future-dated references;
+  - claim and assignment rules;
+  - attestations;
+  - information requests and underpayment;
+  - the rule that the verifier cannot also approve eligibility;
+  - bid validation and racing concurrent bids;
+  - immutable bids and payment history;
+  - scheduler close and finalisation;
+  - winner payment;
+  - bid void with approval;
+  - cancellation with approval, then a four-person refund ending in completion;
+  - record-level separation of duties on refunds;
+  - payment reopen with approval;
+  - dashboard visibility per permission;
+  - the CSV export.
+
+**Frontend tests** cover validation schemas, the API client (single-flight refresh, no web storage), login and register flows, the middleware for `/dashboard` and `/admin`, the dashboard gate, profile management, step-up re-authentication with retry, the payment-submission rules and the admin permission gate.
+
+The frontend test tooling (jsdom 31) needs **Node 22.22 or later**. On an older Node, run the tests in a container:
+
+```bash
+docker run --rm -v "$PWD/frontend:/src:ro" node:22-bookworm-slim sh -c "cp -r /src /app && cd /app && rm -rf node_modules && npm ci && npm test"
+```
 
 ## API (all under `/api/v1`)
 
@@ -75,6 +147,9 @@ Backend e2e covers registration, login (email/phone/Telegram), protected routes,
 | Sessions | `GET sessions` · `DELETE sessions/:id` · `POST sessions/revoke-others` |
 | Notifications | `GET notifications` · `POST notifications/:id/read` · `POST notifications/read-all` |
 | Activity | `GET activity` |
+| Auctions (public / customer) | `GET auctions` · `GET auctions/:id` · `GET auctions/:id/bids` · `POST auctions/:id/register` · `POST auctions/:id/bids` · `GET me/registrations` · `GET me/auctions/:id` |
+| Payments & refunds (customer) | `GET/POST me/payments` · `PATCH me/payments/:id` · `GET/POST me/refunds` · `GET/POST me/disputes` · `GET payments/instructions` |
+| Admin | `admin/*` – staff, roles, departments, auctions, registrations, payments, refunds, approvals, disputes, tasks, customers, reports, audit log, settings. Every route is listed with its required permission in [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md#9-api-reference). |
 | Health | `GET health` · `GET health/ready` |
 
 ## Authentication design
@@ -86,14 +161,20 @@ Backend e2e covers registration, login (email/phone/Telegram), protected routes,
 - **Passwords**: Argon2id. **Sensitive changes** (email, phone, password) require the current password; a password change signs out other devices.
 - **CSRF**: SameSite=Lax cookies plus an Origin check on state-changing requests.
 - **Hardening**: Helmet, strict CORS, global DTO validation (whitelist + forbid unknown), uniform error envelope, structured JSON logs that never include passwords or tokens, avatar uploads validated by magic bytes with server-generated filenames and authenticated reads.
-- **RBAC foundation**: `SUPER_ADMIN`, `ADMIN`, `FINANCE_OFFICER`, `SUPPORT_AGENT`, `CUSTOMER` roles with permissions; `@Roles()` / `@RequirePermissions()` decorators and a global roles guard.
+- **RBAC.** Tiers (`SUPER_ADMIN`, `ADMIN`, `STAFF`, `CUSTOMER`), custom roles, departments, and time-limited direct grants. Effective permissions are recomputed on every request. The guard decorators are `@StaffOnly()`, `@RequirePermissions()`, `@RequireAnyPermission()` and `@RecentAuth()`.
+- **Admin sessions.** Capped at 8 hours with a 30-minute idle timeout. Sensitive actions need a fresh password confirmation, and staff are forced to change their password at first sign-in.
+- **Money and bidding integrity.** Each Telebirr reference can be used once. Bids, payment and refund history, task history and the audit log are append-only (database triggers). Approved payments and completed refunds are frozen. Bidding is serialised with row locks. Separation of duties and four-eyes approvals apply throughout; see [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md).
 
 ## Known trade-offs and limitations
 
 - **User enumeration on registration**: the form reports "an account with this email/phone already exists" because that is better UX than silence. Login and lookup responses are uniform. If this matters to you, switch registration to an email-verification flow.
 - **Email/phone verification**: changes are protected by re-entering the password; sending verification codes needs an email/SMS provider, which is deliberately not hard-wired. Accounts show a "Not verified" badge until you add one.
 - **Legal pages** (`/terms`, `/privacy`) are early-access drafts and must be reviewed by counsel before launch. `support@mella.example` is a placeholder – set `SUPPORT_EMAIL`.
-- Auctions, bidding and payments are not part of this release and are labelled as coming soon.
+- **Payments are manual by design.** There is no gateway or Telebirr API. Nothing is approved and no money is sent automatically. The provider registry (`backend/src/payments/providers.ts`) is the extension point for Chapa or a Telebirr API later.
+- **Bidding updates by polling.** Live pages refresh every 5 seconds; there is no WebSocket push yet.
+- **Bid times.** A bid placed in the last moments does not extend the auction (no anti-sniping). The scheduler closes auctions within 30 seconds of their end time, and bids after the end time are refused.
+- **Uploads on local disk.** Auction photos and avatars are stored on the local disk volume. Use shared storage if you run several backend instances.
+- **Landing-page launch copy.** The hero and FAQ still say "first auctions soon". Update them when you go live.
 
 ## Troubleshooting
 

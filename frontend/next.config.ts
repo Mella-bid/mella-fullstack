@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const isProd = process.env.NODE_ENV === 'production';
 // Where the Next.js server reaches the API. In Docker this is the backend service name.
-const backend = (process.env.BACKEND_INTERNAL_URL ?? 'http://localhost:4000').replace(/\/$/, '');
+const backend = (process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4000').replace(/\/$/, '');
 
 /**
  * The browser only ever talks to this origin. /api/v1/* is proxied to the NestJS API, so the

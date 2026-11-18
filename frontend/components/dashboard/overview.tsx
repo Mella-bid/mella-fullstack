@@ -9,11 +9,14 @@ import { activityLabel, SECURITY_ACTIONS } from '@/lib/activity-labels';
 import { cn, firstName, formatDate, timeAgo } from '@/lib/utils';
 import { activityService } from '@/services/activity';
 import { notificationsService } from '@/services/notifications';
+import { auctionsService } from '@/services/auctions';
+import { StatusBadge } from '@/components/ui/status';
 
 export function Overview() {
   const { user } = useAuth();
   const activity = useFetch(() => activityService.list(1, 5));
   const notes = useFetch(() => notificationsService.list(1, 3));
+  const regs = useFetch(() => auctionsService.myRegistrations());
   if (!user) return null;
 
   const checklist = [
@@ -30,7 +33,7 @@ export function Overview() {
         <div className="relative">
           <h1 id="welcome-title" className="display-wide text-3xl font-extrabold leading-tight sm:text-4xl">Welcome back, {firstName(user.fullName)}</h1>
           <p className="mt-2 max-w-lg text-blue-100">
-            {user.lastLoginAt ? `Your last sign-in before this was on ${formatDate(user.lastLoginAt, true)}.` : 'Your account is ready.'} Set up your profile now so you&rsquo;re ready when the first auction opens.
+            {user.lastLoginAt ? `Your last sign-in before this was on ${formatDate(user.lastLoginAt, true)}.` : 'Your account is ready.'} Browse the open auctions or check on the ones you have joined.
           </p>
         </div>
       </section>
@@ -75,10 +78,25 @@ export function Overview() {
       </div>
 
       <Card>
-        <CardHeader title="Your auctions" />
-        <EmptyState icon={<Gavel className="size-7" aria-hidden />} title="No auctions yet">
-          Auctions open soon. When the first one is ready, you&rsquo;ll see it here and get a notification.
-        </EmptyState>
+        <CardHeader title="Your auctions" action={<Link href="/dashboard/auctions" className="text-sm font-semibold text-blue-700 hover:underline">{regs.data?.length ? 'View all' : 'Browse auctions'}</Link>} />
+        {regs.loading && !regs.data ? <div className="p-5"><Skeleton className="h-14" /></div>
+          : !regs.data?.length ? (
+            <EmptyState icon={<Gavel className="size-7" aria-hidden />} title="No auctions yet">
+              Register for a lot, pay its fee through Telebirr and bid once you are approved.
+            </EmptyState>
+          ) : (
+            <ul className="divide-y divide-line">
+              {regs.data.slice(0, 4).map((r) => (
+                <li key={r.id}>
+                  <Link href={`/dashboard/auctions/${r.auction.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-paper sm:px-6">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{r.auction.title}</span>
+                    <StatusBadge status={r.status} />
+                    <ArrowRight className="size-4 text-ink-muted" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">

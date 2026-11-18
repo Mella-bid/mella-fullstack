@@ -7,6 +7,7 @@ import { Logo } from '@/components/brand/logo';
 import { buttonStyles } from '@/components/ui/button';
 
 const LINKS = [
+  { href: '/auctions', label: 'Auctions' },
   { href: '/#how', label: 'How it works' },
   { href: '/#goal', label: 'Try the numbers' },
   { href: '/#why', label: 'Why Mella' },

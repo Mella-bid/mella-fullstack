@@ -4,7 +4,7 @@ import type { User } from '@/types';
 export const makeUser = (over: Partial<User> = {}): User => ({
   id: 'u1', fullName: 'Muluken Bekele', email: 'muluken@example.com', phone: '+251912345678', telegramUsername: null,
   status: 'ACTIVE', emailVerified: false, phoneVerified: false, roles: ['CUSTOMER'], avatarUrl: null,
-  createdAt: '2026-11-18T08:00:00.000Z', lastLoginAt: null, passwordChangedAt: '2026-11-18T08:00:00.000Z', ...over,
+  createdAt: '2026-11-18T08:00:00.000Z', lastLoginAt: null, passwordChangedAt: '2026-11-18T08:00:00.000Z', mustChangePassword: false, isStaff: false, ...over,
 });
 
 export const router = { replace: vi.fn(), push: vi.fn(), prefetch: vi.fn(), back: vi.fn(), refresh: vi.fn() };

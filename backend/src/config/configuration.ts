@@ -18,6 +18,14 @@ export interface AppConfig {
   loginMaxAttempts: number;
   loginLockMinutes: number;
   throttleLimit: number;
+  /** Staff sessions: hard maximum lifetime and idle timeout. */
+  adminSessionHours: number;
+  adminIdleMinutes: number;
+  /** How long a password re-confirmation unlocks sensitive admin actions. */
+  reauthWindowMinutes: number;
+  auctionImageMaxBytes: number;
+  /** Telebirr transfers older than this are flagged as suspicious when submitted. */
+  paymentMaxAgeDays: number;
 }
 
 export const CONFIG = 'MELLA_CONFIG';
@@ -66,6 +74,11 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     loginMaxAttempts: num(env.LOGIN_MAX_ATTEMPTS, 5),
     loginLockMinutes: num(env.LOGIN_LOCK_MINUTES, 15),
     throttleLimit: num(env.THROTTLE_LIMIT, 120),
+    adminSessionHours: num(env.ADMIN_SESSION_HOURS, 8),
+    adminIdleMinutes: num(env.ADMIN_IDLE_MINUTES, 30),
+    reauthWindowMinutes: num(env.REAUTH_WINDOW_MINUTES, 10),
+    auctionImageMaxBytes: num(env.AUCTION_IMAGE_MAX_BYTES, 5 * 1024 * 1024),
+    paymentMaxAgeDays: num(env.PAYMENT_MAX_AGE_DAYS, 14),
   };
 }
 
