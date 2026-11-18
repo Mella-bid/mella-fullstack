@@ -1,0 +1,115 @@
+import { Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service';
+import { AppConfig, CONFIG } from '../config/configuration';
+import { generateOpaqueToken, sha256 } from '../common/utils/crypto';
+import { describeDevice, RequestContext } from '../common/utils/request-context';
+import { ActivityService } from '../activity/activity.service';
+import { NotificationsService } from '../notifications/notifications.service';
+
+/** A token reused this soon after rotation is treated as a multi-tab race, not theft. */
+const REUSE_GRACE_MS = 10_000;
+
+@Injectable()
+export class SessionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(CONFIG) private readonly config: AppConfig,
+    private readonly activity: ActivityService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  private sessionLifetimeMs(rememberMe: boolean) {
+    return rememberMe ? this.config.rememberSessionDays * 86_400_000 : this.config.defaultSessionHours * 3_600_000;
+  }
+
+  /** Starts a new signed-in device and returns its first (raw) refresh token. */
+  async create(userId: string, ctx: RequestContext, rememberMe: boolean) {
+    const expiresAt = new Date(Date.now() + this.sessionLifetimeMs(rememberMe));
+    const raw = generateOpaqueToken();
+    const session = await this.prisma.session.create({
+      data: {
+        userId,
+        rememberMe,
+        expiresAt,
+        ipAddress: ctx.ip,
+        userAgent: ctx.userAgent,
+        deviceLabel: describeDevice(ctx.userAgent),
+        refreshTokens: { create: { tokenHash: sha256(raw), expiresAt } },
+      },
+    });
+    return { session, refreshToken: raw };
+  }
+
+  /**
+   * Refresh-token rotation. Each token works exactly once. Replaying an already-used
+   * token (outside a short grace window) revokes the whole session.
+   */
+  async rotate(rawToken: string, ctx: RequestContext) {
+    const invalid = () => new UnauthorizedException({ message: 'Your session has expired. Please sign in again.', code: 'SESSION_EXPIRED' });
+    const token = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(rawToken) }, include: { session: true } });
+    if (!token) throw invalid();
+
+    const { session } = token;
+    const now = new Date();
+    if (session.revokedAt || session.expiresAt <= now || token.revokedAt || token.expiresAt <= now) throw invalid();
+
+    if (token.usedAt) {
+      if (now.getTime() - token.usedAt.getTime() > REUSE_GRACE_MS) {
+        await this.revoke(session.id, 'token_reuse');
+        await this.activity.log(session.userId, 'TOKEN_REUSE_DETECTED', ctx, { sessionId: session.id });
+        await this.notifications.create(
+          session.userId, 'SECURITY', 'A signed-in device was removed',
+          'We detected an old sign-in token being reused, so we signed that device out for your safety. If this was not you, change your password.',
+        );
+      }
+      throw invalid();
+    }
+
+    const nextRaw = generateOpaqueToken();
+    const claimed = await this.prisma.$transaction(async (tx) => {
+      const res = await tx.refreshToken.updateMany({ where: { id: token.id, usedAt: null }, data: { usedAt: now } });
+      if (res.count === 0) return false; // lost a race with a concurrent refresh
+      const next = await tx.refreshToken.create({ data: { sessionId: session.id, tokenHash: sha256(nextRaw), expiresAt: session.expiresAt } });
+      await tx.refreshToken.update({ where: { id: token.id }, data: { replacedById: next.id } });
+      await tx.session.update({ where: { id: session.id }, data: { lastUsedAt: now, ipAddress: ctx.ip, userAgent: ctx.userAgent, deviceLabel: describeDevice(ctx.userAgent) } });
+      return true;
+    });
+    if (!claimed) throw invalid();
+    return { session, refreshToken: nextRaw };
+  }
+
+  revoke(sessionId: string, reason: string) {
+    return this.prisma.session.updateMany({ where: { id: sessionId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: reason } });
+  }
+
+  async list(userId: string, currentSessionId: string) {
+    const rows = await this.prisma.session.findMany({
+      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { lastUsedAt: 'desc' },
+      select: { id: true, deviceLabel: true, ipAddress: true, createdAt: true, lastUsedAt: true, expiresAt: true, rememberMe: true },
+    });
+    return rows.map((s) => ({ ...s, current: s.id === currentSessionId }));
+  }
+
+  async revokeOne(userId: string, sessionId: string, ctx: RequestContext) {
+    const res = await this.prisma.session.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'user_revoked' } });
+    if (res.count === 0) throw new NotFoundException('Session not found.');
+    await this.activity.log(userId, 'SESSION_REVOKED', ctx, { sessionId });
+    return { ok: true };
+  }
+
+  async revokeOthers(userId: string, currentSessionId: string, ctx: RequestContext, reason = 'user_revoked_others') {
+    const res = await this.prisma.session.updateMany({
+      where: { userId, id: { not: currentSessionId }, revokedAt: null },
+      data: { revokedAt: new Date(), revokedReason: reason },
+    });
+    if (res.count > 0) await this.activity.log(userId, 'OTHER_SESSIONS_REVOKED', ctx, { count: res.count });
+    return { revoked: res.count };
+  }
+
+  /** Housekeeping: drop expired sessions/tokens older than 7 days. */
+  async purgeExpired() {
+    const cutoff = new Date(Date.now() - 7 * 86_400_000);
+    return this.prisma.session.deleteMany({ where: { expiresAt: { lt: cutoff } } });
+  }
+}

@@ -1,0 +1,78 @@
+export interface AppConfig {
+  nodeEnv: string;
+  isProd: boolean;
+  isTest: boolean;
+  port: number;
+  databaseUrl: string;
+  jwtAccessSecret: string;
+  accessTokenTtlSeconds: number;
+  rememberSessionDays: number;
+  defaultSessionHours: number;
+  corsOrigins: string[];
+  cookieDomain?: string;
+  cookieSecure: boolean;
+  cookieSameSite: 'lax' | 'strict' | 'none';
+  trustProxy: number;
+  uploadDir: string;
+  avatarMaxBytes: number;
+  loginMaxAttempts: number;
+  loginLockMinutes: number;
+  throttleLimit: number;
+}
+
+export const CONFIG = 'MELLA_CONFIG';
+
+const num = (v: string | undefined, d: number) => {
+  const n = Number(v);
+  return v !== undefined && v !== '' && Number.isFinite(n) ? n : d;
+};
+
+export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const nodeEnv = env.NODE_ENV ?? 'development';
+  const isProd = nodeEnv === 'production';
+  const secret = env.JWT_ACCESS_SECRET ?? '';
+  const problems: string[] = [];
+
+  if (!env.DATABASE_URL) problems.push('DATABASE_URL is required');
+  if (secret.length < 32) problems.push('JWT_ACCESS_SECRET must be at least 32 characters');
+  if (isProd && /change-?me|example|placeholder/i.test(secret)) {
+    problems.push('JWT_ACCESS_SECRET still looks like a placeholder – generate a real one');
+  }
+  if (problems.length) {
+    throw new Error(`Invalid environment configuration:\n - ${problems.join('\n - ')}`);
+  }
+
+  const sameSite = (env.COOKIE_SAMESITE ?? 'lax') as 'lax' | 'strict' | 'none';
+  return {
+    nodeEnv,
+    isProd,
+    isTest: nodeEnv === 'test',
+    port: num(env.PORT, 4000),
+    databaseUrl: env.DATABASE_URL!,
+    jwtAccessSecret: secret,
+    accessTokenTtlSeconds: num(env.ACCESS_TOKEN_TTL_SECONDS, 900),
+    rememberSessionDays: num(env.REMEMBER_SESSION_DAYS, 30),
+    defaultSessionHours: num(env.DEFAULT_SESSION_HOURS, 24),
+    corsOrigins: (env.CORS_ORIGINS ?? 'http://localhost:3000')
+      .split(',')
+      .map((o) => o.trim().replace(/\/$/, ''))
+      .filter(Boolean),
+    cookieDomain: env.COOKIE_DOMAIN || undefined,
+    cookieSecure: env.COOKIE_SECURE !== undefined && env.COOKIE_SECURE !== '' ? env.COOKIE_SECURE === 'true' : isProd,
+    cookieSameSite: sameSite,
+    trustProxy: parseTrustProxy(env.TRUST_PROXY),
+    uploadDir: env.UPLOAD_DIR ?? './uploads',
+    avatarMaxBytes: num(env.AVATAR_MAX_BYTES, 2 * 1024 * 1024),
+    loginMaxAttempts: num(env.LOGIN_MAX_ATTEMPTS, 5),
+    loginLockMinutes: num(env.LOGIN_LOCK_MINUTES, 15),
+    throttleLimit: num(env.THROTTLE_LIMIT, 120),
+  };
+}
+
+/** TRUST_PROXY = number of reverse-proxy hops to trust ("true" is treated as 1, unset/"false" as 0). */
+function parseTrustProxy(raw: string | undefined): number {
+  if (!raw || raw === 'false') return 0;
+  if (raw === 'true') return 1;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 10 ? n : 0;
+}

@@ -1,0 +1,20 @@
+import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
+import { ApiError } from './api';
+
+/** Copies API field errors onto the form. Returns true when at least one field was set. */
+export function applyApiErrors<T extends FieldValues>(
+  error: unknown,
+  setError: UseFormSetError<T>,
+  fieldMap: Record<string, Path<T>> = {},
+): boolean {
+  if (!(error instanceof ApiError) || !error.fieldErrors) return false;
+  let any = false;
+  for (const [field, messages] of Object.entries(error.fieldErrors)) {
+    const target = (fieldMap[field] ?? field) as Path<T>;
+    setError(target, { type: 'server', message: messages[0] });
+    any = true;
+  }
+  return any;
+}
+
+export const errorMessage = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');

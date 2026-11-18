@@ -1,0 +1,113 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/anybody/standard.css';
+@import '@fontsource-variable/instrument-sans/index.css';
+@import '@fontsource-variable/noto-sans-ethiopic/index.css';
+
+/*
+  Mella design tokens.
+  Blue is the brand voice, marigold is the gavel-strike accent, coral flags urgency, leaf confirms.
+  Text is deep indigo rather than black so the whole system stays in one colour family.
+*/
+@theme {
+  --color-blue-50: #eef0ff;
+  --color-blue-100: #e0e4ff;
+  --color-blue-200: #c4cbff;
+  --color-blue-300: #9ba6ff;
+  --color-blue-400: #6b78f5;
+  --color-blue-500: #4553ec;
+  --color-blue-600: #3341e5;
+  --color-blue-700: #2733c4;
+  --color-blue-800: #212a9c;
+  --color-blue-900: #1c2378;
+
+  --color-indigo-ink: #171b4a;
+  --color-indigo-deep: #10143a;
+  --color-ink-soft: #4b5080;
+  --color-ink-muted: #6c7197;
+
+  --color-paper: #f3f4fa;
+  --color-paper-deep: #e8eaf6;
+  --color-line: #dcdff0;
+  --color-line-strong: #c3c8e3;
+
+  --color-marigold-300: #ffd75e;
+  --color-marigold-400: #ffc21a;
+  --color-marigold-500: #f2a900;
+  --color-coral-50: #fff0ed;
+  --color-coral-500: #e8523f;
+  --color-coral-700: #b83a2a;
+  --color-leaf-50: #e8f6ee;
+  --color-leaf-500: #0f8a52;
+  --color-leaf-700: #0a6a3f;
+
+  --font-display: 'Anybody Variable', 'Noto Sans Ethiopic Variable', system-ui, sans-serif;
+  --font-sans: 'Instrument Sans Variable', 'Noto Sans Ethiopic Variable', system-ui, sans-serif;
+  --font-ethiopic: 'Noto Sans Ethiopic Variable', system-ui, sans-serif;
+
+  --radius-ticket: 1.25rem;
+  --shadow-ticket: 0 1px 0 rgb(23 27 74 / 0.06), 0 18px 40px -18px rgb(23 27 74 / 0.35);
+  --shadow-pop: 0 10px 30px -12px rgb(23 27 74 / 0.28);
+
+  --animate-settle: settle 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-fill: fill 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s both;
+  --animate-rise: rise 0.28s ease-out both;
+
+  @keyframes settle {
+    0% { opacity: 0; transform: translateY(-36px) rotate(-6deg); }
+    60% { opacity: 1; transform: translateY(5px) rotate(-1.2deg); }
+    100% { opacity: 1; transform: translateY(0) rotate(-2deg); }
+  }
+  @keyframes fill {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 5.5rem; -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--color-paper);
+    color: var(--color-indigo-ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  ::selection { background: var(--color-marigold-300); color: var(--color-indigo-deep); }
+  :focus-visible { outline: 3px solid var(--color-blue-500); outline-offset: 2px; border-radius: 6px; }
+  button, [role='button'], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  /* Notched "registration ticket" edge: two semicircular bites at a chosen height. */
+  .ticket {
+    --notch: 14px;
+    --notch-y: 62%;
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at 0 var(--notch-y), #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--notch-y), #0000 98%, #000) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at 0 var(--notch-y), #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--notch-y), #0000 98%, #000) right / 51% 100% no-repeat;
+  }
+  .display-wide { font-variation-settings: 'wdth' 110; font-stretch: 110%; }
+  .display-tight { font-variation-settings: 'wdth' 75; font-stretch: 75%; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .prose-legal h2 { font-size: 1.35rem; margin-top: 2.25rem; margin-bottom: 0.5rem; font-weight: 700; }
+  .prose-legal p, .prose-legal li { color: var(--color-ink-soft); }
+  .prose-legal ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0 1rem; }
+  .prose-legal p { margin: 0.5rem 0; max-width: 68ch; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; transition-duration: 0.001ms !important; }
+}
