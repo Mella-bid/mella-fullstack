@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, CheckCheck, ShieldAlert, Sparkles, UserRound } from 'lucide-react';
+import { Bell, CheckCheck, Gavel, Receipt, RotateCcw, ShieldAlert, Sparkles, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { Pagination } from '@/components/dashboard/pagination';
@@ -15,7 +15,7 @@ import { notificationsService } from '@/services/notifications';
 import type { NotificationItem } from '@/types';
 
 const LIMIT = 10;
-const ICONS = { WELCOME: Sparkles, SECURITY: ShieldAlert, ACCOUNT: UserRound, SYSTEM: Bell } as const;
+const ICONS = { WELCOME: Sparkles, SECURITY: ShieldAlert, ACCOUNT: UserRound, SYSTEM: Bell, AUCTION: Gavel, PAYMENT: Receipt, REFUND: RotateCcw } as const;
 
 export function NotificationsView() {
   const [page, setPage] = useState(1);
@@ -40,7 +40,7 @@ export function NotificationsView() {
     <>
       <PageHeader
         title="Notifications"
-        description="Updates about your account and, soon, your auctions."
+        description="Updates about your account, auctions, payments and refunds."
         action={data && data.unreadCount > 0 ? <Button variant="secondary" size="sm" onClick={markAll} loading={busy} leadingIcon={<CheckCheck className="size-4" aria-hidden />}>Mark all as read</Button> : undefined}
       />
       <Card>

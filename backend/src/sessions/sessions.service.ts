@@ -18,13 +18,21 @@ export class SessionsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  private sessionLifetimeMs(rememberMe: boolean) {
+  private sessionLifetimeMs(rememberMe: boolean, isStaff: boolean) {
+    // Staff sessions are short-lived whatever the "remember me" choice: admin access is never left open for days.
+    if (isStaff) return this.config.adminSessionHours * 3_600_000;
     return rememberMe ? this.config.rememberSessionDays * 86_400_000 : this.config.defaultSessionHours * 3_600_000;
+  }
+
+  private async isStaff(userId: string) {
+    return (await this.prisma.userRole.count({ where: { userId, role: { level: { not: 'CUSTOMER' } } } })) > 0;
   }
 
   /** Starts a new signed-in device and returns its first (raw) refresh token. */
   async create(userId: string, ctx: RequestContext, rememberMe: boolean) {
-    const expiresAt = new Date(Date.now() + this.sessionLifetimeMs(rememberMe));
+    const isStaff = await this.isStaff(userId);
+    if (isStaff) rememberMe = false;
+    const expiresAt = new Date(Date.now() + this.sessionLifetimeMs(rememberMe, isStaff));
     const raw = generateOpaqueToken();
     const session = await this.prisma.session.create({
       data: {
@@ -52,6 +60,10 @@ export class SessionsService {
     const { session } = token;
     const now = new Date();
     if (session.revokedAt || session.expiresAt <= now || token.revokedAt || token.expiresAt <= now) throw invalid();
+    if (now.getTime() - session.lastUsedAt.getTime() > this.config.adminIdleMinutes * 60_000 && (await this.isStaff(session.userId))) {
+      await this.revoke(session.id, 'idle_timeout');
+      throw invalid();
+    }
 
     if (token.usedAt) {
       if (now.getTime() - token.usedAt.getTime() > REUSE_GRACE_MS) {
@@ -76,6 +88,11 @@ export class SessionsService {
     });
     if (!claimed) throw invalid();
     return { session, refreshToken: nextRaw };
+  }
+
+  /** Records a password re-confirmation, unlocking sensitive admin actions for the re-auth window. */
+  markReauthenticated(sessionId: string) {
+    return this.prisma.session.update({ where: { id: sessionId }, data: { reauthAt: new Date(), lastUsedAt: new Date() } });
   }
 
   revoke(sessionId: string, reason: string) {

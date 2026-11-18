@@ -6,7 +6,12 @@ const req = (path: string, cookie?: string) =>
   new NextRequest(`http://localhost:3000${path}`, cookie ? { headers: { cookie } } : undefined);
 
 describe('protected route middleware', () => {
-  it('only guards the dashboard', () => expect(config.matcher).toEqual(['/dashboard/:path*']));
+  it('guards the dashboard and the admin workspace', () => expect(config.matcher).toEqual(['/dashboard/:path*', '/admin/:path*']));
+
+  it('redirects anonymous visitors away from the admin workspace', () => {
+    const res = middleware(req('/admin/payments'));
+    expect(new URL(res.headers.get('location')!).searchParams.get('next')).toBe('/admin/payments');
+  });
 
   it('redirects anonymous visitors to /login with a next parameter', () => {
     const res = middleware(req('/dashboard/settings/profile?tab=1'));

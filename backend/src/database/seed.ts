@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { loadConfiguration } from '../config/configuration';
 import { createPrismaClient } from './prisma.service';
 import { ROLES, seedRbac } from './rbac';
+import { normalizeEmail, normalizePhone } from '../common/utils/normalize';
 
 /**
  * Optional bootstrap: creates a first SUPER_ADMIN when SEED_ADMIN_EMAIL,
@@ -21,17 +22,18 @@ async function main() {
       console.log('Roles seeded. Set SEED_ADMIN_EMAIL, SEED_ADMIN_PHONE and SEED_ADMIN_PASSWORD to also create an admin.');
       return;
     }
-    if (await prisma.user.findUnique({ where: { email: email.toLowerCase() } })) {
+    if (password.length < 12) throw new Error('SEED_ADMIN_PASSWORD must be at least 12 characters.');
+    if (await prisma.user.findUnique({ where: { email: normalizeEmail(email) } })) {
       console.log('Admin already exists – nothing to do.');
       return;
     }
     const role = await prisma.role.findUniqueOrThrow({ where: { name: ROLES.SUPER_ADMIN } });
     await prisma.user.create({
       data: {
-        email: email.toLowerCase(),
-        phone,
+        email: normalizeEmail(email),
+        phone: normalizePhone(phone),
         fullName: 'Mella Administrator',
-        passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+        passwordHash: await argon2.hash(password, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 }),
         termsAcceptedAt: new Date(),
         profile: { create: {} },
         roles: { create: { roleId: role.id } },

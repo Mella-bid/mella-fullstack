@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, History, LayoutDashboard, LogOut, Menu, Settings, X } from 'lucide-react';
+import { Bell, Gavel, History, LayoutDashboard, LogOut, Menu, Receipt, RotateCcw, Settings, ShieldHalf, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -14,6 +14,9 @@ export const NOTIFICATIONS_CHANGED = 'mella:notifications-changed';
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, match: (p: string) => p === '/dashboard' },
+  { href: '/dashboard/auctions', label: 'Auctions', icon: Gavel, match: (p: string) => p.startsWith('/dashboard/auctions') },
+  { href: '/dashboard/payments', label: 'Payments', icon: Receipt, match: (p: string) => p.startsWith('/dashboard/payments') },
+  { href: '/dashboard/refunds', label: 'Refunds', icon: RotateCcw, match: (p: string) => p.startsWith('/dashboard/refunds') },
   { href: '/dashboard/notifications', label: 'Notifications', icon: Bell, match: (p: string) => p.startsWith('/dashboard/notifications') },
   { href: '/dashboard/activity', label: 'Activity', icon: History, match: (p: string) => p.startsWith('/dashboard/activity') },
   { href: '/dashboard/settings/profile', label: 'Settings', icon: Settings, match: (p: string) => p.startsWith('/dashboard/settings') },
@@ -95,6 +98,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </ul>
       </nav>
       <div className="border-t border-line p-3">
+        {user.isStaff && (
+          <Link href="/admin" className="mb-2 flex items-center gap-3 rounded-xl bg-indigo-ink px-3.5 py-2.5 text-[0.95rem] font-semibold text-white hover:bg-indigo-deep">
+            <ShieldHalf className="size-5" aria-hidden />Admin workspace
+          </Link>
+        )}
         <div className="flex items-center gap-3 rounded-xl px-2 py-2">
           <Avatar name={user.fullName} src={user.avatarUrl} size={40} />
           <div className="min-w-0 flex-1">
@@ -137,7 +145,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main id="main" className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 lg:py-12">{children}</main>
+        <main id="main" className={cn('mx-auto w-full px-4 py-8 sm:px-8 lg:py-12', pathname.startsWith('/dashboard/auctions/') ? 'max-w-7xl' : 'max-w-5xl')}>{children}</main>
       </div>
     </div>
   );

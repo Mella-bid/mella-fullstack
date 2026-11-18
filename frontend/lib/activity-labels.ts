@@ -15,6 +15,13 @@ const LABELS: Record<string, string> = {
   SESSION_REVOKED: 'A device was signed out',
   OTHER_SESSIONS_REVOKED: 'Other devices were signed out',
   ACCOUNT_LOCKED: 'Sign-in paused after failed attempts',
+  AUCTION_REGISTERED: 'Registered for an auction',
+  AUCTION_REGISTRATION_WITHDRAWN: 'Withdrew from an auction',
+  PAYMENT_SUBMITTED: 'Submitted a Telebirr payment',
+  PAYMENT_UPDATED: 'Updated payment details',
+  BID_PLACED: 'Placed a bid',
+  REFUND_REQUESTED: 'Requested a refund',
+  DISPUTE_OPENED: 'Reported a bidding problem',
 };
 
 export const activityLabel = (action: string) => LABELS[action] ?? action.replace(/_/g, ' ').toLowerCase();

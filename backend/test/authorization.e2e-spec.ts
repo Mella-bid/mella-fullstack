@@ -6,7 +6,7 @@ import { createTestApp, registerAndSignIn, resetDb, TestApp } from './helpers';
 @Controller({ path: 'probe', version: '1' })
 class ProbeController {
   @Get('admin') @Roles('ADMIN', 'SUPER_ADMIN') admin() { return { ok: true }; }
-  @Get('manage-users') @RequirePermissions('users.manage') manageUsers() { return { ok: true }; }
+  @Get('manage-staff') @RequirePermissions('staff.read') manageUsers() { return { ok: true }; }
   @Get('anyone') anyone() { return { ok: true }; }
 }
 
@@ -23,7 +23,7 @@ describe('Authorization / RBAC (e2e)', () => {
 
   it('seeds the platform roles and permissions on startup', async () => {
     const roles = await t.prisma.role.findMany({ select: { name: true } });
-    expect(roles.map((r) => r.name).sort()).toEqual(['ADMIN', 'CUSTOMER', 'FINANCE_OFFICER', 'SUPER_ADMIN', 'SUPPORT_AGENT']);
+    expect(roles.filter((r) => ['ADMIN', 'CUSTOMER', 'STAFF', 'SUPER_ADMIN'].includes(r.name)).length).toBe(4);
   });
 
   it('gives every new account the CUSTOMER role only', async () => {
@@ -34,7 +34,7 @@ describe('Authorization / RBAC (e2e)', () => {
 
   it('rejects anonymous users with 401', async () => {
     await t.agent().get('/api/v1/probe/admin').expect(401);
-    await t.agent().get('/api/v1/probe/manage-users').expect(401);
+    await t.agent().get('/api/v1/probe/manage-staff').expect(401);
   });
 
   it('rejects customers with 403 on role- and permission-protected routes', async () => {
@@ -42,21 +42,21 @@ describe('Authorization / RBAC (e2e)', () => {
     await agent.get('/api/v1/probe/anyone').expect(200);
     const res = await agent.get('/api/v1/probe/admin').expect(403);
     expect(res.body.message).toBe('You do not have access to this resource.');
-    await agent.get('/api/v1/probe/manage-users').expect(403);
+    await agent.get('/api/v1/probe/manage-staff').expect(403);
   });
 
   it('allows an ADMIN through role and permission checks', async () => {
     const { agent, user } = await registerAndSignIn(t);
     await grant(user.id, 'ADMIN');
     await agent.get('/api/v1/probe/admin').expect(200);
-    await agent.get('/api/v1/probe/manage-users').expect(200);
+    await agent.get('/api/v1/probe/manage-staff').expect(200);
   });
 
-  it('enforces permissions separately from roles (SUPPORT_AGENT lacks users.manage)', async () => {
+  it('enforces permissions separately from roles (STAFF lacks staff.read)', async () => {
     const { agent, user } = await registerAndSignIn(t);
-    await grant(user.id, 'SUPPORT_AGENT');
+    await grant(user.id, 'STAFF');
     await agent.get('/api/v1/probe/admin').expect(403);
-    await agent.get('/api/v1/probe/manage-users').expect(403);
+    await agent.get('/api/v1/probe/manage-staff').expect(403);
   });
 
   it('cannot self-assign roles through any public endpoint', async () => {

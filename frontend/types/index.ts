@@ -12,6 +12,9 @@ export interface User {
   createdAt: string;
   lastLoginAt: string | null;
   passwordChangedAt: string;
+  mustChangePassword?: boolean;
+  /** Holds a staff, admin or super admin role (opens the admin workspace). */
+  isStaff?: boolean;
 }
 
 export interface SessionInfo {
@@ -27,7 +30,7 @@ export interface SessionInfo {
 
 export interface NotificationItem {
   id: string;
-  type: 'WELCOME' | 'SECURITY' | 'ACCOUNT' | 'SYSTEM';
+  type: 'WELCOME' | 'SECURITY' | 'ACCOUNT' | 'SYSTEM' | 'AUCTION' | 'PAYMENT' | 'REFUND';
   title: string;
   body: string;
   readAt: string | null;

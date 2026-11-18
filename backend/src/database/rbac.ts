@@ -1,43 +1,50 @@
 import { PrismaClient } from '@prisma/client';
+import { DEPARTMENTS, PERMISSIONS, ROLE_NAMES, SYSTEM_ROLES } from '../access/catalog';
 
-export const ROLES = {
-  SUPER_ADMIN: 'SUPER_ADMIN',
-  ADMIN: 'ADMIN',
-  FINANCE_OFFICER: 'FINANCE_OFFICER',
-  SUPPORT_AGENT: 'SUPPORT_AGENT',
-  CUSTOMER: 'CUSTOMER',
-} as const;
+/** Kept for existing imports: the system role names. */
+export const ROLES = ROLE_NAMES;
 
-const PERMISSION_DESCRIPTIONS: Record<string, string> = {
-  'users.read': 'View user accounts',
-  'users.manage': 'Suspend, reactivate and edit user accounts',
-  'roles.manage': 'Assign and revoke roles',
-  'audit.read': 'Read account activity logs',
-  'notifications.broadcast': 'Send notifications to many users',
-};
-
-const ROLE_DEFS: Record<string, { description: string; permissions: string[] }> = {
-  SUPER_ADMIN: { description: 'Full platform control', permissions: ['users.read', 'users.manage', 'roles.manage', 'audit.read', 'notifications.broadcast'] },
-  ADMIN: { description: 'Day-to-day platform administration', permissions: ['users.read', 'users.manage', 'audit.read', 'notifications.broadcast'] },
-  FINANCE_OFFICER: { description: 'Verifies and reconciles payments', permissions: ['users.read'] },
-  SUPPORT_AGENT: { description: 'Helps customers with their accounts', permissions: ['users.read'] },
-  CUSTOMER: { description: 'Registered customer', permissions: [] },
-};
-
-/** Idempotent: runs on every API start so a fresh database always has its roles. */
+/**
+ * Idempotent: runs on every API start so a fresh database always has its permission catalogue,
+ * system roles and departments.
+ *  - System roles are reset to exactly the catalogue's permissions (they are not editable).
+ *  - Departments receive their default permissions only when first created, so later changes made
+ *    by a super admin are never overwritten.
+ *  - Permissions removed from the catalogue are deleted (with their grants).
+ */
 export async function seedRbac(prisma: PrismaClient) {
-  for (const [key, description] of Object.entries(PERMISSION_DESCRIPTIONS)) {
-    await prisma.permission.upsert({ where: { key }, update: { description }, create: { key, description } });
+  for (const p of PERMISSIONS) {
+    await prisma.permission.upsert({
+      where: { key: p.key },
+      update: { description: p.description, domain: p.domain, sensitive: !!p.sensitive },
+      create: { key: p.key, description: p.description, domain: p.domain, sensitive: !!p.sensitive },
+    });
   }
-  for (const [name, def] of Object.entries(ROLE_DEFS)) {
-    const role = await prisma.role.upsert({ where: { name }, update: { description: def.description }, create: { name, description: def.description } });
-    for (const key of def.permissions) {
-      const permission = await prisma.permission.findUniqueOrThrow({ where: { key } });
-      await prisma.rolePermission.upsert({
-        where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
-        update: {},
-        create: { roleId: role.id, permissionId: permission.id },
-      });
+  await prisma.permission.deleteMany({ where: { key: { notIn: PERMISSIONS.map((p) => p.key) } } });
+  const perms = new Map((await prisma.permission.findMany()).map((p) => [p.key, p.id]));
+
+  for (const def of SYSTEM_ROLES) {
+    const role = await prisma.role.upsert({
+      where: { name: def.name },
+      update: { description: def.description, level: def.level, isSystem: true },
+      create: { name: def.name, description: def.description, level: def.level, isSystem: true },
+    });
+    const wanted = def.permissions.map((k) => perms.get(k)!).filter(Boolean);
+    await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permissionId: { notIn: wanted } } });
+    await prisma.rolePermission.createMany({ data: wanted.map((permissionId) => ({ roleId: role.id, permissionId })), skipDuplicates: true });
+  }
+
+  for (const d of DEPARTMENTS) {
+    const existing = await prisma.department.findUnique({ where: { key: d.key } });
+    if (existing) {
+      await prisma.department.update({ where: { id: existing.id }, data: { isSystem: true } });
+      continue;
     }
+    await prisma.department.create({
+      data: {
+        key: d.key, name: d.name, description: d.description, isSystem: true,
+        permissions: { create: d.defaults.map((k) => ({ permissionId: perms.get(k)! })) },
+      },
+    });
   }
 }

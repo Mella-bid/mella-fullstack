@@ -1,0 +1,110 @@
+'use client';
+
+import { CalendarClock, ImageOff, MapPin, Tag } from 'lucide-react';
+import { useState } from 'react';
+import { Card, CardHeader } from '@/components/ui/primitives';
+import { StatusBadge } from '@/components/ui/status';
+import { CONDITIONS, etb } from '@/lib/format';
+import { cn, formatDate } from '@/lib/utils';
+import type { PublicAuction, PublicBid } from '@/types/admin';
+import { GoalBar, timingLine } from './auction-card';
+
+/** Gallery + key facts shared by the public auction page and the customer's auction room. */
+export function AuctionShowcase({ a }: { a: PublicAuction }) {
+  const images = a.images ?? [];
+  const [active, setActive] = useState(0);
+  const nextMin = a.currentBidAmount ? Number(a.currentBidAmount) + Number(a.minIncrement) : Number(a.startingBid);
+
+  return (
+    <div className="space-y-6">
+      <div className="overflow-hidden rounded-[1.25rem] border border-line bg-white">
+        <div className="relative aspect-[16/10] bg-paper-deep">
+          {images[active]
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={images[active]} alt={`${a.title}, photo ${active + 1} of ${images.length}`} className="size-full object-contain" />
+            : <div className="grid size-full place-items-center text-ink-muted"><ImageOff className="size-10" aria-hidden /></div>}
+        </div>
+        {images.length > 1 && (
+          <ul className="flex gap-2 overflow-x-auto border-t border-line p-3" aria-label="Photos">
+            {images.map((src, i) => (
+              <li key={src}>
+                <button type="button" onClick={() => setActive(i)} aria-label={`Show photo ${i + 1}`} aria-pressed={i === active}
+                  className={cn('block size-16 overflow-hidden rounded-lg border-2', i === active ? 'border-blue-600' : 'border-transparent opacity-75 hover:opacity-100')}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt="" className="size-full object-cover" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={a.status} />
+          {a.category && <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700"><Tag className="size-3.5" aria-hidden />{a.category.name}</span>}
+          <span className="text-xs font-semibold text-ink-muted">{CONDITIONS[a.condition]}</span>
+          {a.location && <span className="inline-flex items-center gap-1 text-xs text-ink-muted"><MapPin className="size-3.5" aria-hidden />{a.location}</span>}
+        </div>
+        <h1 className="display-wide mt-3 text-3xl font-extrabold leading-tight sm:text-4xl">{a.title}</h1>
+        <p className="mt-2 max-w-2xl text-lg text-ink-soft">{a.summary}</p>
+      </div>
+
+      {a.status === 'CANCELLED' && a.cancelReason && (
+        <div role="status" className="rounded-xl border border-coral-500/30 bg-coral-50 p-4 text-sm text-coral-700"><p className="font-bold">This auction was cancelled.</p><p className="mt-0.5">{a.cancelReason} Every verified registration fee is refunded.</p></div>
+      )}
+
+      <div className="ticket rounded-[1.25rem] bg-indigo-ink p-5 text-white sm:p-6" style={{ ['--notch-y' as string]: '50%' }}>
+        <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
+          <div><dt className="text-xs text-blue-200">{a.currentBidAmount ? 'Current bid' : 'Starting bid'}</dt><dd className="display-wide mt-1 font-display text-xl font-extrabold tabular sm:text-2xl">{etb(a.currentBidAmount ?? a.startingBid)}</dd></div>
+          <div><dt className="text-xs text-blue-200">{a.status === 'COMPLETED' ? 'Winning bid' : 'Next bid from'}</dt><dd className="mt-1 text-lg font-bold tabular">{a.status === 'COMPLETED' ? etb(a.winningAmount) : etb(nextMin)}</dd></div>
+          <div><dt className="text-xs text-blue-200">Registration fee</dt><dd className="mt-1 text-lg font-bold tabular text-marigold-300">{etb(a.registrationFee)}</dd></div>
+          <div><dt className="text-xs text-blue-200">Bids</dt><dd className="mt-1 text-lg font-bold tabular">{a.bidCount}</dd></div>
+        </dl>
+        <div className="mt-5 [&_*]:!text-blue-100"><GoalBar confirmed={a.confirmedRegistrations} goal={a.registrationGoal} /></div>
+        <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-blue-100">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-white"><CalendarClock className="size-4" aria-hidden />{timingLine(a)}</span>
+          <span>Opens {formatDate(a.startsAt, true)}</span>
+          <span>Closes {formatDate(a.endsAt, true)}</span>
+          {a.registrationClosesAt && <span>Registration closes {formatDate(a.registrationClosesAt, true)}</span>}
+        </p>
+      </div>
+
+      {a.description && (
+        <Card>
+          <CardHeader title="About this item" />
+          <div className="space-y-5 p-5 sm:p-6">
+            <p className="whitespace-pre-line text-ink-soft">{a.description}</p>
+            {!!a.specifications?.length && (
+              <dl className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+                {a.specifications.map((s) => (
+                  <div key={s.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 px-4 py-2.5 text-sm">
+                    <dt className="font-semibold text-ink-soft">{s.label}</dt><dd className="font-medium">{s.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+export function BidHistory({ bids, highlight }: { bids: PublicBid[]; highlight?: string | null }) {
+  if (!bids.length) return <p className="px-5 py-8 text-center text-sm text-ink-muted sm:px-6">No bids yet. The first valid bid starts at the starting price.</p>;
+  return (
+    <ol className="divide-y divide-line" aria-label="Bidding history, newest first">
+      {bids.map((b, i) => (
+        <li key={b.id} className={cn('flex items-center gap-3 px-5 py-3 sm:px-6', b.voided && 'opacity-55')}>
+          <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg text-xs font-bold tabular', i === 0 && !b.voided ? 'bg-marigold-400 text-indigo-deep' : 'bg-paper-deep text-ink-soft')}>#{b.sequence}</span>
+          <div className="min-w-0 flex-1">
+            <p className={cn('text-sm font-bold tabular', b.voided && 'line-through')}>{etb(b.amount)}</p>
+            <p className="text-xs text-ink-muted">{b.bidder}{highlight && b.bidder === highlight ? ' (you)' : ''}{b.voided ? ' · voided after review' : ''}</p>
+          </div>
+          <time dateTime={b.createdAt} className="text-xs text-ink-muted tabular">{new Date(b.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
+        </li>
+      ))}
+    </ol>
+  );
+}

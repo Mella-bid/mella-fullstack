@@ -14,6 +14,12 @@ import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { ProfileModule } from './profile/profile.module';
 import { HealthModule } from './health/health.module';
+import { AccessModule } from './access/access.module';
+import { ApprovalsModule } from './approvals/approvals.module';
+import { SettingsModule } from './settings/settings.module';
+import { PaymentsModule } from './payments/payments.module';
+import { AuctionsModule } from './auctions/auctions.module';
+import { OperationsModule } from './operations/operations.module';
 
 @Module({
   imports: [
@@ -27,6 +33,12 @@ import { HealthModule } from './health/health.module';
     }),
     DatabaseModule,
     CommonModule,
+    AccessModule,
+    ApprovalsModule,
+    SettingsModule,
+    PaymentsModule,
+    AuctionsModule,
+    OperationsModule,
     UsersModule,
     ActivityModule,
     NotificationsModule,
