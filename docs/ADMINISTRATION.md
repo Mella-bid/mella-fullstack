@@ -113,7 +113,7 @@ No single person may hold both permissions in either pair below, wherever each p
 | Workflow | Rule |
 | --- | --- |
 | Payments | A verifier must claim a payment before deciding it, and only the assigned verifier can decide. Nobody verifies their own payment. A reopened payment must be verified by someone other than the original verifier. |
-| Eligibility | The person who verified the registration fee cannot also approve that customer's bidding eligibility (`SOD_SAME_PERSON`). |
+| Eligibility | Only for lots marked *Require manual eligibility review*: the person who verified the registration fee cannot also approve that customer's bidding eligibility (`SOD_SAME_PERSON`). On ordinary lots, the verified fee approves the bidder automatically. |
 | Refunds | Reviewer ≠ approver. The requester (for a staff-opened refund) cannot review or approve it. Approver ≠ processor. Processor ≠ the person who confirms the transfer. Nobody acts on a refund of their own money. |
 | Disputes | Only the assigned handler resolves a dispute, unless an admin with `disputes.manage` steps in. |
 | Approvals | The requester can never decide their own request (`SELF_APPROVAL`). |
@@ -132,23 +132,32 @@ Some operations are recorded as a pending `ApprovalRequest` and only run when a 
 
 ## 3. Registration fees and Telebirr verification
 
-Each auction has its own **registration fee** and **registration goal**. A customer registers for an auction, pays the fee through Telebirr, and then submits proof of the transfer.
+Each auction has its own **registration fee** and **registration goal**. For the customer it takes three steps:
 
-There is no payment gateway. **A submitted transaction number never approves anything by itself.**
+1. On the auction page, pay through Telebirr and submit the transaction number. Submitting registers them.
+2. Finance verifies the transfer.
+3. The customer can bid.
+
+There is no payment gateway. **A submitted transaction number never approves anything by itself**: a finance officer must verify it.
 
 ```
-Customer registers ─► registration PENDING_PAYMENT (free auctions skip straight to PAYMENT_VERIFIED)
-       │
-       ▼ submits reference, sender phone, amount, transfer date
+Customer submits the payment form ─► registration PENDING_PAYMENT + payment PENDING_VERIFICATION
+       │  (reference, sender phone, amount, transfer date)
 Payment PENDING_VERIFICATION ──claim──► UNDER_REVIEW (assigned to one verifier)
        ▲                                   │ approve (three attestations + note)
-       │ customer replies                  ├────────► APPROVED ─► registration PAYMENT_VERIFIED
+       │ customer replies                  ├────────► APPROVED ─► registration APPROVED → may bid (automatic)
        └──── INFO_REQUIRED ◄── request-info ┤
                                            └─ reject ─► REJECTED (customer may submit a different transfer)
-
-Registration PAYMENT_VERIFIED ──(another person, registrations.approve)──► APPROVED → may bid
-                                                                       └─► REJECTED → verified fee opened for refund
 ```
+
+**Automatic approval.** When the fee is verified, the registration goes straight to `APPROVED`. The audit log records this as `registration.auto_approved`, with the verifier as the actor. Free auctions approve the moment the customer joins.
+
+**Exceptions, which go to `PAYMENT_VERIFIED` and wait for the Registration team:**
+
+- the auction is marked **Require manual eligibility review**. This per-auction switch is off by default and locks once anyone registers. Use it for very high-value or restricted lots;
+- the customer's account is not active, for example suspended.
+
+**Revoking a bidder.** A Registration officer (`registrations.approve`) can revoke an approved bidder before they place any bid. A reason is required. The customer is notified, their verified fee is opened for refund, and the audit log records `registration.revoked`. If they have already bid, their bids must be voided first, which needs four-eyes approval.
 
 **Stored for every payment:** customer, category, expected amount, submitted amount, the Telebirr reference (normalised and upper-cased), sender phone, transfer date, submission date, status, assigned verifier, decision and notes. Every step is also kept in an append-only `PaymentEvent` history.
 

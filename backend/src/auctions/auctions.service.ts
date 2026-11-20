@@ -17,7 +17,7 @@ type Db = PrismaService | Prisma.TransactionClient;
 const MAX_IMAGES = 12;
 /** Registrations that count toward an auction's goal: the fee has been verified. */
 export const CONFIRMED_REGISTRATION = { in: ['PAYMENT_VERIFIED', 'APPROVED'] as ('PAYMENT_VERIFIED' | 'APPROVED')[] };
-const MONEY_FIELDS = ['startingBid', 'minIncrement', 'registrationFee', 'registrationGoal'] as const;
+const MONEY_FIELDS = ['startingBid', 'minIncrement', 'registrationFee', 'registrationGoal', 'requireEligibilityReview'] as const;
 const SCHEDULE_FIELDS = ['startsAt', 'endsAt', 'registrationClosesAt'] as const;
 
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'category';
@@ -129,6 +129,7 @@ export class AuctionsService implements OnModuleInit {
           condition: dto.condition ?? 'USED_GOOD', specifications: (dto.specifications ?? []) as unknown as Prisma.InputJsonValue, location: dto.location ?? null,
           startingBid: dto.startingBid!, minIncrement: dto.minIncrement!, registrationFee: dto.registrationFee!, registrationGoal: dto.registrationGoal!,
           registrationClosesAt: dto.registrationClosesAt ?? null, startsAt: dto.startsAt!, endsAt: dto.endsAt!, createdById: actor.id,
+          requireEligibilityReview: dto.requireEligibilityReview ?? false,
         },
       });
       await this.audit.record(actor, { action: 'auction.created', entityType: 'Auction', entityId: a.id, departmentKey: 'AUCTIONS', after: a }, tx);

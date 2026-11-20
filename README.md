@@ -1,6 +1,6 @@
 # Mella
 
-Mella is an auction platform for Ethiopia. Customers register for an auction, pay its registration fee through **Telebirr**, and bid once Mella's team has verified the payment by hand. There is **no payment gateway**: every incoming payment is checked manually against Mella's Telebirr statement, and every refund is transferred by a person and then recorded.
+Mella is an auction platform for Ethiopia. Customers pay an auction's registration fee through **Telebirr** and submit the transaction number, which registers them. As soon as Mella's finance team has verified the payment by hand, they can bid; there is no separate approval step, except for lots marked for manual review. There is **no payment gateway**: every incoming payment is checked manually against Mella's Telebirr statement, and every refund is transferred by a person and then recorded.
 
 This repository contains:
 

@@ -21,20 +21,22 @@ import type { Payment, PublicAuction, Standing } from '@/types/admin';
 import { AuctionShowcase, BidHistory } from './auction-showcase';
 import { PaymentForm, TelebirrInstructions } from './payment-form';
 
-const STEPS = ['Register', 'Pay the fee', 'Verification', 'Eligibility', 'Bid'];
+/** Most lots: register & pay -> verification -> bid. Lots needing a manual review add an eligibility step. */
+const stepsFor = (review: boolean) => (review ? ['Register & pay', 'Verification', 'Eligibility', 'Bid'] : ['Register & pay', 'Verification', 'Bid']);
 
-function stepIndex(s: Standing): number {
+function stepIndex(s: Standing, review: boolean): number {
   const r = s.registration;
   if (!r || r.status === 'WITHDRAWN') return 0;
-  if (r.status === 'PENDING_PAYMENT') return r.payments.some((p) => p.status !== 'REJECTED') ? 2 : 1;
-  if (r.status === 'PAYMENT_VERIFIED') return 3;
-  return 4;
+  if (r.status === 'PENDING_PAYMENT') return r.payments.some((p) => p.status !== 'REJECTED') ? 1 : 0;
+  if (r.status === 'PAYMENT_VERIFIED') return review ? 2 : 1;
+  return review ? 3 : 2;
 }
 
-function Stepper({ current }: { current: number }) {
+function Stepper({ current, review }: { current: number; review: boolean }) {
+  const steps = stepsFor(review);
   return (
-    <ol className="grid grid-cols-5 gap-1.5" aria-label="Your progress">
-      {STEPS.map((label, i) => (
+    <ol className={cn('grid gap-1.5', steps.length === 4 ? 'grid-cols-4' : 'grid-cols-3')} aria-label="Your progress">
+      {steps.map((label, i) => (
         <li key={label} className="text-center" aria-current={i === current ? 'step' : undefined}>
           <span className={cn('mx-auto grid size-7 place-items-center rounded-full text-xs font-bold', i < current ? 'bg-leaf-500 text-white' : i === current ? 'bg-blue-600 text-white ring-4 ring-blue-100' : 'bg-paper-deep text-ink-muted')}>
             {i < current ? <Check className="size-3.5" aria-hidden /> : i + 1}
@@ -59,7 +61,7 @@ function PaymentStatusNote({ p }: { p: Payment }) {
   return (
     <div className="rounded-xl border border-line bg-paper p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2"><StatusBadge status={p.status} context="payment" /><span className="font-mono text-xs">{p.reference}</span></div>
-      <p className="mt-2 text-ink-soft">{p.status === 'APPROVED' ? 'Verified by our finance team.' : 'A finance officer is checking this transfer against Mella’s Telebirr statement. You will get a notification when it is done.'}</p>
+      <p className="mt-2 text-ink-soft">{p.status === 'APPROVED' ? 'Verified by our finance team.' : 'A finance officer is checking this transfer against Mella’s Telebirr statement, usually within a few working hours. You will get a notification as soon as it is verified.'}</p>
     </div>
   );
 }
@@ -173,10 +175,17 @@ export function AuctionRoom({ id }: { id: string }) {
   const canRegister = ['PUBLISHED', 'LIVE', 'PAUSED'].includes(a.status) && (!reg || reg.status === 'WITHDRAWN');
   const myAlias = reg ? `Bidder ${reg.bidderNumber}` : null;
 
+  const free = Number(a.registrationFee) <= 0;
+  const review = !!a.requireEligibilityReview;
   async function doRegister() {
     setBusy(true);
-    try { await auctionsService.register(id); toast.success('You are registered. Next, pay the fee.'); refresh(); }
+    try { await auctionsService.register(id); toast.success(free && !review ? 'You are registered and can bid when bidding opens.' : 'You are registered.'); refresh(); }
     catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+  }
+  /** Registers on the fly so customers pay and register in one step. */
+  async function ensureRegistration() {
+    const r = await auctionsService.register(id);
+    return r.id;
   }
   async function withdraw() {
     setBusy(true);
@@ -187,11 +196,19 @@ export function AuctionRoom({ id }: { id: string }) {
   let panel: React.ReactNode;
   if (user?.isStaff) {
     panel = <p className="text-sm text-ink-soft">Staff accounts cannot take part in auctions.</p>;
-  } else if (canRegister) {
+  } else if (canRegister && free) {
     panel = (
       <div className="space-y-4">
-        <p className="text-sm text-ink-soft">Register to receive the official Telebirr payment details for the {etb(a.registrationFee)} fee.</p>
-        <Button size="lg" className="w-full" onClick={doRegister} loading={busy}>Register for this auction</Button>
+        <p className="text-sm text-ink-soft">Entry to this auction is free.{review ? ' Our team will confirm your eligibility.' : ' You can bid as soon as bidding opens.'}</p>
+        <Button size="lg" className="w-full" onClick={doRegister} loading={busy}>Join this auction</Button>
+      </div>
+    );
+  } else if (canRegister) {
+    panel = (
+      <div className="space-y-5">
+        <p className="text-sm text-ink-soft">Pay the {etb(a.registrationFee)} registration fee through Telebirr, then submit the transaction number below. That registers you &mdash; {review ? 'our team then confirms your eligibility.' : 'once our finance team verifies the transfer, you can bid.'}</p>
+        <TelebirrInstructions amount={a.registrationFee} />
+        <PaymentForm category="REGISTRATION_FEE" beforeSubmit={ensureRegistration} amount={a.registrationFee} onSubmitted={refresh} submitLabel="Register and submit payment" />
       </div>
     );
   } else if (!reg) {
@@ -241,7 +258,7 @@ export function AuctionRoom({ id }: { id: string }) {
           <Card>
             <CardHeader title="Your participation" description={reg && reg.status !== 'WITHDRAWN' ? `You are ${myAlias} in this auction` : undefined} />
             <div className="space-y-5 p-5 sm:p-6">
-              {!user?.isStaff && <Stepper current={stepIndex(s)} />}
+              {!user?.isStaff && <Stepper current={stepIndex(s, review)} review={review} />}
               {panel}
             </div>
           </Card>

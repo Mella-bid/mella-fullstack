@@ -19,7 +19,7 @@ export interface PublicAuction {
   id: string; title: string; summary: string; status: AuctionStatus; condition: ItemCondition; location: string | null;
   category: { id: string; name: string } | null;
   startingBid: Money; minIncrement: Money; registrationFee: Money; registrationGoal: number;
-  registrationClosesAt: string | null; startsAt: string; endsAt: string;
+  registrationClosesAt: string | null; startsAt: string; endsAt: string; requireEligibilityReview?: boolean;
   currentBidAmount: Money | null; bidCount: number; confirmedRegistrations: number; winningAmount: Money | null;
   coverImageUrl: string | null;
   description?: string; specifications?: Spec[]; images?: string[]; cancelReason?: string | null;

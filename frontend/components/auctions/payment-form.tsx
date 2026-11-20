@@ -60,10 +60,13 @@ interface Props {
   auctionId?: string;
   amount: string;
   onSubmitted: () => void;
+  /** Runs first and returns the registration id (used to register and pay in one step). */
+  beforeSubmit?: () => Promise<string>;
+  submitLabel?: string;
 }
 
 /** Submits a Telebirr transaction for manual verification. Submitting never confirms a payment by itself. */
-export function PaymentForm({ category, registrationId, auctionId, amount, onSubmitted }: Props) {
+export function PaymentForm({ category, registrationId, auctionId, amount, onSubmitted, beforeSubmit, submitLabel = 'Submit for verification' }: Props) {
   const { user } = useAuth();
   const toast = useToast();
   const [formError, setFormError] = useState<string | null>(null);
@@ -74,14 +77,22 @@ export function PaymentForm({ category, registrationId, auctionId, amount, onSub
 
   async function onSubmit(v: PaymentValues) {
     setFormError(null);
+    let regId = registrationId;
+    try {
+      if (beforeSubmit) regId = await beforeSubmit();
+    } catch (e) { setFormError(errorMessage(e)); return; }
     try {
       await paymentsService.submit({
-        category, registrationId, auctionId, reference: v.reference, senderPhone: normalizePhone(v.senderPhone), amount: v.amount,
+        category, registrationId: regId, auctionId, reference: v.reference, senderPhone: normalizePhone(v.senderPhone), amount: v.amount,
         transactionDate: new Date(v.transactionDate).toISOString(), note: v.note || undefined,
       });
       toast.success('Payment submitted. Our finance team will verify it.');
       onSubmitted();
-    } catch (e) { if (!applyApiErrors(e, setError, { submittedAmount: 'amount' })) setFormError(errorMessage(e)); }
+    } catch (e) {
+      if (!applyApiErrors(e, setError, { submittedAmount: 'amount' })) setFormError(errorMessage(e));
+      // Registered but the payment was refused: refresh so the page shows the registration.
+      if (beforeSubmit) onSubmitted();
+    }
   }
 
   return (
@@ -95,7 +106,7 @@ export function PaymentForm({ category, registrationId, auctionId, amount, onSub
       <Field label="Date and time of the transfer" type="datetime-local" error={errors.transactionDate?.message} {...register('transactionDate')} />
       <TextareaField label="Note for our finance team" optional rows={2} error={errors.note?.message} {...register('note')} />
       <p className="flex items-start gap-2 rounded-lg bg-paper px-3 py-2 text-xs text-ink-soft"><Info className="mt-0.5 size-3.5 shrink-0 text-blue-600" aria-hidden />Submitting this form does not confirm your payment. A person checks every transfer against Mella’s Telebirr statement. Each transaction number can only be used once.</p>
-      <Button type="submit" loading={isSubmitting} className="w-full sm:w-auto">Submit for verification</Button>
+      <Button type="submit" loading={isSubmitting} className="w-full sm:w-auto">{submitLabel}</Button>
     </form>
   );
 }

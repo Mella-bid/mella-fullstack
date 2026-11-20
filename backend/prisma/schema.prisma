@@ -516,6 +516,9 @@ model Auction {
   registrationFee       Decimal       @db.Decimal(14, 2)
   registrationGoal      Int
   registrationClosesAt  DateTime?
+  // Off (default): a verified registration fee approves the bidder automatically.
+  // On: a Registration officer must also approve bidding eligibility (special lots).
+  requireEligibilityReview Boolean    @default(false)
   startsAt              DateTime
   endsAt                DateTime
   status                AuctionStatus @default(DRAFT)
