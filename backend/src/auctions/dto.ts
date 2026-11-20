@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize, IsArray, IsDate, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, IsArray, IsBoolean, IsDate, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { ItemCondition } from '@prisma/client';
 import { IsBirr, Note, ToDate } from '../common/admin-dto';
@@ -26,6 +26,7 @@ export class AuctionInputDto {
   @IsOptional() @IsBirr(0) registrationFee?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100_000) registrationGoal?: number;
   @IsOptional() @ToDate() @IsDate() registrationClosesAt?: Date | null;
+  @IsOptional() @IsBoolean() requireEligibilityReview?: boolean;
   @IsOptional() @ToDate() @IsDate() startsAt?: Date;
   @IsOptional() @ToDate() @IsDate() endsAt?: Date;
 }

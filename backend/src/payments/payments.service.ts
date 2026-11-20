@@ -315,8 +315,22 @@ export class PaymentsService implements OnModuleInit {
           await this.refunds.openSystemRefund(tx, u, 'AUCTION_CANCELLED', `Fee verified after “${p.auction.title}” was cancelled`, actor.id);
           message += ' The auction was cancelled, so a refund has been opened for you.';
         } else if (reg.status === 'PENDING_PAYMENT') {
-          await tx.auctionRegistration.update({ where: { id: reg.id }, data: { status: 'PAYMENT_VERIFIED' } });
-          message += ' Your bidding eligibility is now being reviewed.';
+          const customer = await tx.user.findUniqueOrThrow({ where: { id: p.userId }, select: { status: true } });
+          // A verified fee approves the bidder at once, unless this lot needs a manual eligibility
+          // review or the account is not active (those wait for the Registration team).
+          const auto = !p.auction?.requireEligibilityReview && customer.status === 'ACTIVE';
+          await tx.auctionRegistration.update({
+            where: { id: reg.id },
+            data: auto
+              ? { status: 'APPROVED', eligibilityDecidedAt: new Date(), eligibilityNote: 'Approved automatically when the registration fee was verified.' }
+              : { status: 'PAYMENT_VERIFIED' },
+          });
+          if (auto) {
+            await this.audit.record(actor, { action: 'registration.auto_approved', entityType: 'AuctionRegistration', entityId: reg.id, departmentKey: 'REGISTRATION', before: { status: reg.status }, after: { status: 'APPROVED' }, metadata: { paymentId: id } }, tx);
+            message += ' You can bid as soon as bidding opens.';
+          } else {
+            message += ' Your bidding eligibility is now being reviewed.';
+          }
         }
       }
       await this.audit.record(actor, { action: 'payment.approved', entityType: 'Payment', entityId: id, departmentKey: 'FINANCE', before: { status: p.status }, after: { status: 'APPROVED' }, metadata: { note: dto.note, reference: p.reference, amount: p.submittedAmount, riskFlags: p.riskFlags } }, tx);

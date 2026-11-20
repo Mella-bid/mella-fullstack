@@ -39,7 +39,7 @@ describe('Financial workflows (e2e)', () => {
     const pay = await c.agent.post('/api/v1/me/payments').send({ category: 'REGISTRATION_FEE', registrationId: reg.body.id, reference: telebirrRef(), senderPhone: c.payload.phone, amount: 250, transactionDate: new Date().toISOString() }).expect(201);
     await s.verifierA.agent.post(`/api/v1/admin/payments/${pay.body.id}/claim`).expect(200);
     await s.verifierA.agent.post(`/api/v1/admin/payments/${pay.body.id}/approve`).send({ referenceConfirmed: true, amountConfirmed: true, senderConfirmed: true, note: 'Seen in statement' }).expect(200);
-    await s.registrar.agent.post(`/api/v1/admin/registrations/${reg.body.id}/approve`).send({}).expect(200);
+    // A verified fee approves the bidder automatically (no separate eligibility step).
     return { ...c, registrationId: reg.body.id as string, paymentId: pay.body.id as string };
   }
 
@@ -48,7 +48,7 @@ describe('Financial workflows (e2e)', () => {
     await manager.post(`/api/v1/admin/auctions/${auctionId}/open`).expect(200);
   }
 
-  it('runs a registration fee from submission to verified bidding eligibility — never automatically', async () => {
+  it('approves the bidder as soon as a person verifies the fee — never on submission alone', async () => {
     const s = await team();
     const auctionId = await publishedAuction(s.manager.agent);
     const customer = await registerAndSignIn(t);
@@ -96,7 +96,10 @@ describe('Financial workflows (e2e)', () => {
     expect(queueB.body.items.map((p: any) => p.id)).not.toContain(pay.body.id);
 
     await s.verifierA.agent.post(`/api/v1/admin/payments/${pay.body.id}/approve`).send({ referenceConfirmed: true, amountConfirmed: true, senderConfirmed: true, note: 'Matched in Telebirr statement' }).expect(200);
-    expect((await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: reg.body.id } })).status).toBe('PAYMENT_VERIFIED');
+    const approved = await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: reg.body.id } });
+    expect(approved.status).toBe('APPROVED');
+    expect(approved.eligibilityNote).toMatch(/automatically/);
+    expect(await t.prisma.auditLog.count({ where: { entityId: reg.body.id, action: 'registration.auto_approved', actorId: s.verifierA.user.id } })).toBe(1);
 
     // History and audit trail.
     const events = await t.prisma.paymentEvent.findMany({ where: { paymentId: pay.body.id }, orderBy: { createdAt: 'asc' } });
@@ -106,19 +109,57 @@ describe('Financial workflows (e2e)', () => {
     // Approved money facts and their history are frozen at the database level.
     await expect(t.prisma.payment.update({ where: { id: pay.body.id }, data: { submittedAmount: 1 } })).rejects.toThrow(/cannot be changed/);
     await expect(t.prisma.paymentEvent.deleteMany({ where: { paymentId: pay.body.id } })).rejects.toThrow(/append-only/);
+  });
 
-    // The person who verified the money cannot also grant bidding rights.
+  it('keeps a manual eligibility review, with separation of duties, for lots that require it', async () => {
+    const s = await team();
+    const auctionId = await publishedAuction(s.manager.agent, { requireEligibilityReview: true });
+    const c = await registerAndSignIn(t);
+    const reg = await c.agent.post(`/api/v1/auctions/${auctionId}/register`).expect(201);
     const finReg = await createStaff(t, { departments: [{ key: 'FINANCE' }, { key: 'REGISTRATION' }] });
-    const c2 = await registerAndSignIn(t);
-    const reg2 = await c2.agent.post(`/api/v1/auctions/${auctionId}/register`).expect(201);
-    const pay2 = await c2.agent.post('/api/v1/me/payments').send({ category: 'REGISTRATION_FEE', registrationId: reg2.body.id, reference: telebirrRef(), senderPhone: c2.payload.phone, amount: 250, transactionDate: new Date().toISOString() }).expect(201);
-    await finReg.agent.post(`/api/v1/admin/payments/${pay2.body.id}/claim`).expect(200);
-    await finReg.agent.post(`/api/v1/admin/payments/${pay2.body.id}/approve`).send({ referenceConfirmed: true, amountConfirmed: true, senderConfirmed: true, note: 'Checked in statement' }).expect(200);
-    expect((await finReg.agent.post(`/api/v1/admin/registrations/${reg2.body.id}/approve`).send({}).expect(403)).body.code).toBe('SOD_SAME_PERSON');
-
-    // A different colleague approves eligibility.
+    const pay = await c.agent.post('/api/v1/me/payments').send({ category: 'REGISTRATION_FEE', registrationId: reg.body.id, reference: telebirrRef(), senderPhone: c.payload.phone, amount: 250, transactionDate: new Date().toISOString() }).expect(201);
+    await finReg.agent.post(`/api/v1/admin/payments/${pay.body.id}/claim`).expect(200);
+    await finReg.agent.post(`/api/v1/admin/payments/${pay.body.id}/approve`).send({ referenceConfirmed: true, amountConfirmed: true, senderConfirmed: true, note: 'Checked in statement' }).expect(200);
+    expect((await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: reg.body.id } })).status).toBe('PAYMENT_VERIFIED');
+    // The person who verified the money cannot also grant bidding rights.
+    expect((await finReg.agent.post(`/api/v1/admin/registrations/${reg.body.id}/approve`).send({}).expect(403)).body.code).toBe('SOD_SAME_PERSON');
     await s.registrar.agent.post(`/api/v1/admin/registrations/${reg.body.id}/approve`).send({ note: 'ID checked' }).expect(200);
     expect((await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: reg.body.id } })).status).toBe('APPROVED');
+    // The review switch is a registration term: it locks once people have registered.
+    expect((await s.manager.agent.patch(`/api/v1/admin/auctions/${auctionId}`).send({ requireEligibilityReview: false }).expect(400)).body.code).toBe('TERMS_LOCKED');
+  });
+
+  it('approves free entry instantly and holds a suspended customer for review', async () => {
+    const s = await team();
+    const free = await publishedAuction(s.manager.agent, { registrationFee: 0, title: 'Free lot' });
+    const c = await registerAndSignIn(t);
+    expect((await c.agent.post(`/api/v1/auctions/${free}/register`).expect(201)).body.status).toBe('APPROVED');
+
+    const paid = await publishedAuction(s.manager.agent, { title: 'Paid lot' });
+    const d = await registerAndSignIn(t);
+    const reg = await d.agent.post(`/api/v1/auctions/${paid}/register`).expect(201);
+    const pay = await d.agent.post('/api/v1/me/payments').send({ category: 'REGISTRATION_FEE', registrationId: reg.body.id, reference: telebirrRef(), senderPhone: d.payload.phone, amount: 250, transactionDate: new Date().toISOString() }).expect(201);
+    await t.prisma.user.update({ where: { id: d.user.id }, data: { status: 'SUSPENDED' } });
+    await s.verifierA.agent.post(`/api/v1/admin/payments/${pay.body.id}/claim`).expect(200);
+    await s.verifierA.agent.post(`/api/v1/admin/payments/${pay.body.id}/approve`).send({ referenceConfirmed: true, amountConfirmed: true, senderConfirmed: true, note: 'Checked in statement' }).expect(200);
+    expect((await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: reg.body.id } })).status).toBe('PAYMENT_VERIFIED');
+  });
+
+  it('lets the Registration team revoke an approved bidder before they bid, refunding the fee', async () => {
+    const s = await team();
+    const auctionId = await publishedAuction(s.manager.agent);
+    const bidder = await approvedBidder(s, auctionId);
+    await s.registrar.agent.post(`/api/v1/admin/registrations/${bidder.registrationId}/reject`).send({}).expect(400); // a reason is required
+    await s.registrar.agent.post(`/api/v1/admin/registrations/${bidder.registrationId}/reject`).send({ note: 'Duplicate identity found' }).expect(200);
+    expect((await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: bidder.registrationId } })).status).toBe('REJECTED');
+    expect(await t.prisma.refund.count({ where: { paymentId: bidder.paymentId, status: 'REQUESTED' } })).toBe(1);
+    expect(await t.prisma.auditLog.count({ where: { entityId: bidder.registrationId, action: 'registration.revoked' } })).toBe(1);
+
+    // Once someone has bid, they must be voided before they can be revoked.
+    const other = await approvedBidder(s, auctionId);
+    await goLive(s.manager.agent, auctionId);
+    await other.agent.post(`/api/v1/auctions/${auctionId}/bids`).send({ amount: 3000 }).expect(201);
+    expect((await s.registrar.agent.post(`/api/v1/admin/registrations/${other.registrationId}/reject`).send({ note: 'Too late' }).expect(400)).body.code).toBe('HAS_BIDS');
   });
 
   it('handles information requests and underpayments', async () => {

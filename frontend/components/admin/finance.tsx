@@ -24,23 +24,23 @@ const toTimeline = (events: TimelineEvent[] = []) => events.map((e) => ({ id: e.
 
 export function RegistrationQueue() {
   const { can } = useAdmin();
-  const [status, setStatus] = useState('PAYMENT_VERIFIED');
+  const [status, setStatus] = useState('APPROVED');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
-  const [deciding, setDeciding] = useState<{ id: string; approve: boolean; name: string } | null>(null);
+  const [deciding, setDeciding] = useState<{ id: string; approve: boolean; name: string; revoke?: boolean } | null>(null);
   const { data, error, loading, reload } = useFetch(() => adminService.registrations({ status, q, page, limit: 20 }), [status, q, page]);
   return (
     <Gate any={['registrations.read']}>
-      <AdminHeader eyebrow="Customer Registration & Verification" title="Registrations" description="Approve bidding eligibility once Finance has verified the registration fee. The person who verified the money cannot also approve eligibility." />
+      <AdminHeader eyebrow="Customer Registration & Verification" title="Registrations" description="Customers are approved to bid automatically once Finance verifies their fee. Revoke a bidder if something is wrong; only lots marked for manual review wait here for approval." />
       <Card>
         <Toolbar>
           <Tabs label="Registration status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[
-            { value: 'PAYMENT_VERIFIED', label: 'Ready for review' }, { value: 'PENDING_PAYMENT', label: 'Awaiting payment' }, { value: 'APPROVED', label: 'Approved' }, { value: 'REJECTED', label: 'Rejected' }, { value: '', label: 'All' },
+            { value: 'APPROVED', label: 'Approved bidders' }, { value: 'PAYMENT_VERIFIED', label: 'Needs manual review' }, { value: 'PENDING_PAYMENT', label: 'Awaiting payment' }, { value: 'REJECTED', label: 'Rejected or revoked' }, { value: '', label: 'All' },
           ]} />
           <SearchBox placeholder="Customer name, email or phone" onSearch={(v) => { setQ(v); setPage(1); }} />
         </Toolbar>
         <DataTable rows={data?.items} loading={loading} error={error} onRetry={reload}
-          empty={<EmptyState icon={<ShieldCheck className="size-7" aria-hidden />} title="Nothing waiting">Registrations appear here once their fee is verified.</EmptyState>}
+          empty={<EmptyState icon={<ShieldCheck className="size-7" aria-hidden />} title="Nothing here">{status === 'PAYMENT_VERIFIED' ? 'Only lots marked “Require manual eligibility review” wait here.' : 'Registrations appear here as customers join auctions.'}</EmptyState>}
           columns={[
             { key: 'who', header: 'Customer', cell: (r: any) => <span><Link href={`/admin/customers/${r.user.id}`} className="font-bold hover:underline" onClick={(e) => e.stopPropagation()}>{r.user.fullName}</Link><span className="block text-xs text-ink-muted">{r.user.phone} · joined {formatDate(r.user.createdAt)}</span></span> },
             { key: 'auction', header: 'Auction', cell: (r: any) => <span><span className="block font-semibold">{r.auction.title}</span><span className="text-xs text-ink-muted">Bidder #{r.bidderNumber} · fee {etb(r.auction.registrationFee)}</span></span> },
@@ -50,15 +50,18 @@ export function RegistrationQueue() {
               <div className="flex justify-end gap-2">
                 <Button size="sm" onClick={() => setDeciding({ id: r.id, approve: true, name: r.user.fullName })}>Approve</Button>
                 <Button size="sm" variant="dangerOutline" onClick={() => setDeciding({ id: r.id, approve: false, name: r.user.fullName })}>Reject</Button>
-              </div>) : r.eligibilityDecidedBy ? <span className="text-xs text-ink-muted">by {r.eligibilityDecidedBy.fullName}</span> : null },
+              </div>)
+              : r.status === 'APPROVED' && can('registrations.approve') && !['COMPLETED', 'CANCELLED'].includes(r.auction.status)
+                ? <div className="flex items-center justify-end gap-3"><span className="text-xs text-ink-muted">{r.eligibilityDecidedBy ? `by ${r.eligibilityDecidedBy.fullName}` : 'Automatic'}</span><Button size="sm" variant="dangerOutline" onClick={() => setDeciding({ id: r.id, approve: false, name: r.user.fullName, revoke: true })}>Revoke</Button></div>
+                : r.eligibilityDecidedBy ? <span className="text-xs text-ink-muted">by {r.eligibilityDecidedBy.fullName}</span> : r.status === 'APPROVED' ? <span className="text-xs text-ink-muted">Automatic</span> : null },
           ]} />
         {data && <Pagination page={page} limit={20} total={data.total} onPage={setPage} />}
       </Card>
       <ActionDialog open={!!deciding} onClose={() => setDeciding(null)}
-        title={deciding?.approve ? `Approve ${deciding?.name} to bid` : `Reject ${deciding?.name}`}
-        description={deciding?.approve ? 'They will be able to bid as soon as bidding opens.' : 'The customer is notified and their verified fee is opened for refund.'}
+        title={deciding?.approve ? `Approve ${deciding?.name} to bid` : deciding?.revoke ? `Revoke ${deciding?.name}` : `Reject ${deciding?.name}`}
+        description={deciding?.approve ? 'They will be able to bid as soon as bidding opens.' : `${deciding?.revoke ? 'They can no longer bid in this auction. Not possible once they have bid — void their bids first. ' : ''}The customer is notified and their verified fee is opened for refund.`}
         fields={[{ name: 'note', label: deciding?.approve ? 'Note' : 'Reason (shown to the customer)', type: 'textarea', required: !deciding?.approve }]}
-        submitLabel={deciding?.approve ? 'Approve eligibility' : 'Reject registration'} variant={deciding?.approve ? 'primary' : 'danger'}
+        submitLabel={deciding?.approve ? 'Approve eligibility' : deciding?.revoke ? 'Revoke bidder' : 'Reject registration'} variant={deciding?.approve ? 'primary' : 'danger'}
         onSubmit={async (v) => { await adminService.decideRegistration(deciding!.id, deciding!.approve, v.note); void reload(); }} />
     </Gate>
   );

@@ -45,7 +45,7 @@ export class BiddingService implements OnModuleInit {
       id: a.id, title: a.title, summary: a.summary, status: a.status, condition: a.condition, location: a.location,
       category: a.category ? { id: a.category.id, name: a.category.name } : null,
       startingBid: a.startingBid, minIncrement: a.minIncrement, registrationFee: a.registrationFee, registrationGoal: a.registrationGoal,
-      registrationClosesAt: a.registrationClosesAt, startsAt: a.startsAt, endsAt: a.endsAt,
+      registrationClosesAt: a.registrationClosesAt, startsAt: a.startsAt, endsAt: a.endsAt, requireEligibilityReview: a.requireEligibilityReview,
       currentBidAmount: a.currentBidAmount, bidCount: a.bidCount, confirmedRegistrations: confirmed,
       winningAmount: a.status === 'COMPLETED' ? a.winningAmount : null,
       coverImageUrl: a.images?.[0] ? `/api/v1/auctions/${a.id}/images/${a.images[0].id}` : null,
@@ -108,19 +108,21 @@ export class BiddingService implements OnModuleInit {
 
       const existing = await tx.auctionRegistration.findUnique({ where: { auctionId_userId: { auctionId, userId } } });
       const freeEntry = a.registrationFee.lte(0);
+      // Free entry needs no payment check: approve at once unless this lot requires a manual review.
+      const initial = !freeEntry ? 'PENDING_PAYMENT' : a.requireEligibilityReview ? 'PAYMENT_VERIFIED' : 'APPROVED';
       if (existing) {
         if (existing.status !== 'WITHDRAWN') throw conflict('You are already registered for this auction.', 'ALREADY_REGISTERED');
-        const r = await tx.auctionRegistration.update({ where: { id: existing.id }, data: { status: freeEntry ? 'PAYMENT_VERIFIED' : 'PENDING_PAYMENT' } });
+        const r = await tx.auctionRegistration.update({ where: { id: existing.id }, data: { status: initial } });
         await this.activity.log(userId, 'AUCTION_REGISTERED', ctx, { auctionId });
         return r;
       }
       const max = await tx.auctionRegistration.aggregate({ where: { auctionId }, _max: { bidderNumber: true } });
       const r = await tx.auctionRegistration.create({
-        data: { auctionId, userId, bidderNumber: (max._max.bidderNumber ?? 0) + 1, status: freeEntry ? 'PAYMENT_VERIFIED' : 'PENDING_PAYMENT' },
+        data: { auctionId, userId, bidderNumber: (max._max.bidderNumber ?? 0) + 1, status: initial },
       });
       await this.activity.log(userId, 'AUCTION_REGISTERED', ctx, { auctionId });
       await tx.notification.create({
-        data: { userId, type: 'AUCTION', title: `Registered for “${a.title}”`, body: freeEntry ? 'Entry is free. We will confirm your bidding eligibility shortly.' : `Pay the ${a.registrationFee.toString()} ETB registration fee through Telebirr and submit the transaction number to complete your registration.` },
+        data: { userId, type: 'AUCTION', title: `Registered for “${a.title}”`, body: freeEntry ? (initial === 'APPROVED' ? 'Entry is free. You can bid as soon as bidding opens.' : 'Entry is free. We will confirm your bidding eligibility shortly.') : `Pay the ${a.registrationFee.toString()} ETB registration fee through Telebirr and submit the transaction number to complete your registration.` },
       });
       return r;
     });
@@ -255,7 +257,11 @@ export class BiddingService implements OnModuleInit {
       const r = await tx.auctionRegistration.findUnique({ where: { id }, include: { auction: true, payments: { where: { status: 'APPROVED' } } } });
       if (!r) throw notFound('Registration');
       if (r.userId === actor.id) throw forbid('You cannot decide your own registration.', 'SELF_ACTION_FORBIDDEN');
-      if (r.status !== 'PAYMENT_VERIFIED') throw invalid('Only registrations with a verified payment can be decided.', 'INVALID_STATE');
+      if (approve && r.status !== 'PAYMENT_VERIFIED') throw invalid('Only registrations waiting for a manual review can be approved.', 'INVALID_STATE');
+      if (!approve && !['PAYMENT_VERIFIED', 'APPROVED'].includes(r.status)) throw invalid('Only verified or approved registrations can be rejected or revoked.', 'INVALID_STATE');
+      if (!approve && r.status === 'APPROVED' && (await tx.bid.count({ where: { registrationId: id } }))) {
+        throw invalid('This bidder has already placed bids. Void their bids first, then revoke.', 'HAS_BIDS');
+      }
       if (['COMPLETED', 'CANCELLED'].includes(r.auction.status)) throw invalid('This auction has finished.', 'INVALID_STATE');
       // Separation of duties: the person who verified the money does not also grant bidding rights.
       if (approve && r.payments.some((p) => p.decidedById === actor.id)) {
@@ -267,7 +273,7 @@ export class BiddingService implements OnModuleInit {
       if (!approve) {
         for (const p of r.payments) await this.refunds.openSystemRefund(tx, p, 'STAFF', `Registration not approved: ${note}`, actor.id);
       }
-      await this.audit.record(actor, { action: approve ? 'registration.approved' : 'registration.rejected', entityType: 'AuctionRegistration', entityId: id, departmentKey: 'REGISTRATION', before: { status: r.status }, after: { status: updated.status }, metadata: { note, auctionId: r.auctionId, userId: r.userId } }, tx);
+      await this.audit.record(actor, { action: approve ? 'registration.approved' : r.status === 'APPROVED' ? 'registration.revoked' : 'registration.rejected', entityType: 'AuctionRegistration', entityId: id, departmentKey: 'REGISTRATION', before: { status: r.status }, after: { status: updated.status }, metadata: { note, auctionId: r.auctionId, userId: r.userId } }, tx);
       await tx.notification.create({
         data: approve
           ? { userId: r.userId, type: 'AUCTION', title: 'You can bid now', body: `Your registration for “${r.auction.title}” is approved. You can bid as soon as bidding opens.` }

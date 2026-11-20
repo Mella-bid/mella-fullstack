@@ -7,7 +7,7 @@ import { useRef, useState } from 'react';
 import { GoalBar } from '@/components/auctions/auction-card';
 import { Pagination } from '@/components/dashboard/pagination';
 import { Button, buttonStyles } from '@/components/ui/button';
-import { Field } from '@/components/ui/field';
+import { Checkbox, Field } from '@/components/ui/field';
 import { FilterSelect, SelectField, Tabs, TextareaField } from '@/components/ui/form-controls';
 import { Card, EmptyState, ErrorState, FormAlert, Skeleton } from '@/components/ui/primitives';
 import { Detail, StatusBadge } from '@/components/ui/status';
@@ -65,7 +65,7 @@ export function AdminAuctionList() {
 interface FormState {
   title: string; summary: string; description: string; categoryId: string; condition: string; location: string;
   startingBid: string; minIncrement: string; registrationFee: string; registrationGoal: string;
-  registrationClosesAt: string; startsAt: string; endsAt: string; specifications: Spec[];
+  registrationClosesAt: string; startsAt: string; endsAt: string; specifications: Spec[]; requireEligibilityReview: boolean;
 }
 
 function toForm(a?: AdminAuction): FormState {
@@ -73,6 +73,7 @@ function toForm(a?: AdminAuction): FormState {
     title: a?.title ?? '', summary: a?.summary ?? '', description: a?.description ?? '', categoryId: a?.categoryId ?? '', condition: a?.condition ?? 'USED_GOOD', location: a?.location ?? '',
     startingBid: a?.startingBid ?? '', minIncrement: a?.minIncrement ?? '', registrationFee: a?.registrationFee ?? '', registrationGoal: a ? String(a.registrationGoal) : '',
     registrationClosesAt: toLocalInput(a?.registrationClosesAt), startsAt: toLocalInput(a?.startsAt), endsAt: toLocalInput(a?.endsAt), specifications: a?.specifications ?? [],
+    requireEligibilityReview: !!a?.requireEligibilityReview,
   };
 }
 
@@ -94,7 +95,7 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
       title: f.title, summary: f.summary, description: f.description, categoryId: f.categoryId || null, condition: f.condition, location: f.location || undefined,
       specifications: f.specifications.filter((s) => s.label.trim() && s.value.trim()),
     };
-    if (!moneyLocked) Object.assign(body, { startingBid: Number(f.startingBid), minIncrement: Number(f.minIncrement), registrationFee: Number(f.registrationFee), registrationGoal: Number(f.registrationGoal) });
+    if (!moneyLocked) Object.assign(body, { startingBid: Number(f.startingBid), minIncrement: Number(f.minIncrement), registrationFee: Number(f.registrationFee), registrationGoal: Number(f.registrationGoal), requireEligibilityReview: f.requireEligibilityReview });
     if (!scheduleLocked) Object.assign(body, { startsAt: fromLocalInput(f.startsAt), endsAt: fromLocalInput(f.endsAt), registrationClosesAt: f.registrationClosesAt ? fromLocalInput(f.registrationClosesAt) : null });
     try {
       const saved = auction ? await adminService.updateAuction(auction.id, body) : await adminService.createAuction(body);
@@ -139,6 +140,10 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
           <Field label="Minimum increment" type="number" value={f.minIncrement} onChange={set('minIncrement')} error={errors.minIncrement} disabled={moneyLocked} />
           <Field label="Registration fee" type="number" value={f.registrationFee} onChange={set('registrationFee')} error={errors.registrationFee} disabled={moneyLocked} hint="0 for free entry" />
           <Field label="Registration goal" type="number" value={f.registrationGoal} onChange={set('registrationGoal')} error={errors.registrationGoal} disabled={moneyLocked} hint="Verified registrations needed" />
+        </div>
+        <div className="border-t border-line px-5 py-4">
+          <Checkbox disabled={moneyLocked} checked={f.requireEligibilityReview} onChange={(e) => setF((s) => ({ ...s, requireEligibilityReview: e.target.checked }))}
+            label={<><b className="text-indigo-ink">Require manual eligibility review</b> &mdash; off for most lots: a verified fee lets the customer bid straight away. Turn on for special lots (very high value, restricted buyers); the Registration team then approves each bidder.</>} />
         </div>
       </SectionCard>
 

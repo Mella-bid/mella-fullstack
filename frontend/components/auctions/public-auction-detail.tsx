@@ -32,9 +32,9 @@ export function PublicAuctionDetail({ id }: { id: string }) {
             <div className="space-y-4 p-5 sm:p-6">
               <ol className="space-y-3 text-sm text-ink-soft">
                 {[
-                  'Create a free Mella account and register for this lot.',
-                  `Pay the ${etb(a.registrationFee)} fee through Telebirr and submit the transaction number.`,
-                  'Our finance team checks the transfer by hand, then confirms your bidding eligibility.',
+                  'Create a free Mella account (or sign in).',
+                  `Pay the ${etb(a.registrationFee)} fee through Telebirr and submit the transaction number. That registers you.`,
+                  a.requireEligibilityReview ? 'Our team verifies the transfer and confirms your eligibility for this lot.' : 'Once our finance team verifies the transfer, you can bid.',
                   'Bid when bidding opens. If the goal is missed, your fee is refunded.',
                 ].map((s, i) => (
                   <li key={s} className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-blue-100 text-xs font-bold text-blue-800">{i + 1}</span>{s}</li>
