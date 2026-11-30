@@ -7,7 +7,9 @@ import { AccessProfile } from './access.types';
 type Db = PrismaService | Prisma.TransactionClient;
 
 /**
- * Computes a user's effective access = role permissions ∪ department permissions ∪ direct grants.
+ * Computes a user's effective access:
+ *   (role permissions ∪ department permissions ∪ individual ALLOW grants) − individual DENY overrides.
+ * Departments only bundle permissions; membership never limits anything else a person may do.
  * Called once per request by the guard (results are cached on the request object), and inside
  * transactions after every access change to enforce separation-of-duties rules.
  */
@@ -27,14 +29,15 @@ export class AccessService {
         },
         directPermissions: {
           where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-          select: { permission: { select: { key: true } } },
+          select: { effect: true, permission: { select: { key: true } } },
         },
       },
     });
-    if (!user) return { userId, level: 'CUSTOMER', roles: [], permissions: new Set(), departments: [] };
+    if (!user) return { userId, level: 'CUSTOMER', roles: [], permissions: new Set(), denied: new Set(), departments: [] };
 
     let level: RoleLevel = 'CUSTOMER';
     const permissions = new Set<string>();
+    const denied = new Set<string>();
     for (const { role } of user.roles) {
       if (LEVEL_RANK[role.level] > LEVEL_RANK[level]) level = role.level;
       role.permissions.forEach((p) => permissions.add(p.permission.key));
@@ -42,13 +45,17 @@ export class AccessService {
     // Customers never carry admin powers, even if a stray grant exists.
     if (level !== 'CUSTOMER') {
       for (const m of user.departmentMemberships) m.department.permissions.forEach((p) => permissions.add(p.permission.key));
-      user.directPermissions.forEach((p) => permissions.add(p.permission.key));
+      for (const d of user.directPermissions) (d.effect === 'DENY' ? denied : permissions).add(d.permission.key);
+      // A denial wins over every other source. Workspace access itself is controlled by the account tier and status.
+      denied.delete('admin.access');
+      denied.forEach((k) => permissions.delete(k));
     }
     return {
       userId,
       level,
       roles: user.roles.map((r) => r.role.name),
       permissions,
+      denied,
       departments: level === 'CUSTOMER' ? [] : user.departmentMemberships.map((m) => ({ id: m.department.id, key: m.department.key, name: m.department.name, position: m.position })),
     };
   }

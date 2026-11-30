@@ -114,6 +114,7 @@ export class OperationsController {
     return this.tasks.get(actor, id);
   }
 
+  @RequirePermissions('tasks.manage')
   @Post('tasks')
   createTask(@CurrentActor() actor: Actor, @Body() dto: CreateTaskDto) {
     return this.tasks.create(actor, dto);

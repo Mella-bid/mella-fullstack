@@ -25,59 +25,73 @@ The frontend hides what you cannot use, but that is a convenience only.
 
 | Tier | Who | What it means |
 | --- | --- | --- |
-| `SUPER_ADMIN` | System owners | Governance (staff, roles, permissions, departments, settings), the audit log, four-eyes approvals and **read-only** oversight of operations. A super admin cannot verify payments, approve refunds or run auctions unless another super admin deliberately grants it, and can never join an operational department. |
-| `ADMIN` | Managers | Staff overview and task assignment. Operational powers come only from departments or direct grants. |
-| `STAFF` | Team members | Nothing beyond opening the workspace until a department, role or direct grant gives them specific functions. |
+| `SUPER_ADMIN` | System owners | Full system authority: appoints admins (`roles.manage`, which exists on this role only), manages roles, permissions, departments and settings, reads the audit log, decides four-eyes requests and oversees every operation. The role carries **no hands-on money permissions** (see below). Super admins never join departments. |
+| `ADMIN` | Managers | Runs operations: creates and manages **staff** accounts, departments, auctions (including approving and publishing them), customers, registrations, payment and refund oversight, approvals, tasks and reports. Can delegate any operational permission to staff, within the limits below. |
+| `STAFF` | Team members | Nothing beyond opening the workspace until a department, custom role or individual grant gives them specific functions. |
 | `CUSTOMER` | Everyone who registers | No admin access. Customer accounts are never promoted: staff get separate accounts, and staff accounts can never register for or bid in auctions. |
 
-A user's tier is the highest tier among their roles.
+A user's tier is the highest tier among their roles. The permissions of each system role are in `SYSTEM_ROLES` (`backend/src/access/catalog.ts`).
+
+**Hands-on money permissions** (`payments.verify`, `payments.approve`, `payments.reject`, `refunds.approve`, `refunds.process`, `refunds.verify_transfer`) are never part of a system role. They are always given to a named person or a department on purpose, so separation of duties is a visible decision.
 
 ### Where permissions come from
 
-A person's **effective permissions** are the union of three sources:
+**Permissions decide what someone can do; nothing else does.** A person's effective permissions are:
 
-1. **Roles.** These are the four system roles above plus any *custom roles* a super admin creates, at `ADMIN` or `STAFF` level.
-2. **Departments.** Every member inherits the department's permissions.
-3. **Direct grants.** These are given to one person, with a reason and an optional expiry date.
+> (role permissions ∪ department permissions ∪ individual grants) − individual denials
+
+1. **Roles.** The four system roles above, plus any *custom roles* a super admin creates at `ADMIN` or `STAFF` level.
+2. **Departments.** Every member inherits the department's permissions (while the department is active).
+3. **Individual grants (`ALLOW`).** Given to one person, with a reason and an optional expiry date. Staff without any department work entirely from grants.
+4. **Individual denials (`DENY`).** Take one permission away from one person, whatever their role or departments say. Colleagues are unaffected. A denial can also expire. Workspace access itself (`admin.access`) cannot be denied: suspend the account instead.
 
 `AccessService.profile()` (`backend/src/access/access.service.ts`) recomputes this on every request. Revoking anything therefore takes effect on the next request, and nothing is cached in the session or token.
 
-The staff detail page shows each effective permission together with its source.
+The staff detail page shows each effective permission with its source, and each denial with what it overrides.
 
 ### Departments
 
-The six core departments are seeded on first start:
+Departments are **organisational groups, not security boundaries**. A department bundles any combination of permissions, from any area, and its members inherit them. Membership never restricts anything else a person is allowed to do, and positions (`HEAD`, `MEMBER`) are labels only: a head has no extra powers.
 
-| Key | Name | Default permissions |
+With `departments.manage` you can create, rename, deactivate and delete departments and manage membership; with `permissions.manage` you set a department's permissions. Moving someone between departments (`PUT admin/staff/:id/departments`) changes only their memberships: their individual grants and denials are kept. Deleting a department removes its permissions from its members (their individual grants stay). It is refused while the department has open tasks, and closed tasks keep their history without a department.
+
+The six starting departments are created once, on a fresh database:
+
+| Key | Name | Starting permissions |
 | --- | --- | --- |
 | `AUCTIONS` | Auction Management | auctions.read/create/edit/publish/control/cancel/results, categories.manage, bids.read, bids.void |
 | `REGISTRATION` | Customer Registration & Verification | customers.read, registrations.read, registrations.approve |
-| `FINANCE` | Finance & Payment Verification | payments.read, payments.verify, payments.reopen, refunds.read, refunds.process |
+| `FINANCE` | Finance & Payment Verification | payments.read, payments.verify, payments.approve, payments.reject, payments.reopen, refunds.read, refunds.process |
 | `REFUNDS` | Refund Management | refunds.read, refunds.create, refunds.review, refunds.verify_transfer |
 | `SUPPORT` | Customer Support | customers.read, registrations.read, disputes.read, disputes.manage |
 | `REPORTS` | Reports & Analytics | reports.read |
 
-These defaults are applied only when a department is first created. Later edits by a super admin are never overwritten.
+After that they belong to the admins: later edits and deletions are never overwritten (the seed records `rbac.defaultDepartmentsSeeded` in `SystemSetting`).
 
-Rules about what a department can hold:
+Examples that each take one change:
 
-- **Each department is confined to its own areas.** It can only hold permissions from the domains listed in `DEPARTMENTS` (`backend/src/access/catalog.ts`). For example, Reports cannot be given `payments.verify`. Custom departments may use any operational domain, never `system`.
-- **Department heads** can add and remove ordinary `STAFF`-level members of their own department, and can manage that department's tasks. Only a super admin can appoint heads, add admins, or change a department's permissions.
+- give Finance staff `auctions.create`;
+- give someone in Auctions `payments.verify` and `payments.approve`;
+- let one person manage refunds (`refunds.read`, `refunds.approve`) with no department and no other finance permission.
 
 The full catalogue, with descriptions, lives in `backend/src/access/catalog.ts` and is shown under **Admin → Roles & permissions**.
 
-### Privilege-escalation prevention
+### Delegation: nobody grants beyond their authority
 
-| Rule | Enforced in |
-| --- | --- |
-| Nobody changes their own roles, grants, departments or account status (`SELF_ACTION_FORBIDDEN`) | `GovernanceService` |
-| You cannot edit a custom role you hold, or the permissions of a department you belong to | `GovernanceService` |
-| `staff.manage`, `roles.manage`, `permissions.manage`, `departments.manage` and `settings.manage` exist only on the `SUPER_ADMIN` role. They cannot be granted directly, to a department, or to a custom role (`SYSTEM_PERMISSION`). | `assertGrantable` |
-| System roles cannot be edited or deleted. Custom roles cannot be `SUPER_ADMIN` level. | `GovernanceService` |
-| The last active super admin cannot be suspended or lose the role (`LAST_SUPER_ADMIN`) | `assertNotLastSuperAdmin` |
-| Creating admins or super admins also requires `roles.manage` | `createStaff` |
-| Grants to customer accounts are ignored, even if one is written straight into the database | `AccessService.profile` |
-| Request bodies are whitelisted. Unknown fields such as `roles` are rejected (400). | global `ValidationPipe` |
+| Rule | Code | Enforced in |
+| --- | --- | --- |
+| You can only change the access or status of accounts **below your tier**. Admins manage staff; only super admins manage admins (and other super admins). | `TARGET_OUTRANKS_YOU` | `outranks()`, `GovernanceService` |
+| Your tier caps what you can hand out or take away. Admins can delegate every operational permission, but not `staff.manage`, `permissions.manage`, `departments.manage`, `settings.manage` or `audit.read`: only a super admin can give those. Staff can delegate nothing, even holding `permissions.manage`. | `BEYOND_AUTHORITY` | `canDelegate()` |
+| The ceiling covers every route to a permission: individual grants and denials, lifting a denial, department permissions (only the permissions being changed are checked), joining or leaving a department, and creating an account with a custom role. | `BEYOND_AUTHORITY` | `assertDelegable` |
+| Changing a department's permissions, or switching it on or off, changes its members' access, so you must outrank every member. | `TARGET_OUTRANKS_YOU` | `assertOutranksMembers` |
+| `roles.manage` exists only on the `SUPER_ADMIN` role. It cannot be granted directly, to a department, or to a custom role. Appointing admins or super admins needs it. | `SYSTEM_PERMISSION` | `canDelegate()`, `createStaff` |
+| Nobody changes their own roles, grants, denials, departments or account status, a custom role they hold, or a department they belong to. | `SELF_ACTION_FORBIDDEN` | `GovernanceService` |
+| System roles cannot be edited or deleted. Custom roles cannot be `SUPER_ADMIN` level. | `SYSTEM_ROLE` | `GovernanceService` |
+| The last active super admin cannot be suspended or lose the role. | `LAST_SUPER_ADMIN` | `assertNotLastSuperAdmin` |
+| Grants to customer accounts are ignored, even if one is written straight into the database. | | `AccessService.profile` |
+| Request bodies are whitelisted. Unknown fields such as `roles` are rejected (400). | | global `ValidationPipe` |
+
+Every grant, denial, revocation, department change, membership change and role change is written to the audit log in the same transaction.
 
 ### Secure admin sessions
 
@@ -85,11 +99,11 @@ The full catalogue, with descriptions, lives in `backend/src/access/catalog.ts` 
 - **Idle timeout.** Staff are signed out after `ADMIN_IDLE_MINUTES` (default 30) without activity. This is checked on every request and on token refresh.
 - **Step-up re-authentication.** Routes marked `@RecentAuth()` require the password to have been re-entered within `REAUTH_WINDOW_MINUTES` (default 10). Otherwise they return `403 REAUTH_REQUIRED`. The frontend then shows a password dialog and retries automatically (`frontend/lib/reauth.ts`). These routes are:
   - creating staff and changing their status;
-  - assigning roles and granting permissions;
-  - changing department permissions and membership;
+  - assigning roles, granting, denying and revoking permissions;
+  - changing department permissions and membership, moving staff between departments, deleting departments;
   - creating and editing roles;
   - changing Telebirr settings;
-  - verifying a payment;
+  - approving a payment;
   - approving a refund, recording its transfer and completing it;
   - approving any four-eyes request;
   - finalising auction results;
@@ -107,12 +121,15 @@ No single person may hold both permissions in either pair below, wherever each p
 
 - `refunds.approve` with `refunds.process`
 - `payments.verify` with `refunds.approve`
+- `payments.approve` with `refunds.approve`
+
+Individual denials count. For example, you can deny `payments.verify`, `payments.approve` and `refunds.process` to a refund approver and then add them to Finance. Lifting one of those denials later is refused while it would create a conflict.
 
 ### Record-level rules (enforced at the moment of action)
 
 | Workflow | Rule |
 | --- | --- |
-| Payments | A verifier must claim a payment before deciding it, and only the assigned verifier can decide. Nobody verifies their own payment. A reopened payment must be verified by someone other than the original verifier. |
+| Payments | A verifier (`payments.verify`) must claim a payment before deciding it, and only the assigned verifier can decide. Approving also needs `payments.approve`; rejecting needs `payments.reject`. Nobody verifies their own payment. A reopened payment must be verified by someone other than the original verifier. |
 | Eligibility | Only for lots marked *Require manual eligibility review*: the person who verified the registration fee cannot also approve that customer's bidding eligibility (`SOD_SAME_PERSON`). On ordinary lots, the verified fee approves the bidder automatically. |
 | Refunds | Reviewer ≠ approver. The requester (for a staff-opened refund) cannot review or approve it. Approver ≠ processor. Processor ≠ the person who confirms the transfer. Nobody acts on a refund of their own money. |
 | Disputes | Only the assigned handler resolves a dispute, unless an admin with `disputes.manage` steps in. |
@@ -256,25 +273,22 @@ Completing a registration-fee refund marks the registration `REFUNDED`.
 
 ## 6. Tasks
 
-A task is assigned to a department and, optionally, to one member of it. It has a priority, a deadline and a status (`OPEN`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELLED`). Its full activity history (`TaskEvent`) is append-only.
+A task goes to **a department, a person, or both**: any department and any active staff member, with no department boundaries. It has a priority, an optional deadline, a status (`OPEN`, `IN_PROGRESS`, `BLOCKED`, `DONE`, `CANCELLED`) and, optionally, the permission the work needs. Its full activity history (`TaskEvent`) is append-only. It records creation, assignment and reassignment, department, priority, deadline, requirement and status changes, and comments.
 
-**Who can create tasks:**
+**A task never grants a permission.** When it names one (`requiredPermission`), only people who already hold it can be assigned (`ASSIGNEE_LACKS_PERMISSION`). The check runs again whenever the assignee or the requirement changes. Without a requirement, the assignee still needs the right permissions to do whatever the task describes, because the API checks every operation as usual.
 
-- super admins;
-- department heads, in their own department;
-- members of a department who hold `tasks.manage`.
+**Who can create, assign and reassign tasks:** anyone with `tasks.manage` (admins and super admins have it). The creator of a task can also manage it.
 
 **Who can see a task:**
 
-- whoever it is assigned to;
-- whoever created it;
-- the managers of its department;
-- members of the department, while it is unassigned.
+- everyone with `tasks.read` or `tasks.manage` (all tasks);
+- whoever it is assigned to and whoever created it;
+- members of the department it was given to.
 
 **Who can change it:**
 
-- The assignee can change the status and comment, but cannot cancel it.
-- Managers can change everything.
+- The assignee can change the status (to track progress) and comment, but cannot cancel, reassign or reopen it.
+- Task managers can change everything, including moving it to another person or department.
 
 ---
 
@@ -326,21 +340,21 @@ Everything is under `/api/v1`. Admin routes need a staff account and the listed 
 | Area | Routes |
 | --- | --- |
 | Self | `GET admin/me` · `POST admin/reauth` · `GET admin/permissions` · `GET admin/dashboard` |
-| Staff | `GET admin/staff` (staff.read) · `POST admin/staff` (staff.manage ⟲) · `PATCH admin/staff/:id/status` (staff.manage ⟲) · `POST/DELETE admin/staff/:id/roles[/:roleId]` (roles.manage ⟲) · `POST/DELETE admin/staff/:id/permissions[/:key]` (permissions.manage ⟲) · `GET admin/staff/assignable` |
+| Staff | `GET admin/staff[/:id]` (staff.read) · `POST admin/staff` (staff.manage ⟲; optional `departments` and individual `permissions`) · `PATCH admin/staff/:id/status` (staff.manage ⟲) · `POST/DELETE admin/staff/:id/roles[/:roleId]` (roles.manage ⟲) · `POST admin/staff/:id/permissions` with `effect: ALLOW` or `DENY`, `DELETE admin/staff/:id/permissions/:key` (permissions.manage ⟲) · `PUT admin/staff/:id/departments` (departments.manage ⟲) · `GET admin/staff/assignable?permission=` |
 | Roles | `GET admin/roles` (staff.read) · `POST/PATCH/DELETE admin/roles[/:id]` (roles.manage ⟲) |
-| Departments | `GET admin/departments[/:id]` · `POST admin/departments` (departments.manage ⟲) · `PATCH admin/departments/:id` (departments.manage) · `PUT admin/departments/:id/permissions` (permissions.manage ⟲) · `POST/PATCH/DELETE admin/departments/:id/members[/:userId]` (⟲; super admin or head) |
+| Departments | `GET admin/departments[/:id]` · `POST admin/departments` (departments.manage ⟲) · `PATCH admin/departments/:id` (departments.manage) · `DELETE admin/departments/:id` (departments.manage ⟲) · `PUT admin/departments/:id/permissions` (permissions.manage ⟲) · `POST/PATCH/DELETE admin/departments/:id/members[/:userId]` (departments.manage ⟲) |
 | Auctions | `GET/POST admin/auctions` · `GET/PATCH admin/auctions/:id` · `POST/DELETE admin/auctions/:id/images` · `PUT admin/auctions/:id/images/order` · `POST admin/auctions/:id/publish\|open\|pause\|resume\|close\|cancel` · `POST admin/auctions/:id/finalize` (auctions.results ⟲) · `GET admin/auctions/:id/bids` (bids.read) · `POST admin/bids/:id/void-request` (bids.void) · `admin/categories` (categories.manage) |
 | Registrations | `GET admin/registrations` (registrations.read) · `POST admin/registrations/:id/approve\|reject` (registrations.approve) |
-| Payments | `GET admin/payments[/:id]` · `GET admin/payments/check-reference` (payments.read) · `POST admin/payments/:id/claim\|release\|reject\|request-info` (payments.verify) · `POST …/approve` (payments.verify ⟲) · `POST …/assign` (payments.assign) · `POST …/reopen-request` (payments.reopen) |
+| Payments | `GET admin/payments[/:id]` · `GET admin/payments/check-reference` (payments.read) · `POST admin/payments/:id/claim\|release\|request-info` (payments.verify) · `POST …/approve` (payments.verify + payments.approve ⟲) · `POST …/reject` (payments.verify + payments.reject) · `POST …/assign` (payments.assign) · `POST …/reopen-request` (payments.reopen) |
 | Refunds | `GET admin/refunds[/:id]` (refunds.read) · `POST admin/refunds` (refunds.create) · `POST …/start-review\|review` (refunds.review) · `POST …/approve` (refunds.approve ⟲) · `POST …/reject` (refunds.approve) · `POST …/start-processing` (refunds.process) · `POST …/record-transfer` (refunds.process ⟲) · `POST …/complete` (refunds.verify_transfer ⟲) |
 | Approvals | `GET admin/approvals` · `POST admin/approvals/:id/approve` (⟲) · `POST …/reject` · `POST …/cancel` |
 | Disputes | `GET admin/disputes` (disputes.read) · `POST admin/disputes/:id/claim\|resolve\|dismiss` (disputes.manage) |
-| Tasks | `GET/POST admin/tasks` · `GET/PATCH admin/tasks/:id` · `POST admin/tasks/:id/comments` |
+| Tasks | `GET admin/tasks?scope=mine\|department\|created\|all` · `POST admin/tasks` (tasks.manage) · `GET/PATCH admin/tasks/:id` · `POST admin/tasks/:id/comments` |
 | Customers | `GET admin/customers[/:id]` (customers.read) · `PATCH admin/customers/:id/status` (customers.manage ⟲) |
 | Reports | `GET admin/reports/summary` · `GET admin/reports/payments.csv` (reports.read; cells escaped against formula injection) |
 | Audit & settings | `GET admin/audit-log` (audit.read) · `GET admin/settings` · `PUT admin/settings/telebirr` (settings.manage ⟲) |
 
-Errors use the standard envelope, with a `code` such as `FORBIDDEN`, `REAUTH_REQUIRED`, `SOD_CONFLICT`, `SOD_SAME_PERSON`, `SELF_ACTION_FORBIDDEN`, `DUPLICATE_REFERENCE`, `NOT_ELIGIBLE`, `BID_TOO_LOW` or `APPROVAL_PENDING`.
+Errors use the standard envelope, with a `code` such as `FORBIDDEN`, `REAUTH_REQUIRED`, `SOD_CONFLICT`, `SOD_SAME_PERSON`, `SELF_ACTION_FORBIDDEN`, `BEYOND_AUTHORITY`, `TARGET_OUTRANKS_YOU`, `ASSIGNEE_LACKS_PERMISSION`, `DEPARTMENT_HAS_OPEN_TASKS`, `DUPLICATE_REFERENCE`, `NOT_ELIGIBLE`, `BID_TOO_LOW` or `APPROVAL_PENDING`.
 
 ---
 
@@ -361,12 +375,29 @@ cd backend && SEED_ADMIN_EMAIL=… SEED_ADMIN_PHONE=… SEED_ADMIN_PASSWORD=… 
 Then sign in and:
 
 1. Publish the **Telebirr payment instructions** (Settings).
-2. Appoint a **second super admin**. Approvals and governance changes need a second person.
-3. Create staff accounts, place them in departments, and grant `refunds.approve` to a refund approver outside Finance.
+2. Appoint a **second super admin**. Approvals and governance changes need a second person. Then appoint the **admins** who run day-to-day operations.
+3. Create staff accounts (admins can do this too). Place them in departments, add individual permissions where needed, and grant `refunds.approve` to a refund approver outside Finance.
 
 ### Minimum team for every flow
 
 Two finance verifiers, one registration officer, one auction manager, one refund reviewer, one refund approver, and a super admin to decide four-eyes requests. Small teams can combine roles that don't conflict. The system refuses the combinations that do.
+
+### Upgrading to flexible permissions
+
+The `flexible_permissions` migration keeps every user, role, department, grant and task. It:
+
+- adds individual denials (`UserPermission.effect`, default `ALLOW`, so existing grants are unchanged);
+- lets a task exist without a department and adds `Task.requiredPermission`;
+- adds `payments.approve`, `payments.reject` and `tasks.read`;
+- gives `payments.approve` and `payments.reject` to everyone who could verify payments before (through a role, a department or an individual grant), so nobody loses a capability;
+- records that the starting departments were seeded, so deleting one is permanent.
+
+On the next start the system roles are refreshed:
+
+- `ADMIN` gains staff, department, delegation and operational management permissions;
+- `SUPER_ADMIN` gains every permission except hands-on money handling.
+
+Run the new API build before (or instead of) any old build against the migrated database. The old seed deletes permissions it does not know, which would strip the new ones from departments.
 
 ### Upgrading from the first release
 

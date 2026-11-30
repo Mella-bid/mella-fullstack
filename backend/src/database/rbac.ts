@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { DEPARTMENTS, PERMISSIONS, ROLE_NAMES, SYSTEM_ROLES } from '../access/catalog';
+import { DEPARTMENTS, DEPARTMENTS_SEEDED_KEY, PERMISSIONS, ROLE_NAMES, SYSTEM_ROLES } from '../access/catalog';
 
 /** Kept for existing imports: the system role names. */
 export const ROLES = ROLE_NAMES;
@@ -8,8 +8,8 @@ export const ROLES = ROLE_NAMES;
  * Idempotent: runs on every API start so a fresh database always has its permission catalogue,
  * system roles and departments.
  *  - System roles are reset to exactly the catalogue's permissions (they are not editable).
- *  - Departments receive their default permissions only when first created, so later changes made
- *    by a super admin are never overwritten.
+ *  - The starting departments are created once, on a fresh database. After that they belong to the
+ *    admins: later changes, and deletions, are never overwritten.
  *  - Permissions removed from the catalogue are deleted (with their grants).
  */
 export async function seedRbac(prisma: PrismaClient) {
@@ -34,12 +34,9 @@ export async function seedRbac(prisma: PrismaClient) {
     await prisma.rolePermission.createMany({ data: wanted.map((permissionId) => ({ roleId: role.id, permissionId })), skipDuplicates: true });
   }
 
+  if (await prisma.systemSetting.findUnique({ where: { key: DEPARTMENTS_SEEDED_KEY } })) return;
   for (const d of DEPARTMENTS) {
-    const existing = await prisma.department.findUnique({ where: { key: d.key } });
-    if (existing) {
-      await prisma.department.update({ where: { id: existing.id }, data: { isSystem: true } });
-      continue;
-    }
+    if (await prisma.department.findUnique({ where: { key: d.key } })) continue;
     await prisma.department.create({
       data: {
         key: d.key, name: d.name, description: d.description, isSystem: true,
@@ -47,4 +44,5 @@ export async function seedRbac(prisma: PrismaClient) {
       },
     });
   }
+  await prisma.systemSetting.create({ data: { key: DEPARTMENTS_SEEDED_KEY, value: true } });
 }

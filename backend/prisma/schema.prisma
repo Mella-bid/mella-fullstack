@@ -83,41 +83,41 @@ model User {
   activities    ActivityLog[]
 
   // administration
-  departmentMemberships DepartmentMember[]     @relation("MemberUser")
-  directPermissions     UserPermission[]       @relation("PermissionHolder")
-  permissionsGranted    UserPermission[]       @relation("PermissionGrantor")
-  approvalsRequested    ApprovalRequest[]      @relation("ApprovalRequester")
-  approvalsDecided      ApprovalRequest[]      @relation("ApprovalDecider")
-  tasksAssigned         Task[]                 @relation("TaskAssignee")
-  tasksCreated          Task[]                 @relation("TaskCreator")
+  departmentMemberships DepartmentMember[] @relation("MemberUser")
+  directPermissions     UserPermission[]   @relation("PermissionHolder")
+  permissionsGranted    UserPermission[]   @relation("PermissionGrantor")
+  approvalsRequested    ApprovalRequest[]  @relation("ApprovalRequester")
+  approvalsDecided      ApprovalRequest[]  @relation("ApprovalDecider")
+  tasksAssigned         Task[]             @relation("TaskAssignee")
+  tasksCreated          Task[]             @relation("TaskCreator")
   taskEvents            TaskEvent[]
   auditEntries          AuditLog[]
   settingsUpdated       SystemSetting[]
 
   // auctions & bidding
-  auctionsCreated     Auction[]             @relation("AuctionCreator")
-  auctionsWon         Auction[]             @relation("AuctionWinner")
-  registrations       AuctionRegistration[] @relation("RegistrationUser")
-  eligibilityDecided  AuctionRegistration[] @relation("RegistrationDecider")
-  bids                Bid[]
-  bidVoids            BidVoid[]
-  disputesRaised      BidDispute[]          @relation("DisputeRaiser")
-  disputesAssigned    BidDispute[]          @relation("DisputeAssignee")
-  disputesResolved    BidDispute[]          @relation("DisputeResolver")
-  auctionImages       AuctionImage[]
+  auctionsCreated    Auction[]             @relation("AuctionCreator")
+  auctionsWon        Auction[]             @relation("AuctionWinner")
+  registrations      AuctionRegistration[] @relation("RegistrationUser")
+  eligibilityDecided AuctionRegistration[] @relation("RegistrationDecider")
+  bids               Bid[]
+  bidVoids           BidVoid[]
+  disputesRaised     BidDispute[]          @relation("DisputeRaiser")
+  disputesAssigned   BidDispute[]          @relation("DisputeAssignee")
+  disputesResolved   BidDispute[]          @relation("DisputeResolver")
+  auctionImages      AuctionImage[]
 
   // money
-  payments          Payment[]      @relation("PaymentPayer")
-  paymentsAssigned  Payment[]      @relation("PaymentAssignee")
-  paymentsDecided   Payment[]      @relation("PaymentDecider")
-  paymentEvents     PaymentEvent[]
-  refunds           Refund[]       @relation("RefundCustomer")
-  refundsRequested  Refund[]       @relation("RefundRequester")
-  refundsReviewed   Refund[]       @relation("RefundReviewer")
-  refundsApproved   Refund[]       @relation("RefundApprover")
-  refundsProcessed  Refund[]       @relation("RefundProcessor")
-  refundsCompleted  Refund[]       @relation("RefundCompleter")
-  refundEvents      RefundEvent[]
+  payments         Payment[]      @relation("PaymentPayer")
+  paymentsAssigned Payment[]      @relation("PaymentAssignee")
+  paymentsDecided  Payment[]      @relation("PaymentDecider")
+  paymentEvents    PaymentEvent[]
+  refunds          Refund[]       @relation("RefundCustomer")
+  refundsRequested Refund[]       @relation("RefundRequester")
+  refundsReviewed  Refund[]       @relation("RefundReviewer")
+  refundsApproved  Refund[]       @relation("RefundApprover")
+  refundsProcessed Refund[]       @relation("RefundProcessor")
+  refundsCompleted Refund[]       @relation("RefundCompleter")
+  refundEvents     RefundEvent[]
 
   @@index([status])
   @@index([createdAt])
@@ -249,14 +249,21 @@ model DepartmentPermission {
 }
 
 // Permissions granted to one person, optionally time-limited.
+// ALLOW adds a permission for one person; DENY removes it from them even when a role or department gives it.
+enum PermissionEffect {
+  ALLOW
+  DENY
+}
+
 model UserPermission {
-  id           String    @id @default(uuid()) @db.Uuid
-  userId       String    @db.Uuid
-  permissionId String    @db.Uuid
-  grantedById  String?   @db.Uuid
+  id           String           @id @default(uuid()) @db.Uuid
+  userId       String           @db.Uuid
+  permissionId String           @db.Uuid
+  effect       PermissionEffect @default(ALLOW)
+  grantedById  String?          @db.Uuid
   reason       String?
   expiresAt    DateTime?
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime         @default(now())
 
   user       User       @relation("PermissionHolder", fields: [userId], references: [id], onDelete: Cascade)
   permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
@@ -404,8 +411,8 @@ model ApprovalRequest {
   executedAt    DateTime?
   createdAt     DateTime       @default(now())
 
-  requestedBy User      @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: Restrict)
-  decidedBy   User?     @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+  requestedBy User     @relation("ApprovalRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy   User?    @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: Restrict)
   bidVoid     BidVoid?
 
   @@index([status, type, createdAt])
@@ -430,22 +437,25 @@ enum TaskStatus {
 }
 
 model Task {
-  id           String       @id @default(uuid()) @db.Uuid
-  title        String
-  description  String
-  priority     TaskPriority @default(MEDIUM)
-  status       TaskStatus   @default(OPEN)
-  departmentId String       @db.Uuid
-  assigneeId   String?      @db.Uuid
-  createdById  String       @db.Uuid
-  dueAt        DateTime?
-  entityType   String?
-  entityId     String?
-  completedAt  DateTime?
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id                 String       @id @default(uuid()) @db.Uuid
+  title              String
+  description        String
+  priority           TaskPriority @default(MEDIUM)
+  status             TaskStatus   @default(OPEN)
+  // A task goes to a department, a person, or both. Neither one grants any permission.
+  departmentId       String?      @db.Uuid
+  assigneeId         String?      @db.Uuid
+  // Optional: the permission the work needs. Assignees must already hold it.
+  requiredPermission String?
+  createdById        String       @db.Uuid
+  dueAt              DateTime?
+  entityType         String?
+  entityId           String?
+  completedAt        DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
 
-  department Department  @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   assignee   User?       @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   createdBy  User        @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
   events     TaskEvent[]
@@ -502,46 +512,46 @@ model AuctionCategory {
 }
 
 model Auction {
-  id                    String        @id @default(uuid()) @db.Uuid
-  title                 String
-  summary               String
-  description           String
-  categoryId            String?       @db.Uuid
-  condition             ItemCondition @default(USED_GOOD)
+  id                       String        @id @default(uuid()) @db.Uuid
+  title                    String
+  summary                  String
+  description              String
+  categoryId               String?       @db.Uuid
+  condition                ItemCondition @default(USED_GOOD)
   // [{ label, value }] shown as a specification table.
-  specifications        Json          @default("[]")
-  location              String?
-  startingBid           Decimal       @db.Decimal(14, 2)
-  minIncrement          Decimal       @db.Decimal(14, 2)
-  registrationFee       Decimal       @db.Decimal(14, 2)
-  registrationGoal      Int
-  registrationClosesAt  DateTime?
+  specifications           Json          @default("[]")
+  location                 String?
+  startingBid              Decimal       @db.Decimal(14, 2)
+  minIncrement             Decimal       @db.Decimal(14, 2)
+  registrationFee          Decimal       @db.Decimal(14, 2)
+  registrationGoal         Int
+  registrationClosesAt     DateTime?
   // Off (default): a verified registration fee approves the bidder automatically.
   // On: a Registration officer must also approve bidding eligibility (special lots).
-  requireEligibilityReview Boolean    @default(false)
-  startsAt              DateTime
-  endsAt                DateTime
-  status                AuctionStatus @default(DRAFT)
+  requireEligibilityReview Boolean       @default(false)
+  startsAt                 DateTime
+  endsAt                   DateTime
+  status                   AuctionStatus @default(DRAFT)
   // Denormalised, written only inside the serialised bid transaction.
-  currentBidAmount      Decimal?      @db.Decimal(14, 2)
-  currentBidId          String?       @db.Uuid
-  bidCount              Int           @default(0)
-  bidSequence           Int           @default(0)
+  currentBidAmount         Decimal?      @db.Decimal(14, 2)
+  currentBidId             String?       @db.Uuid
+  bidCount                 Int           @default(0)
+  bidSequence              Int           @default(0)
   // Results
-  winnerId              String?       @db.Uuid
-  winningBidId          String?       @db.Uuid
-  winningAmount         Decimal?      @db.Decimal(14, 2)
-  finalizedById         String?       @db.Uuid
-  publishedAt           DateTime?
-  pausedAt              DateTime?
-  closedAt              DateTime?
-  completedAt           DateTime?
-  cancelledAt           DateTime?
-  cancelReason          String?
-  createdById           String        @db.Uuid
-  version               Int           @default(0)
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
+  winnerId                 String?       @db.Uuid
+  winningBidId             String?       @db.Uuid
+  winningAmount            Decimal?      @db.Decimal(14, 2)
+  finalizedById            String?       @db.Uuid
+  publishedAt              DateTime?
+  pausedAt                 DateTime?
+  closedAt                 DateTime?
+  completedAt              DateTime?
+  cancelledAt              DateTime?
+  cancelReason             String?
+  createdById              String        @db.Uuid
+  version                  Int           @default(0)
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
 
   category      AuctionCategory?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   createdBy     User                  @relation("AuctionCreator", fields: [createdById], references: [id], onDelete: Restrict)
@@ -588,24 +598,24 @@ enum RegistrationOutcome {
 
 // A customer's entry into one auction. Bidding requires status APPROVED.
 model AuctionRegistration {
-  id                   String               @id @default(uuid()) @db.Uuid
-  auctionId            String               @db.Uuid
-  userId               String               @db.Uuid
+  id                     String               @id @default(uuid()) @db.Uuid
+  auctionId              String               @db.Uuid
+  userId                 String               @db.Uuid
   // Stable public alias in bid histories ("Bidder 7") so names are never exposed.
-  bidderNumber         Int
-  status               RegistrationStatus   @default(PENDING_PAYMENT)
-  outcome              RegistrationOutcome?
-  eligibilityDecidedById String?            @db.Uuid
-  eligibilityDecidedAt DateTime?
-  eligibilityNote      String?
-  createdAt            DateTime             @default(now())
-  updatedAt            DateTime             @updatedAt
+  bidderNumber           Int
+  status                 RegistrationStatus   @default(PENDING_PAYMENT)
+  outcome                RegistrationOutcome?
+  eligibilityDecidedById String?              @db.Uuid
+  eligibilityDecidedAt   DateTime?
+  eligibilityNote        String?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
 
-  auction             Auction   @relation(fields: [auctionId], references: [id], onDelete: Restrict)
-  user                User      @relation("RegistrationUser", fields: [userId], references: [id], onDelete: Restrict)
-  eligibilityDecidedBy User?    @relation("RegistrationDecider", fields: [eligibilityDecidedById], references: [id], onDelete: Restrict)
-  payments            Payment[]
-  bids                Bid[]
+  auction              Auction   @relation(fields: [auctionId], references: [id], onDelete: Restrict)
+  user                 User      @relation("RegistrationUser", fields: [userId], references: [id], onDelete: Restrict)
+  eligibilityDecidedBy User?     @relation("RegistrationDecider", fields: [eligibilityDecidedById], references: [id], onDelete: Restrict)
+  payments             Payment[]
+  bids                 Bid[]
 
   @@unique([auctionId, userId])
   @@unique([auctionId, bidderNumber])
@@ -703,32 +713,32 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id               String          @id @default(uuid()) @db.Uuid
-  userId           String          @db.Uuid
-  category         PaymentCategory
-  provider         PaymentProvider @default(TELEBIRR_MANUAL)
-  auctionId        String?         @db.Uuid
-  registrationId   String?         @db.Uuid
-  currency         String          @default("ETB")
-  expectedAmount   Decimal         @db.Decimal(14, 2)
-  submittedAmount  Decimal         @db.Decimal(14, 2)
+  id                String          @id @default(uuid()) @db.Uuid
+  userId            String          @db.Uuid
+  category          PaymentCategory
+  provider          PaymentProvider @default(TELEBIRR_MANUAL)
+  auctionId         String?         @db.Uuid
+  registrationId    String?         @db.Uuid
+  currency          String          @default("ETB")
+  expectedAmount    Decimal         @db.Decimal(14, 2)
+  submittedAmount   Decimal         @db.Decimal(14, 2)
   // Normalised (trimmed, upper-case). Unique per provider: a reference can be claimed once, ever.
-  reference        String
-  senderPhone      String
-  transactionDate  DateTime
-  submittedAt      DateTime        @default(now())
-  customerNote     String?
-  status           PaymentStatus   @default(PENDING_VERIFICATION)
-  riskFlags        String[]        @default([])
-  infoRequest      String?
-  assignedToId     String?         @db.Uuid
-  assignedAt       DateTime?
-  decidedById      String?         @db.Uuid
-  decidedAt        DateTime?
+  reference         String
+  senderPhone       String
+  transactionDate   DateTime
+  submittedAt       DateTime        @default(now())
+  customerNote      String?
+  status            PaymentStatus   @default(PENDING_VERIFICATION)
+  riskFlags         String[]        @default([])
+  infoRequest       String?
+  assignedToId      String?         @db.Uuid
+  assignedAt        DateTime?
+  decidedById       String?         @db.Uuid
+  decidedAt         DateTime?
   verificationNotes String?
-  resubmissions    Int             @default(0)
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  resubmissions     Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   user         User                 @relation("PaymentPayer", fields: [userId], references: [id], onDelete: Restrict)
   auction      Auction?             @relation(fields: [auctionId], references: [id], onDelete: Restrict)

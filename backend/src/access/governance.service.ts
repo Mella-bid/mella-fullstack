@@ -7,11 +7,11 @@ import { hashPassword } from '../auth/auth.service';
 import { Actor } from '../common/decorators';
 import { assertNotSelf, conflict, forbid, invalid, notFound, page } from '../common/errors';
 import { AccessService } from './access.service';
-import { has, isHeadOf } from './access.types';
-import { CUSTOM_DEPARTMENT_DOMAINS, DEPARTMENTS, Domain, LEVEL_RANK, PERMISSION_BY_KEY, PERMISSIONS, SYSTEM_ONLY } from './catalog';
+import { has } from './access.types';
+import { canDelegate, MONEY_HANDLING, outranks, PERMISSION_BY_KEY, PERMISSIONS, SUPER_ADMIN_DELEGATION, SYSTEM_ONLY } from './catalog';
 import {
   AddMemberDto, CreateDepartmentDto, CreateRoleDto, CreateStaffDto, DepartmentPermissionsDto, GrantPermissionDto,
-  StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
+  StaffDepartmentsDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
 } from './dto';
 
 const STAFF_SELECT = {
@@ -22,9 +22,13 @@ const STAFF_SELECT = {
 
 const staffWhere: Prisma.UserWhereInput = { deletedAt: null, roles: { some: { role: { level: { not: 'CUSTOMER' } } } } };
 
+type Tx = Prisma.TransactionClient;
+
 /**
  * Staff, roles, departments and permission grants. Every change:
  *  - is refused when aimed at the actor themself,
+ *  - may only touch accounts below the actor's tier (see `outranks`),
+ *  - may only hand out or take away permissions within the actor's delegation ceiling (see `canDelegate`),
  *  - re-checks separation-of-duties conflicts for everyone it affects (inside the transaction),
  *  - writes an audit entry in the same transaction.
  */
@@ -37,25 +41,58 @@ export class GovernanceService {
     private readonly sessions: SessionsService,
   ) {}
 
-  // ---------------------------------------------------------------- catalogue
+  // ---------------------------------------------------------------- catalogue & authority checks
 
-  catalog() {
+  catalog(actor: Actor) {
     return {
-      permissions: PERMISSIONS.map((p) => ({ ...p, sensitive: !!p.sensitive, systemOnly: SYSTEM_ONLY.has(p.key) })),
-      departments: DEPARTMENTS.map((d) => ({ key: d.key, domains: d.domains })),
+      permissions: PERMISSIONS.map((p) => ({
+        ...p,
+        sensitive: !!p.sensitive,
+        systemOnly: SYSTEM_ONLY.has(p.key),
+        superAdminDelegation: SUPER_ADMIN_DELEGATION.has(p.key),
+        moneyHandling: MONEY_HANDLING.has(p.key),
+        delegable: canDelegate(actor.level, p.key),
+      })),
     };
   }
 
-  private assertGrantable(keys: string[]) {
+  /** Every key must exist and be within what the actor may hand out or take away. */
+  private assertDelegable(actor: Actor, keys: Iterable<string>) {
     for (const k of keys) {
       if (!PERMISSION_BY_KEY.has(k)) throw invalid(`Unknown permission “${k}”.`, 'UNKNOWN_PERMISSION');
-      if (SYSTEM_ONLY.has(k)) throw forbid(`“${k}” belongs to the super admin role only and cannot be granted.`, 'SYSTEM_PERMISSION');
+      if (SYSTEM_ONLY.has(k) || k === 'admin.access') throw forbid(`“${k}” belongs to the super admin role only and cannot be granted.`, 'SYSTEM_PERMISSION');
+      if (!canDelegate(actor.level, k)) throw forbid(`“${k}” is beyond your authority. Only a super admin can grant or remove it.`, 'BEYOND_AUTHORITY');
     }
   }
 
-  private async permissionIds(keys: string[], db: Prisma.TransactionClient) {
-    const rows = await db.permission.findMany({ where: { key: { in: keys } }, select: { id: true, key: true } });
-    return rows;
+  /** The actor must outrank the account they are changing. */
+  private async assertOutranks(actor: Actor, userId: string, db: Tx | PrismaService = this.prisma) {
+    const target = await this.access.profile(userId, db);
+    if (target.level === 'CUSTOMER') throw notFound('Staff member');
+    if (!outranks(actor.level, target.level)) throw forbid('You can only change the access of staff below your own tier.', 'TARGET_OUTRANKS_YOU');
+    return target;
+  }
+
+  /** Changing a department's permissions changes every member's access: the actor must outrank them all. */
+  private async assertOutranksMembers(actor: Actor, departmentId: string, db: Tx | PrismaService = this.prisma) {
+    const members = await db.departmentMember.findMany({ where: { departmentId }, select: { userId: true } });
+    if (members.some((m) => m.userId === actor.id)) throw forbid('You cannot change a department you belong to.', 'SELF_ACTION_FORBIDDEN');
+    for (const m of members) {
+      const p = await this.access.profile(m.userId, db);
+      if (p.level !== 'CUSTOMER' && !outranks(actor.level, p.level)) {
+        throw forbid('This department has members at or above your tier, so only someone senior to them can change it.', 'TARGET_OUTRANKS_YOU');
+      }
+    }
+    return members.map((m) => m.userId);
+  }
+
+  private async departmentPermissionKeys(departmentId: string, db: Tx | PrismaService = this.prisma) {
+    const rows = await db.departmentPermission.findMany({ where: { departmentId }, select: { permission: { select: { key: true } } } });
+    return rows.map((r) => r.permission.key);
+  }
+
+  private async permissionIds(keys: string[], db: Tx) {
+    return db.permission.findMany({ where: { key: { in: keys } }, select: { id: true, key: true } });
   }
 
   // ---------------------------------------------------------------- staff
@@ -73,25 +110,31 @@ export class GovernanceService {
     return page(items, total, q.page, q.limit);
   }
 
-  async getStaff(id: string) {
+  async getStaff(actor: Actor, id: string) {
     const user = await this.prisma.user.findFirst({
       where: { id, ...staffWhere },
       select: {
         ...STAFF_SELECT,
-        directPermissions: { select: { id: true, reason: true, expiresAt: true, createdAt: true, permission: { select: { key: true } }, grantedBy: { select: { id: true, fullName: true } } } },
+        directPermissions: { orderBy: { createdAt: 'asc' }, select: { id: true, effect: true, reason: true, expiresAt: true, createdAt: true, permission: { select: { key: true } }, grantedBy: { select: { id: true, fullName: true } } } },
       },
     });
     if (!user) throw notFound('Staff member');
     const profile = await this.access.profile(id);
-    // Explain where each effective permission comes from.
+    // Explain where each effective (and each denied) permission comes from.
     const roles = await this.prisma.role.findMany({ where: { users: { some: { userId: id } } }, select: { name: true, permissions: { select: { permission: { select: { key: true } } } } } });
     const depts = await this.prisma.department.findMany({ where: { isActive: true, members: { some: { userId: id } } }, select: { name: true, permissions: { select: { permission: { select: { key: true } } } } } });
     const sources: Record<string, string[]> = {};
     const add = (k: string, s: string) => { (sources[k] ??= []).push(s); };
     roles.forEach((r) => r.permissions.forEach((p) => add(p.permission.key, `Role: ${r.name}`)));
     depts.forEach((d) => d.permissions.forEach((p) => add(p.permission.key, `Department: ${d.name}`)));
-    user.directPermissions.filter((d) => !d.expiresAt || d.expiresAt > new Date()).forEach((d) => add(d.permission.key, 'Direct grant'));
-    return { user, level: profile.level, effectivePermissions: [...profile.permissions].sort().map((key) => ({ key, sources: sources[key] ?? [] })) };
+    user.directPermissions.filter((d) => d.effect === 'ALLOW' && (!d.expiresAt || d.expiresAt > new Date())).forEach((d) => add(d.permission.key, 'Individual grant'));
+    return {
+      user,
+      level: profile.level,
+      canManage: actor.id !== id && outranks(actor.level, profile.level),
+      effectivePermissions: [...profile.permissions].sort().map((key) => ({ key, sources: sources[key] ?? [] })),
+      deniedPermissions: [...profile.denied].sort().map((key) => ({ key, overrides: sources[key] ?? [] })),
+    };
   }
 
   /** People who could be assigned work (used by assignment pickers). */
@@ -107,11 +150,21 @@ export class GovernanceService {
   }
 
   async createStaff(actor: Actor, dto: CreateStaffDto) {
-    const role = await this.prisma.role.findUnique({ where: { id: dto.roleId } });
+    const role = await this.prisma.role.findUnique({ where: { id: dto.roleId }, include: { permissions: { select: { permission: { select: { key: true } } } } } });
     if (!role || role.level === 'CUSTOMER') throw invalid('Choose a staff, admin or super admin role.', 'INVALID_ROLE');
-    if ((role.level === 'SUPER_ADMIN' || role.level === 'ADMIN') && !has(actor, 'roles.manage')) {
-      throw forbid('Only someone who can manage roles may create administrators.');
+    if (!outranks(actor.level, role.level) || ((role.level === 'SUPER_ADMIN' || role.level === 'ADMIN') && !has(actor, 'roles.manage'))) {
+      throw forbid('You can only create accounts below your own tier. Only a super admin can appoint administrators.', 'BEYOND_AUTHORITY');
     }
+    if (!role.isSystem) this.assertDelegable(actor, role.permissions.map((p) => p.permission.key).filter((k) => k !== 'admin.access'));
+    const deptIds = [...new Set((dto.departments ?? []).map((d) => d.departmentId))];
+    const depts = await this.prisma.department.findMany({ where: { id: { in: deptIds }, isActive: true }, select: { id: true } });
+    if (depts.length !== deptIds.length) throw notFound('Department');
+    for (const id of deptIds) this.assertDelegable(actor, await this.departmentPermissionKeys(id));
+    const direct = [...new Set(dto.permissions ?? [])];
+    this.assertDelegable(actor, direct);
+    if (direct.length && !has(actor, 'permissions.manage')) throw forbid('You cannot grant individual permissions.', 'FORBIDDEN');
+    if (role.level === 'SUPER_ADMIN' && deptIds.length) throw forbid('Super admins oversee departments rather than working in them.', 'SUPER_ADMIN_OVERSIGHT');
+
     const clash = await this.prisma.user.findFirst({ where: { OR: [{ email: dto.email }, { phone: dto.phone }] }, select: { email: true } });
     if (clash) {
       const field = clash.email === dto.email ? 'email' : 'phone';
@@ -119,23 +172,25 @@ export class GovernanceService {
     }
     const passwordHash = await hashPassword(dto.temporaryPassword);
     return this.prisma.$transaction(async (tx) => {
+      const perms = await this.permissionIds(direct, tx);
       const user = await tx.user.create({
         data: {
           fullName: dto.fullName, email: dto.email, phone: dto.phone, passwordHash, mustChangePassword: true, termsAcceptedAt: new Date(),
           profile: { create: {} },
           roles: { create: { roleId: role.id } },
           departmentMemberships: { create: (dto.departments ?? []).map((d) => ({ departmentId: d.departmentId, position: d.position, addedById: actor.id })) },
+          directPermissions: { create: perms.map((p) => ({ permissionId: p.id, grantedById: actor.id, reason: 'Granted when the account was created' })) },
         },
         select: STAFF_SELECT,
       });
       await this.access.assertNoConflicts([user.id], tx);
-      await this.audit.record(actor, { action: 'staff.created', entityType: 'User', entityId: user.id, after: { fullName: user.fullName, email: user.email, role: role.name, departments: dto.departments ?? [] } }, tx);
+      await this.audit.record(actor, { action: 'staff.created', entityType: 'User', entityId: user.id, after: { fullName: user.fullName, email: user.email, role: role.name, departments: dto.departments ?? [], permissions: direct } }, tx);
       await tx.notification.create({ data: { userId: user.id, type: 'ACCOUNT', title: 'Welcome to the Mella team', body: 'Your staff account is ready. Set a new password the first time you sign in.' } });
       return user;
     });
   }
 
-  private async assertNotLastSuperAdmin(userId: string, db: Prisma.TransactionClient) {
+  private async assertNotLastSuperAdmin(userId: string, db: Tx) {
     const isSuper = await db.userRole.count({ where: { userId, role: { level: 'SUPER_ADMIN' } } });
     if (!isSuper) return;
     const others = await db.user.count({ where: { id: { not: userId }, status: 'ACTIVE', deletedAt: null, roles: { some: { role: { level: 'SUPER_ADMIN' } } } } });
@@ -146,10 +201,7 @@ export class GovernanceService {
     assertNotSelf(actor.id, id, 'your own account status');
     const target = await this.prisma.user.findFirst({ where: { id, ...staffWhere }, select: { id: true, status: true } });
     if (!target) throw notFound('Staff member');
-    const targetProfile = await this.access.profile(id);
-    if (LEVEL_RANK[targetProfile.level] >= LEVEL_RANK[actor.level] && actor.level !== 'SUPER_ADMIN') {
-      throw forbid('You can only change the status of staff below your own level.');
-    }
+    await this.assertOutranks(actor, id);
     return this.prisma.$transaction(async (tx) => {
       if (dto.status !== 'ACTIVE') await this.assertNotLastSuperAdmin(id, tx);
       const user = await tx.user.update({ where: { id }, data: { status: dto.status }, select: STAFF_SELECT });
@@ -170,8 +222,12 @@ export class GovernanceService {
     if (!target) throw notFound('Staff member');
     if (!role || role.level === 'CUSTOMER') throw invalid('Customer accounts cannot be turned into staff. Create a separate staff account.', 'INVALID_ROLE');
     if (target.roles.some((r) => r.roleId === roleId)) throw conflict('That role is already assigned.');
+    await this.assertOutranks(actor, userId);
     return this.prisma.$transaction(async (tx) => {
       await tx.userRole.create({ data: { userId, roleId } });
+      if (role.level === 'SUPER_ADMIN' && (await tx.departmentMember.count({ where: { userId } }))) {
+        throw forbid('Remove this person from their departments before making them a super admin.', 'SUPER_ADMIN_OVERSIGHT');
+      }
       await this.access.assertNoConflicts([userId], tx);
       await this.audit.record(actor, { action: 'staff.role_assigned', entityType: 'User', entityId: userId, after: { role: role.name, level: role.level } }, tx);
       await tx.notification.create({ data: { userId, type: 'SECURITY', title: 'Your access changed', body: `You were given the ${role.name} role.` } });
@@ -183,6 +239,7 @@ export class GovernanceService {
     assertNotSelf(actor.id, userId);
     const link = await this.prisma.userRole.findUnique({ where: { userId_roleId: { userId, roleId } }, include: { role: true } });
     if (!link) throw notFound('Role assignment');
+    await this.assertOutranks(actor, userId);
     return this.prisma.$transaction(async (tx) => {
       if (link.role.level === 'SUPER_ADMIN') await this.assertNotLastSuperAdmin(userId, tx);
       const remaining = await tx.userRole.count({ where: { userId, roleId: { not: roleId }, role: { level: { not: 'CUSTOMER' } } } });
@@ -193,38 +250,91 @@ export class GovernanceService {
     });
   }
 
+  /** ALLOW gives one person an extra permission; DENY takes one away from them whatever its source. */
   async grantPermission(actor: Actor, userId: string, dto: GrantPermissionDto) {
     assertNotSelf(actor.id, userId);
-    this.assertGrantable([dto.permission]);
+    this.assertDelegable(actor, [dto.permission]);
+    const effect = dto.effect ?? 'ALLOW';
     if (dto.expiresAt && dto.expiresAt <= new Date()) throw invalid('Choose an expiry date in the future.', 'VALIDATION_FAILED', { expiresAt: ['Choose a date in the future.'] });
     const target = await this.prisma.user.findFirst({ where: { id: userId, ...staffWhere }, select: { id: true } });
     if (!target) throw notFound('Staff member');
+    await this.assertOutranks(actor, userId);
     return this.prisma.$transaction(async (tx) => {
       const [perm] = await this.permissionIds([dto.permission], tx);
+      const existing = await tx.userPermission.findUnique({ where: { userId_permissionId: { userId, permissionId: perm.id } } });
       const grant = await tx.userPermission.upsert({
         where: { userId_permissionId: { userId, permissionId: perm.id } },
-        update: { reason: dto.reason, expiresAt: dto.expiresAt ?? null, grantedById: actor.id },
-        create: { userId, permissionId: perm.id, reason: dto.reason, expiresAt: dto.expiresAt ?? null, grantedById: actor.id },
+        update: { effect, reason: dto.reason, expiresAt: dto.expiresAt ?? null, grantedById: actor.id },
+        create: { userId, permissionId: perm.id, effect, reason: dto.reason, expiresAt: dto.expiresAt ?? null, grantedById: actor.id },
       });
       await this.access.assertNoConflicts([userId], tx);
-      await this.audit.record(actor, { action: 'permission.granted', entityType: 'User', entityId: userId, after: { permission: dto.permission, expiresAt: dto.expiresAt ?? null }, metadata: { reason: dto.reason } }, tx);
-      await tx.notification.create({ data: { userId, type: 'SECURITY', title: 'Your access changed', body: `You were granted: ${PERMISSION_BY_KEY.get(dto.permission)?.description}.` } });
+      await this.audit.record(actor, {
+        action: effect === 'DENY' ? 'permission.denied' : 'permission.granted', entityType: 'User', entityId: userId,
+        before: existing ? { permission: dto.permission, effect: existing.effect, expiresAt: existing.expiresAt } : null,
+        after: { permission: dto.permission, effect, expiresAt: dto.expiresAt ?? null },
+        metadata: { reason: dto.reason },
+      }, tx);
+      const what = PERMISSION_BY_KEY.get(dto.permission)?.description;
+      await tx.notification.create({ data: { userId, type: 'SECURITY', title: 'Your access changed', body: effect === 'DENY' ? `This was removed from your access: ${what}.` : `You were granted: ${what}.` } });
       return grant;
     });
   }
 
+  /** Removes an individual override (grant or denial). Lifting a denial gives access back, so the same authority rules apply. */
   async revokePermission(actor: Actor, userId: string, key: string) {
     assertNotSelf(actor.id, userId);
     const grant = await this.prisma.userPermission.findFirst({ where: { userId, permission: { key } } });
     if (!grant) throw notFound('Permission grant');
+    this.assertDelegable(actor, [key]);
+    await this.assertOutranks(actor, userId);
     return this.prisma.$transaction(async (tx) => {
       await tx.userPermission.delete({ where: { id: grant.id } });
-      await this.audit.record(actor, { action: 'permission.revoked', entityType: 'User', entityId: userId, before: { permission: key } }, tx);
+      await this.access.assertNoConflicts([userId], tx);
+      await this.audit.record(actor, { action: grant.effect === 'DENY' ? 'permission.denial_lifted' : 'permission.revoked', entityType: 'User', entityId: userId, before: { permission: key, effect: grant.effect, expiresAt: grant.expiresAt } }, tx);
       return { ok: true };
     });
   }
 
-  // ---------------------------------------------------------------- roles
+  /**
+   * Moves a staff member between departments in one step. Only memberships change: individual grants and
+   * denials stay exactly as they were.
+   */
+  async setStaffDepartments(actor: Actor, userId: string, dto: StaffDepartmentsDto) {
+    assertNotSelf(actor.id, userId, 'your own department membership');
+    const target = await this.assertOutranks(actor, userId);
+    const wanted = new Map(dto.departments.map((d) => [d.departmentId, d.position]));
+    if (target.level === 'SUPER_ADMIN' && wanted.size) throw forbid('Super admins oversee departments rather than working in them.', 'SUPER_ADMIN_OVERSIGHT');
+    const current = await this.prisma.departmentMember.findMany({ where: { userId }, include: { department: { select: { id: true, key: true, name: true } } } });
+    const depts = await this.prisma.department.findMany({ where: { id: { in: [...wanted.keys()] } }, select: { id: true, key: true, name: true, isActive: true } });
+    if (depts.length !== wanted.size || depts.some((d) => !d.isActive && !current.some((c) => c.departmentId === d.id))) throw notFound('Department');
+    const added = depts.filter((d) => !current.some((c) => c.departmentId === d.id));
+    const removed = current.filter((c) => !wanted.has(c.departmentId));
+    // Joining or leaving a department hands out or takes away its whole bundle.
+    for (const id of [...added.map((d) => d.id), ...removed.map((r) => r.departmentId)]) this.assertDelegable(actor, await this.departmentPermissionKeys(id));
+
+    return this.prisma.$transaction(async (tx) => {
+      for (const r of removed) await tx.departmentMember.delete({ where: { id: r.id } });
+      for (const d of added) await tx.departmentMember.create({ data: { departmentId: d.id, userId, position: wanted.get(d.id)!, addedById: actor.id } });
+      for (const c of current) {
+        const pos = wanted.get(c.departmentId);
+        if (pos && pos !== c.position) await tx.departmentMember.update({ where: { id: c.id }, data: { position: pos } });
+      }
+      await this.access.assertNoConflicts([userId], tx);
+      const names = new Map([...depts, ...current.map((c) => c.department)].map((d) => [d.id, d.name]));
+      await this.audit.record(actor, {
+        action: 'staff.departments_set', entityType: 'User', entityId: userId,
+        before: current.map((c) => ({ department: c.department.key, position: c.position })),
+        after: dto.departments.map((d) => ({ department: depts.find((x) => x.id === d.departmentId)!.key, position: d.position })),
+      }, tx);
+      if (added.length || removed.length) {
+        const parts = [added.length ? `joined ${added.map((d) => d.name).join(', ')}` : '', removed.length ? `left ${removed.map((r) => names.get(r.departmentId)).join(', ')}` : ''].filter(Boolean);
+        await tx.notification.create({ data: { userId, type: 'ACCOUNT', title: 'Your departments changed', body: `You ${parts.join(' and ')}. Your individual permissions are unchanged.` } });
+      }
+      return { ok: true };
+    });
+  }
+
+  // ---------------------------------------------------------------- roles (super admins: roles.manage)
 
   async listRoles() {
     const roles = await this.prisma.role.findMany({
@@ -235,7 +345,7 @@ export class GovernanceService {
   }
 
   async createRole(actor: Actor, dto: CreateRoleDto) {
-    this.assertGrantable(dto.permissions);
+    this.assertDelegable(actor, dto.permissions);
     if (await this.prisma.role.findUnique({ where: { name: dto.name } })) throw conflict('A role with that name already exists.', 'DUPLICATE', { name: ['A role with that name already exists.'] });
     return this.prisma.$transaction(async (tx) => {
       const ids = await this.permissionIds([...new Set([...dto.permissions, 'admin.access'])], tx);
@@ -252,7 +362,7 @@ export class GovernanceService {
     if (!role) throw notFound('Role');
     if (role.isSystem) throw forbid('System roles are fixed. Create a custom role instead.', 'SYSTEM_ROLE');
     if (role.users.some((u) => u.userId === actor.id)) throw forbid('You cannot edit a role you hold yourself.', 'SELF_ACTION_FORBIDDEN');
-    if (dto.permissions) this.assertGrantable(dto.permissions);
+    if (dto.permissions) this.assertDelegable(actor, dto.permissions);
     return this.prisma.$transaction(async (tx) => {
       const before = { description: role.description, permissions: role.permissions.map((p) => p.permission.key).sort() };
       if (dto.description !== undefined) await tx.role.update({ where: { id }, data: { description: dto.description } });
@@ -280,15 +390,11 @@ export class GovernanceService {
     });
   }
 
-  // ---------------------------------------------------------------- departments
-
-  private allowedDomains(key: string): Domain[] {
-    return DEPARTMENTS.find((d) => d.key === key)?.domains ?? CUSTOM_DEPARTMENT_DOMAINS;
-  }
+  // ---------------------------------------------------------------- departments (organisational groups)
 
   async listDepartments() {
     const rows = await this.prisma.department.findMany({
-      orderBy: [{ isSystem: 'desc' }, { name: 'asc' }],
+      orderBy: [{ isActive: 'desc' }, { name: 'asc' }],
       include: {
         permissions: { select: { permission: { select: { key: true } } } },
         members: { select: { position: true, user: { select: { id: true, fullName: true } } } },
@@ -304,7 +410,7 @@ export class GovernanceService {
     }));
   }
 
-  async getDepartment(id: string) {
+  async getDepartment(actor: Actor, id: string) {
     const d = await this.prisma.department.findUnique({
       where: { id },
       include: {
@@ -313,11 +419,11 @@ export class GovernanceService {
       },
     });
     if (!d) throw notFound('Department');
-    const domains = this.allowedDomains(d.key);
     return {
       ...d,
       permissions: d.permissions.map((p) => p.permission.key).sort(),
-      allowedPermissions: PERMISSIONS.filter((p) => domains.includes(p.domain) && !SYSTEM_ONLY.has(p.key)).map((p) => p.key),
+      /** What this actor may add to or remove from the department. */
+      allowedPermissions: PERMISSIONS.filter((p) => canDelegate(actor.level, p.key)).map((p) => p.key),
     };
   }
 
@@ -334,51 +440,72 @@ export class GovernanceService {
   async updateDepartment(actor: Actor, id: string, dto: UpdateDepartmentDto) {
     const d = await this.prisma.department.findUnique({ where: { id } });
     if (!d) throw notFound('Department');
-    if (d.isSystem && dto.isActive === false) throw forbid('Core departments cannot be deactivated.', 'SYSTEM_DEPARTMENT');
+    if (dto.isActive !== undefined && dto.isActive !== d.isActive) {
+      // Switching a department on or off hands out or removes its whole bundle for every member.
+      await this.assertOutranksMembers(actor, id);
+      this.assertDelegable(actor, await this.departmentPermissionKeys(id));
+    }
+    if (dto.name && dto.name !== d.name && (await this.prisma.department.findFirst({ where: { name: dto.name, id: { not: id } } }))) {
+      throw conflict('A department with that name already exists.', 'DUPLICATE', { name: ['A department with that name already exists.'] });
+    }
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.department.update({ where: { id }, data: dto });
+      if (dto.isActive === true) await this.access.assertNoConflicts((await tx.departmentMember.findMany({ where: { departmentId: id } })).map((m) => m.userId), tx);
       await this.audit.record(actor, { action: 'department.updated', entityType: 'Department', entityId: id, departmentKey: d.key, before: { name: d.name, description: d.description, isActive: d.isActive }, after: dto }, tx);
       return updated;
     });
   }
 
-  async setDepartmentPermissions(actor: Actor, id: string, dto: DepartmentPermissionsDto) {
-    const d = await this.prisma.department.findUnique({ where: { id }, include: { members: { select: { userId: true } }, permissions: { include: { permission: true } } } });
+  /** Deletes a department. Members keep their individual grants; closed tasks keep their history without a department. */
+  async deleteDepartment(actor: Actor, id: string) {
+    const d = await this.prisma.department.findUnique({ where: { id }, include: { members: { select: { userId: true, position: true } } } });
     if (!d) throw notFound('Department');
-    if (d.members.some((m) => m.userId === actor.id)) throw forbid('You cannot change the permissions of a department you belong to.', 'SELF_ACTION_FORBIDDEN');
-    this.assertGrantable(dto.permissions);
-    const domains = this.allowedDomains(d.key);
-    const outside = dto.permissions.filter((k) => !domains.includes(PERMISSION_BY_KEY.get(k)!.domain));
-    if (outside.length) throw forbid(`${d.name} cannot hold permissions outside its area: ${outside.join(', ')}.`, 'DEPARTMENT_SCOPE');
+    await this.assertOutranksMembers(actor, id);
+    const keys = await this.departmentPermissionKeys(id);
+    this.assertDelegable(actor, keys);
+    const openTasks = await this.prisma.task.count({ where: { departmentId: id, status: { in: ['OPEN', 'IN_PROGRESS', 'BLOCKED'] } } });
+    if (openTasks) throw invalid(`This department still has ${openTasks} open task${openTasks === 1 ? '' : 's'}. Reassign or close them first.`, 'DEPARTMENT_HAS_OPEN_TASKS');
     return this.prisma.$transaction(async (tx) => {
-      const ids = await this.permissionIds([...new Set(dto.permissions)], tx);
-      await tx.departmentPermission.deleteMany({ where: { departmentId: id } });
-      await tx.departmentPermission.createMany({ data: ids.map((p) => ({ departmentId: id, permissionId: p.id, grantedById: actor.id })) });
-      await this.access.assertNoConflicts(d.members.map((m) => m.userId), tx);
+      await tx.department.delete({ where: { id } });
       await this.audit.record(actor, {
-        action: 'department.permissions_set', entityType: 'Department', entityId: id, departmentKey: d.key,
-        before: d.permissions.map((p) => p.permission.key).sort(), after: [...new Set(dto.permissions)].sort(),
+        action: 'department.deleted', entityType: 'Department', entityId: id, departmentKey: d.key,
+        before: { key: d.key, name: d.name, description: d.description, permissions: keys.sort(), members: d.members },
       }, tx);
+      if (d.members.length) {
+        await tx.notification.createMany({ data: d.members.map((m) => ({ userId: m.userId, type: 'ACCOUNT' as const, title: 'A department was removed', body: `${d.name} was deleted. Your individual permissions are unchanged.` })) });
+      }
       return { ok: true };
     });
   }
 
-  /** Super admins (departments.manage) manage any membership; department heads may add/remove ordinary staff members. */
-  private async assertCanManageMembers(actor: Actor, departmentKey: string, position: 'HEAD' | 'MEMBER') {
-    if (has(actor, 'departments.manage')) return;
-    if (isHeadOf(actor, departmentKey) && position === 'MEMBER') return;
-    throw forbid('Only a super admin, or the head of this department for ordinary members, can change its membership.');
+  /** Any delegable permission may be bundled into a department; areas are for display only. */
+  async setDepartmentPermissions(actor: Actor, id: string, dto: DepartmentPermissionsDto) {
+    const d = await this.prisma.department.findUnique({ where: { id } });
+    if (!d) throw notFound('Department');
+    const members = await this.assertOutranksMembers(actor, id);
+    const before = await this.departmentPermissionKeys(id);
+    const after = [...new Set(dto.permissions)];
+    for (const k of after) if (!PERMISSION_BY_KEY.has(k)) throw invalid(`Unknown permission “${k}”.`, 'UNKNOWN_PERMISSION');
+    // Only what changes needs to be within the actor's authority: a super admin's additions can stay in place.
+    const changed = [...after.filter((k) => !before.includes(k)), ...before.filter((k) => !after.includes(k))];
+    this.assertDelegable(actor, changed);
+    return this.prisma.$transaction(async (tx) => {
+      const ids = await this.permissionIds(after, tx);
+      await tx.departmentPermission.deleteMany({ where: { departmentId: id } });
+      await tx.departmentPermission.createMany({ data: ids.map((p) => ({ departmentId: id, permissionId: p.id, grantedById: actor.id })) });
+      await this.access.assertNoConflicts(members, tx);
+      await this.audit.record(actor, { action: 'department.permissions_set', entityType: 'Department', entityId: id, departmentKey: d.key, before: before.sort(), after: after.sort() }, tx);
+      return { ok: true };
+    });
   }
 
   async addMember(actor: Actor, departmentId: string, dto: AddMemberDto) {
     assertNotSelf(actor.id, dto.userId, 'your own department membership');
     const d = await this.prisma.department.findUnique({ where: { id: departmentId } });
     if (!d || !d.isActive) throw notFound('Department');
-    await this.assertCanManageMembers(actor, d.key, dto.position);
-    const target = await this.access.profile(dto.userId);
-    if (target.level === 'CUSTOMER') throw invalid('Only staff accounts can join departments.', 'NOT_STAFF');
-    if (!has(actor, 'departments.manage') && target.level !== 'STAFF') throw forbid('Department heads can only add staff-level members.');
+    const target = await this.assertOutranks(actor, dto.userId);
     if (target.level === 'SUPER_ADMIN') throw forbid('Super admins oversee departments rather than working in them.', 'SUPER_ADMIN_OVERSIGHT');
+    this.assertDelegable(actor, await this.departmentPermissionKeys(departmentId));
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.departmentMember.findUnique({ where: { departmentId_userId: { departmentId, userId: dto.userId } } });
       if (existing) throw conflict('That person is already in this department.');
@@ -390,11 +517,12 @@ export class GovernanceService {
     });
   }
 
+  /** Positions are organisational labels: a head has no extra permissions. */
   async updateMember(actor: Actor, departmentId: string, userId: string, dto: UpdateMemberDto) {
     assertNotSelf(actor.id, userId, 'your own department position');
-    if (!has(actor, 'departments.manage')) throw forbid('Only a super admin can change department positions.');
     const m = await this.prisma.departmentMember.findUnique({ where: { departmentId_userId: { departmentId, userId } }, include: { department: true } });
     if (!m) throw notFound('Department member');
+    await this.assertOutranks(actor, userId);
     return this.prisma.$transaction(async (tx) => {
       await tx.departmentMember.update({ where: { id: m.id }, data: { position: dto.position } });
       await this.audit.record(actor, { action: 'department.member_position_changed', entityType: 'Department', entityId: departmentId, departmentKey: m.department.key, before: { userId, position: m.position }, after: { userId, position: dto.position } }, tx);
@@ -406,7 +534,8 @@ export class GovernanceService {
     assertNotSelf(actor.id, userId, 'your own department membership');
     const m = await this.prisma.departmentMember.findUnique({ where: { departmentId_userId: { departmentId, userId } }, include: { department: true } });
     if (!m) throw notFound('Department member');
-    await this.assertCanManageMembers(actor, m.department.key, m.position);
+    await this.assertOutranks(actor, userId);
+    this.assertDelegable(actor, await this.departmentPermissionKeys(departmentId));
     return this.prisma.$transaction(async (tx) => {
       await tx.departmentMember.delete({ where: { id: m.id } });
       await this.audit.record(actor, { action: 'department.member_removed', entityType: 'Department', entityId: departmentId, departmentKey: m.department.key, before: { userId, position: m.position } }, tx);

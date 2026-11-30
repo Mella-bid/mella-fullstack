@@ -1,22 +1,27 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, TaskPriority, TaskStatus } from '@prisma/client';
-import { IsDate, IsEnum, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { IsDate, IsEnum, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateIf } from 'class-validator';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { AccessService } from '../access/access.service';
 import { Actor } from '../common/decorators';
 import { Note, ToDate } from '../common/admin-dto';
 import { PaginationDto } from '../common/pagination.dto';
 import { TrimString } from '../common/validators';
 import { forbid, invalid, notFound, page } from '../common/errors';
-import { has, isHeadOf, isMemberOf } from '../access/access.types';
+import { has } from '../access/access.types';
+import { PERMISSION_BY_KEY } from '../access/catalog';
 
 export class CreateTaskDto {
   @TrimString() @IsString() @Length(3, 140) title: string;
   @TrimString() @IsString() @Length(3, 4000) description: string;
   @IsOptional() @IsEnum(TaskPriority) priority?: TaskPriority;
-  @IsUUID() departmentId: string;
+  /** A task goes to a department, a person, or both — any department and any active staff member. */
+  @IsOptional() @IsUUID() departmentId?: string;
   @IsOptional() @IsUUID() assigneeId?: string;
   @IsOptional() @ToDate() @IsDate() dueAt?: Date;
+  /** The permission the work needs. It is never granted by the task: the assignee must already hold it. */
+  @IsOptional() @IsString() @MaxLength(60) requiredPermission?: string;
   @IsOptional() @IsString() @MaxLength(40) entityType?: string;
   @IsOptional() @IsString() @MaxLength(80) entityId?: string;
 }
@@ -26,7 +31,9 @@ export class UpdateTaskDto {
   @IsOptional() @TrimString() @IsString() @Length(3, 4000) description?: string;
   @IsOptional() @IsEnum(TaskPriority) priority?: TaskPriority;
   @IsOptional() @IsEnum(TaskStatus) status?: TaskStatus;
-  @IsOptional() @IsUUID() assigneeId?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() assigneeId?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() departmentId?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(60) requiredPermission?: string | null;
   @IsOptional() @ToDate() @IsDate() dueAt?: Date | null;
   @IsOptional() @Note(0, 1000) note?: string;
 }
@@ -40,6 +47,7 @@ export class TaskListQuery extends PaginationDto {
   @IsOptional() @IsEnum(TaskStatus) status?: TaskStatus;
   @IsOptional() @IsIn(['open', 'closed']) state?: 'open' | 'closed';
   @IsOptional() @IsUUID() departmentId?: string;
+  @IsOptional() @IsUUID() assigneeId?: string;
   @IsOptional() @IsEnum(TaskPriority) priority?: TaskPriority;
 }
 
@@ -52,30 +60,34 @@ const INCLUDE = {
 const OPEN_STATUSES: TaskStatus[] = ['OPEN', 'IN_PROGRESS', 'BLOCKED'];
 
 /**
- * Work assignment to people or departments. Visibility follows the org chart:
- * super admins see everything; heads and task managers see their departments' tasks;
- * staff see tasks assigned to them and unassigned tasks in their departments.
+ * Work assignment to people and/or departments, with no department boundaries:
+ *  - `tasks.manage` creates, assigns and reassigns any task to any active staff member or department;
+ *  - `tasks.read` (or `tasks.manage`) sees every task; everyone else sees tasks assigned to them,
+ *    created by them, or given to a department they belong to;
+ *  - the assignee updates progress (status, comments); the creator can also manage their own tasks.
+ * A task never grants a permission. When it names one, the assignee must already hold it.
  */
 @Injectable()
 export class TasksService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly access: AccessService) {}
+
+  private seesAll(actor: Actor) {
+    return has(actor, 'tasks.read') || has(actor, 'tasks.manage');
+  }
 
   private visibility(actor: Actor): Prisma.TaskWhereInput {
-    if (actor.level === 'SUPER_ADMIN') return {};
-    const managed = actor.departments.filter((d) => d.position === 'HEAD' || has(actor, 'tasks.manage')).map((d) => d.id);
-    const memberOf = actor.departments.map((d) => d.id);
+    if (this.seesAll(actor)) return {};
     return {
       OR: [
         { assigneeId: actor.id },
         { createdById: actor.id },
-        { departmentId: { in: managed } },
-        { departmentId: { in: memberOf }, assigneeId: null },
+        { departmentId: { in: actor.departments.map((d) => d.id) } },
       ],
     };
   }
 
-  private canManage(actor: Actor, departmentId: string, departmentKey: string, createdById?: string) {
-    return actor.level === 'SUPER_ADMIN' || isHeadOf(actor, departmentKey) || (has(actor, 'tasks.manage') && isMemberOf(actor, departmentId)) || createdById === actor.id;
+  private canManage(actor: Actor, createdById?: string) {
+    return has(actor, 'tasks.manage') || createdById === actor.id;
   }
 
   async list(actor: Actor, q: TaskListQuery) {
@@ -86,6 +98,7 @@ export class TasksService {
         scope === 'mine' ? { assigneeId: actor.id } : scope === 'created' ? { createdById: actor.id } : scope === 'department' ? { departmentId: { in: actor.departments.map((d) => d.id) } } : {},
         q.status ? { status: q.status } : q.state === 'closed' ? { status: { in: ['DONE', 'CANCELLED'] } } : q.state === 'open' ? { status: { in: OPEN_STATUSES } } : {},
         q.departmentId ? { departmentId: q.departmentId } : {},
+        q.assigneeId ? { assigneeId: q.assigneeId } : {},
         q.priority ? { priority: q.priority } : {},
       ],
     };
@@ -100,31 +113,53 @@ export class TasksService {
   async get(actor: Actor, id: string) {
     const t = await this.prisma.task.findFirst({ where: { id, ...this.visibility(actor) }, include: { ...INCLUDE, events: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { id: true, fullName: true } } } } } });
     if (!t) throw notFound('Task');
-    return { ...t, canManage: this.canManage(actor, t.departmentId, t.department.key, t.createdById) };
+    return { ...t, canManage: this.canManage(actor, t.createdById) };
   }
 
-  private async assertAssignee(departmentId: string, userId: string) {
-    const m = await this.prisma.departmentMember.findUnique({ where: { departmentId_userId: { departmentId, userId } }, include: { user: { select: { status: true } } } });
-    if (!m || m.user.status !== 'ACTIVE') throw invalid('Assign the task to an active member of the department.', 'VALIDATION_FAILED', { assigneeId: ['Not a member of this department.'] });
+  private assertKnownPermission(key: string | null | undefined) {
+    if (key && !PERMISSION_BY_KEY.has(key)) throw invalid(`Unknown permission “${key}”.`, 'VALIDATION_FAILED', { requiredPermission: ['Unknown permission.'] });
+  }
+
+  private async assertDepartment(departmentId: string) {
+    const d = await this.prisma.department.findUnique({ where: { id: departmentId } });
+    if (!d || !d.isActive) throw invalid('Choose an active department.', 'VALIDATION_FAILED', { departmentId: ['Not an active department.'] });
+    return d;
+  }
+
+  /** Any active staff member, in any department or none — but they must already hold the permission the work needs. */
+  private async assertAssignee(userId: string, requiredPermission?: string | null) {
+    const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { status: true, deletedAt: true, fullName: true } });
+    const profile = u ? await this.access.profile(userId) : null;
+    if (!u || u.deletedAt || u.status !== 'ACTIVE' || !profile || profile.level === 'CUSTOMER') {
+      throw invalid('Assign the task to an active staff member.', 'VALIDATION_FAILED', { assigneeId: ['Not an active staff member.'] });
+    }
+    if (requiredPermission && !profile.permissions.has(requiredPermission)) {
+      throw forbid(`${u.fullName} does not have “${requiredPermission}”. Tasks never grant permissions: give them the permission first, or choose someone who has it.`, 'ASSIGNEE_LACKS_PERMISSION');
+    }
+    return u;
   }
 
   async create(actor: Actor, dto: CreateTaskDto) {
-    const d = await this.prisma.department.findUnique({ where: { id: dto.departmentId } });
-    if (!d || !d.isActive) throw notFound('Department');
-    if (!this.canManage(actor, d.id, d.key)) throw forbid('You can only create tasks for departments you manage.');
+    if (!dto.departmentId && !dto.assigneeId) throw invalid('Assign the task to a department, a person, or both.', 'VALIDATION_FAILED', { assigneeId: ['Choose who should do this.'] });
     if (dto.dueAt && dto.dueAt < new Date()) throw invalid('Choose a deadline in the future.', 'VALIDATION_FAILED', { dueAt: ['In the past.'] });
-    if (dto.assigneeId) await this.assertAssignee(d.id, dto.assigneeId);
+    this.assertKnownPermission(dto.requiredPermission);
+    const d = dto.departmentId ? await this.assertDepartment(dto.departmentId) : null;
+    if (dto.assigneeId) await this.assertAssignee(dto.assigneeId, dto.requiredPermission);
     return this.prisma.$transaction(async (tx) => {
       const t = await tx.task.create({
-        data: { title: dto.title, description: dto.description, priority: dto.priority ?? 'MEDIUM', departmentId: d.id, assigneeId: dto.assigneeId ?? null, createdById: actor.id, dueAt: dto.dueAt ?? null, entityType: dto.entityType ?? null, entityId: dto.entityId ?? null },
+        data: {
+          title: dto.title, description: dto.description, priority: dto.priority ?? 'MEDIUM', departmentId: d?.id ?? null, assigneeId: dto.assigneeId ?? null,
+          createdById: actor.id, dueAt: dto.dueAt ?? null, requiredPermission: dto.requiredPermission ?? null, entityType: dto.entityType ?? null, entityId: dto.entityId ?? null,
+        },
         include: INCLUDE,
       });
       await tx.taskEvent.create({ data: { taskId: t.id, actorId: actor.id, type: 'CREATED', toValue: t.status } });
+      if (d) await tx.taskEvent.create({ data: { taskId: t.id, actorId: actor.id, type: 'DEPARTMENT_ASSIGNED', toValue: d.name } });
       if (t.assigneeId) {
         await tx.taskEvent.create({ data: { taskId: t.id, actorId: actor.id, type: 'ASSIGNED', toValue: t.assignee?.fullName ?? t.assigneeId } });
         if (t.assigneeId !== actor.id) await tx.notification.create({ data: { userId: t.assigneeId, type: 'SYSTEM', title: 'New task for you', body: `${t.title} (${t.priority.toLowerCase()} priority${t.dueAt ? `, due ${t.dueAt.toISOString().slice(0, 10)}` : ''})` } });
       }
-      await this.audit.record(actor, { action: 'task.created', entityType: 'Task', entityId: t.id, departmentKey: d.key, after: { title: t.title, assigneeId: t.assigneeId, priority: t.priority, dueAt: t.dueAt } }, tx);
+      await this.audit.record(actor, { action: 'task.created', entityType: 'Task', entityId: t.id, departmentKey: d?.key ?? null, after: { title: t.title, departmentId: t.departmentId, assigneeId: t.assigneeId, priority: t.priority, dueAt: t.dueAt, requiredPermission: t.requiredPermission } }, tx);
       return t;
     });
   }
@@ -132,14 +167,24 @@ export class TasksService {
   async update(actor: Actor, id: string, dto: UpdateTaskDto) {
     const t = await this.prisma.task.findFirst({ where: { id, ...this.visibility(actor) }, include: INCLUDE });
     if (!t) throw notFound('Task');
-    const manager = this.canManage(actor, t.departmentId, t.department.key, t.createdById);
+    const manager = this.canManage(actor, t.createdById);
     const assignee = t.assigneeId === actor.id;
-    const managerOnly = ['title', 'description', 'priority', 'assigneeId', 'dueAt'].filter((k) => (dto as any)[k] !== undefined);
-    if (managerOnly.length && !manager) throw forbid('Only the task manager can change its details or assignee.');
-    if (dto.status && !manager && !assignee) throw forbid('Only the assignee or a manager can change the status.');
-    if (dto.status === 'CANCELLED' && !manager) throw forbid('Only a manager can cancel a task.');
-    if (['DONE', 'CANCELLED'].includes(t.status) && dto.status && dto.status !== t.status && !manager) throw forbid('Only a manager can reopen a closed task.');
-    if (dto.assigneeId) await this.assertAssignee(t.departmentId, dto.assigneeId);
+    const managerOnly = ['title', 'description', 'priority', 'assigneeId', 'departmentId', 'requiredPermission', 'dueAt'].filter((k) => (dto as any)[k] !== undefined);
+    if (managerOnly.length && !manager) throw forbid('Only someone who manages tasks can change its details or assignment.');
+    if (dto.status && !manager && !assignee) throw forbid('Only the assignee or a task manager can change the status.');
+    if (dto.status === 'CANCELLED' && !manager) throw forbid('Only a task manager can cancel a task.');
+    if (['DONE', 'CANCELLED'].includes(t.status) && dto.status && dto.status !== t.status && !manager) throw forbid('Only a task manager can reopen a closed task.');
+
+    const nextAssignee = dto.assigneeId !== undefined ? dto.assigneeId : t.assigneeId;
+    const nextDepartment = dto.departmentId !== undefined ? dto.departmentId : t.departmentId;
+    const nextRequired = dto.requiredPermission !== undefined ? dto.requiredPermission : t.requiredPermission;
+    if (!nextAssignee && !nextDepartment) throw invalid('A task needs a department, a person, or both.', 'VALIDATION_FAILED', { assigneeId: ['Choose who should do this.'] });
+    this.assertKnownPermission(dto.requiredPermission);
+    const newDept = dto.departmentId && dto.departmentId !== t.departmentId ? await this.assertDepartment(dto.departmentId) : null;
+    // Re-check the assignee whenever the person or the permission the work needs changes.
+    if (nextAssignee && (dto.assigneeId !== undefined || dto.requiredPermission !== undefined) && (nextAssignee !== t.assigneeId || nextRequired !== t.requiredPermission)) {
+      await this.assertAssignee(nextAssignee, nextRequired);
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const data: Prisma.TaskUncheckedUpdateInput = {};
@@ -149,7 +194,14 @@ export class TasksService {
       if (dto.description !== undefined && dto.description !== t.description) { data.description = dto.description; push('UPDATED', 'description', 'description'); }
       if (dto.priority && dto.priority !== t.priority) { data.priority = dto.priority; push('PRIORITY_CHANGED', t.priority, dto.priority); }
       if (dto.dueAt !== undefined && dto.dueAt?.getTime() !== t.dueAt?.getTime()) { data.dueAt = dto.dueAt; push('DEADLINE_CHANGED', t.dueAt?.toISOString(), dto.dueAt?.toISOString()); }
-      if (dto.assigneeId !== undefined && dto.assigneeId !== t.assigneeId) { data.assigneeId = dto.assigneeId; push('ASSIGNED', t.assignee?.fullName, dto.assigneeId); }
+      if (dto.departmentId !== undefined && dto.departmentId !== t.departmentId) { data.departmentId = dto.departmentId; push('DEPARTMENT_ASSIGNED', t.department?.name, newDept?.name ?? null); }
+      if (dto.requiredPermission !== undefined && dto.requiredPermission !== t.requiredPermission) { data.requiredPermission = dto.requiredPermission; push('REQUIREMENT_CHANGED', t.requiredPermission, dto.requiredPermission); }
+      let newAssigneeName: string | null = null;
+      if (dto.assigneeId !== undefined && dto.assigneeId !== t.assigneeId) {
+        data.assigneeId = dto.assigneeId;
+        newAssigneeName = dto.assigneeId ? (await tx.user.findUnique({ where: { id: dto.assigneeId }, select: { fullName: true } }))?.fullName ?? dto.assigneeId : null;
+        push(t.assigneeId ? 'REASSIGNED' : 'ASSIGNED', t.assignee?.fullName, newAssigneeName);
+      }
       if (dto.status && dto.status !== t.status) {
         data.status = dto.status;
         data.completedAt = dto.status === 'DONE' ? new Date() : null;
@@ -159,8 +211,12 @@ export class TasksService {
       if (Object.keys(data).length) await tx.task.update({ where: { id }, data });
       if (dto.note) events.push({ taskId: id, actorId: actor.id, type: 'COMMENT', note: dto.note });
       await tx.taskEvent.createMany({ data: events });
-      if (dto.assigneeId && dto.assigneeId !== actor.id) await tx.notification.create({ data: { userId: dto.assigneeId, type: 'SYSTEM', title: 'A task was assigned to you', body: t.title } });
-      await this.audit.record(actor, { action: 'task.updated', entityType: 'Task', entityId: id, departmentKey: t.department.key, before: { status: t.status, assigneeId: t.assigneeId, priority: t.priority, dueAt: t.dueAt }, after: data }, tx);
+      if (dto.assigneeId && dto.assigneeId !== t.assigneeId && dto.assigneeId !== actor.id) await tx.notification.create({ data: { userId: dto.assigneeId, type: 'SYSTEM', title: 'A task was assigned to you', body: t.title } });
+      await this.audit.record(actor, {
+        action: 'task.updated', entityType: 'Task', entityId: id, departmentKey: newDept?.key ?? t.department?.key ?? null,
+        before: { status: t.status, departmentId: t.departmentId, assigneeId: t.assigneeId, priority: t.priority, dueAt: t.dueAt, requiredPermission: t.requiredPermission },
+        after: data,
+      }, tx);
       return tx.task.findUniqueOrThrow({ where: { id }, include: INCLUDE });
     });
   }

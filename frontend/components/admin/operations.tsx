@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Pagination } from '@/components/dashboard/pagination';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
 import { FilterSelect, SelectField, Tabs, TextareaField } from '@/components/ui/form-controls';
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from '@/components/ui/primitives';
 import { Detail, StatusBadge, Timeline } from '@/components/ui/status';
@@ -120,11 +121,37 @@ export function DisputesView() {
 const PRIORITIES: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 const TASK_STATUSES: TaskStatus[] = ['OPEN', 'IN_PROGRESS', 'BLOCKED', 'DONE', 'CANCELLED'];
 
+const TASK_EVENT_TITLE = (e: NonNullable<Task['events']>[number]) => {
+  switch (e.type) {
+    case 'COMMENT': return 'Comment';
+    case 'STATUS_CHANGED': return `Status: ${humanize(e.fromValue ?? '')} → ${humanize(e.toValue ?? '')}`;
+    case 'ASSIGNED': return `Assigned to ${e.toValue ?? 'nobody'}`;
+    case 'REASSIGNED': return `Reassigned: ${e.fromValue ?? 'nobody'} → ${e.toValue ?? 'nobody'}`;
+    case 'DEPARTMENT_ASSIGNED': return e.toValue ? `Department: ${e.toValue}` : 'Department removed';
+    case 'PRIORITY_CHANGED': return `Priority: ${humanize(e.fromValue ?? '')} → ${humanize(e.toValue ?? '')}`;
+    case 'DEADLINE_CHANGED': return e.toValue ? `Deadline: ${formatDate(e.toValue, true)}` : 'Deadline removed';
+    case 'REQUIREMENT_CHANGED': return e.toValue ? `Needs permission: ${e.toValue}` : 'Permission requirement removed';
+    default: return humanize(e.type);
+  }
+};
+
+/** Pickers for any department and any active staff member: tasks cross department lines freely. */
+function useTaskPickers(requiredPermission?: string | null) {
+  const departments = useFetch(() => adminService.departments());
+  const people = useFetch(() => adminService.assignable(requiredPermission || undefined), [requiredPermission ?? '']);
+  const catalog = useFetch(() => adminService.catalog());
+  return {
+    departmentOptions: (departments.data ?? []).filter((d) => d.isActive).map((d) => ({ value: d.id, label: d.name })),
+    peopleOptions: (people.data ?? []).map((m) => ({ value: m.id, label: m.fullName })),
+    permissionOptions: (catalog.data?.permissions ?? []).filter((p) => p.key !== 'admin.access').map((p) => ({ value: p.key, label: `${p.key} — ${p.description}` })),
+  };
+}
+
 function TaskDrawer({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
   const toast = useToast();
   const { me } = useAdmin();
   const { data: t, reload } = useFetch(() => adminService.task(id), [id]);
-  const members = useFetch(() => (t ? adminService.assignable(undefined, t.department.id) : Promise.resolve([])), [t?.department.id]);
+  const pickers = useTaskPickers(t?.requiredPermission);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   async function update(body: Record<string, unknown>, msg: string) {
@@ -137,26 +164,37 @@ function TaskDrawer({ id, onClose, onChanged }: { id: string; onClose: () => voi
     try { await adminService.commentTask(id, note.trim()); setNote(''); await reload(); } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   }
   const canStatus = t && (t.canManage || t.assignee?.id === me?.user.id);
+  // Keep the current assignee selectable even if they no longer match the permission filter.
+  const people = t?.assignee && !pickers.peopleOptions.some((p) => p.value === t.assignee!.id) ? [{ value: t.assignee.id, label: t.assignee.fullName }, ...pickers.peopleOptions] : pickers.peopleOptions;
   return (
     <Dialog open onClose={onClose} title={t?.title ?? 'Task'} size="lg">
       {!t ? <Skeleton className="h-64" /> : (
         <div className="space-y-5">
-          <div className="flex flex-wrap gap-2"><StatusBadge status={t.status} context="task" /><Badge tone={PRIORITY_TONE[t.priority]}>{humanize(t.priority)} priority</Badge>{t.overdue && <Badge tone="coral">Overdue</Badge>}</div>
+          <div className="flex flex-wrap gap-2">
+            <StatusBadge status={t.status} context="task" /><Badge tone={PRIORITY_TONE[t.priority]}>{humanize(t.priority)} priority</Badge>{t.overdue && <Badge tone="coral">Overdue</Badge>}
+            {t.requiredPermission && <Badge tone="blue">Needs {t.requiredPermission}</Badge>}
+          </div>
           <p className="whitespace-pre-line text-sm text-ink-soft">{t.description}</p>
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Detail label="Department">{t.department.name}</Detail>
+            <Detail label="Department">{t.department?.name ?? 'None'}</Detail>
             <Detail label="Assignee">{t.assignee?.fullName ?? 'Unassigned'}</Detail>
             <Detail label="Deadline">{t.dueAt ? formatDate(t.dueAt, true) : 'None'}</Detail>
             <Detail label="Created by">{t.createdBy.fullName}</Detail>
           </dl>
           <div className="grid gap-3 sm:grid-cols-3">
             {canStatus && <SelectField label="Status" value={t.status} disabled={busy} onChange={(e) => update({ status: e.target.value }, 'Status updated.')} options={TASK_STATUSES.filter((s) => t.canManage || s !== 'CANCELLED').map((s) => ({ value: s, label: humanize(s) }))} />}
-            {t.canManage && <SelectField label="Assignee" value={t.assignee?.id ?? ''} disabled={busy} placeholder="Unassigned" onChange={(e) => update({ assigneeId: e.target.value || null }, 'Reassigned.')} options={(members.data ?? []).map((m) => ({ value: m.id, label: m.fullName }))} />}
+            {t.canManage && <SelectField label="Assignee" value={t.assignee?.id ?? ''} disabled={busy} placeholder="Unassigned" onChange={(e) => update({ assigneeId: e.target.value || null }, 'Reassigned.')} options={people} />}
+            {t.canManage && <SelectField label="Department" value={t.department?.id ?? ''} disabled={busy} placeholder="No department" onChange={(e) => update({ departmentId: e.target.value || null }, 'Department changed.')} options={pickers.departmentOptions} />}
             {t.canManage && <SelectField label="Priority" value={t.priority} disabled={busy} onChange={(e) => update({ priority: e.target.value }, 'Priority updated.')} options={PRIORITIES.map((p) => ({ value: p, label: humanize(p) }))} />}
+            {t.canManage && (
+              <Field key={t.dueAt ?? 'none'} label="Deadline" type="datetime-local" defaultValue={toLocalInput(t.dueAt)} disabled={busy} optional
+                onBlur={(e) => { if (e.target.value !== toLocalInput(t.dueAt)) void update({ dueAt: e.target.value ? fromLocalInput(e.target.value) : null }, 'Deadline updated.'); }} />
+            )}
           </div>
+          {t.canManage && <p className="text-xs text-ink-muted">Assigning a task never grants permissions. If it names a permission, only people who already hold it can be chosen.</p>}
           <div>
             <p className="mb-3 text-sm font-bold">Activity</p>
-            <Timeline items={(t.events ?? []).map((e) => ({ id: e.id, who: e.actor.fullName, when: e.createdAt, note: e.note, title: e.type === 'COMMENT' ? 'Comment' : e.type === 'STATUS_CHANGED' ? `Status: ${humanize(e.fromValue ?? '')} → ${humanize(e.toValue ?? '')}` : e.type === 'ASSIGNED' ? 'Assigned' : humanize(e.type) }))} />
+            <Timeline items={(t.events ?? []).map((e) => ({ id: e.id, who: e.actor.fullName, when: e.createdAt, note: e.note, title: TASK_EVENT_TITLE(e) }))} />
           </div>
           <div className="flex items-end gap-2">
             <div className="flex-1"><TextareaField label="Add a comment" rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></div>
@@ -168,32 +206,60 @@ function TaskDrawer({ id, onClose, onChanged }: { id: string; onClose: () => voi
   );
 }
 
+function NewTaskDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [departmentId, setDepartmentId] = useState('');
+  const [assigneeId, setAssigneeId] = useState('');
+  const [requiredPermission, setRequiredPermission] = useState('');
+  const pickers = useTaskPickers(requiredPermission);
+  return (
+    <ActionDialog open onClose={onClose} title="New task" size="lg" description="Give it to any department, any staff member, or both. Tasks never grant permissions."
+      fields={[
+        { name: 'title', label: 'Title', type: 'text', required: true },
+        { name: 'description', label: 'What needs doing', type: 'textarea', required: true, rows: 4 },
+        { name: 'priority', label: 'Priority', type: 'select', defaultValue: 'MEDIUM', options: PRIORITIES.map((p) => ({ value: p, label: humanize(p) })) },
+        { name: 'dueAt', label: 'Deadline', type: 'datetime-local' },
+      ]}
+      submitLabel="Create task"
+      onSubmit={async (v) => {
+        if (!departmentId && !assigneeId) throw new Error('Choose a department, a person, or both.');
+        await adminService.createTask({ ...v, departmentId: departmentId || undefined, assigneeId: assigneeId || undefined, requiredPermission: requiredPermission || undefined });
+        onCreated();
+      }}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField label="Department" optional value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} placeholder="No department" options={pickers.departmentOptions} />
+        <SelectField label="Assign to" optional value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} placeholder={departmentId ? 'Whole department (unassigned)' : 'Choose a person'} options={pickers.peopleOptions} />
+        <div className="sm:col-span-2">
+          <SelectField label="Needs permission" optional value={requiredPermission} onChange={(e) => { setRequiredPermission(e.target.value); setAssigneeId(''); }} placeholder="No specific permission"
+            hint="When set, only staff who already hold it can be assigned." options={pickers.permissionOptions} />
+        </div>
+      </div>
+    </ActionDialog>
+  );
+}
+
 export function TaskBoard() {
-  const { me, can } = useAdmin();
+  const { can } = useAdmin();
+  const seesAll = can('tasks.read', 'tasks.manage');
   const [scope, setScope] = useState<'mine' | 'department' | 'created' | 'all'>('mine');
   const [state, setState] = useState('open');
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const { data, error, loading, reload } = useFetch(() => adminService.tasks({ scope, state, page, limit: 25 }), [scope, state, page]);
-  const departments = useFetch(() => adminService.departments());
-  const manageable = (departments.data ?? []).filter((d) => me?.level === 'SUPER_ADMIN' || me?.departments.some((x) => x.id === d.id && (x.position === 'HEAD' || can('tasks.manage'))));
-  const [deptForCreate, setDeptForCreate] = useState('');
-  const members = useFetch(() => (deptForCreate ? adminService.assignable(undefined, deptForCreate) : Promise.resolve([])), [deptForCreate]);
 
   return (
     <>
-      <AdminHeader eyebrow="Workspace" title="Tasks" description="Work assigned to people and departments, with a full history of every change."
-        action={manageable.length > 0 && <Button onClick={() => setCreating(true)} leadingIcon={<Plus className="size-4" aria-hidden />}>New task</Button>} />
+      <AdminHeader eyebrow="Workspace" title="Tasks" description="Work assigned to people and departments across the whole team, with a full history of every change."
+        action={can('tasks.manage') && <Button onClick={() => setCreating(true)} leadingIcon={<Plus className="size-4" aria-hidden />}>New task</Button>} />
       <Card>
         <Toolbar>
-          <Tabs label="Task scope" value={scope} onChange={(v) => { setScope(v); setPage(1); }} tabs={[{ value: 'mine', label: 'Assigned to me' }, { value: 'department', label: 'My departments' }, { value: 'created', label: 'Created by me' }, ...(me?.level === 'SUPER_ADMIN' ? [{ value: 'all' as const, label: 'All' }] : [])]} />
+          <Tabs label="Task scope" value={scope} onChange={(v) => { setScope(v); setPage(1); }} tabs={[{ value: 'mine', label: 'Assigned to me' }, { value: 'department', label: 'My departments' }, { value: 'created', label: 'Created by me' }, ...(seesAll ? [{ value: 'all' as const, label: 'All' }] : [])]} />
           <FilterSelect label="State" value={state} onChange={(v) => { setState(v); setPage(1); }} options={[{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Done or cancelled' }, { value: '', label: 'All' }]} />
         </Toolbar>
         <DataTable rows={data?.items} loading={loading} error={error} onRetry={reload} onRowClick={(t) => setOpenId(t.id)}
           empty={<EmptyState icon={<CheckSquare className="size-7" aria-hidden />} title="No tasks here" />}
           columns={[
-            { key: 'title', header: 'Task', cell: (t: Task) => <span><b>{t.title}</b><span className="block text-xs text-ink-muted">{t.department.name}</span></span> },
+            { key: 'title', header: 'Task', cell: (t: Task) => <span><b>{t.title}</b><span className="block text-xs text-ink-muted">{t.department?.name ?? 'No department'}</span></span> },
             { key: 'assignee', header: 'Assignee', cell: (t: Task) => t.assignee?.fullName ?? <span className="text-ink-muted">Unassigned</span> },
             { key: 'priority', header: 'Priority', cell: (t: Task) => <Badge tone={PRIORITY_TONE[t.priority]}>{humanize(t.priority)}</Badge> },
             { key: 'due', header: 'Deadline', hideOnMobile: true, cell: (t: Task) => t.dueAt ? <span className={cn('text-xs', t.overdue && 'font-bold text-coral-700')}>{formatDate(t.dueAt, true)}</span> : '—' },
@@ -202,27 +268,7 @@ export function TaskBoard() {
         {data && <Pagination page={page} limit={25} total={data.total} onPage={setPage} />}
       </Card>
       {openId && <TaskDrawer id={openId} onClose={() => setOpenId(null)} onChanged={reload} />}
-      {creating && (
-        <ActionDialog open onClose={() => { setCreating(false); setDeptForCreate(''); }} title="New task" size="lg"
-          fields={[
-            { name: 'title', label: 'Title', type: 'text', required: true },
-            { name: 'description', label: 'What needs doing', type: 'textarea', required: true, rows: 4 },
-            { name: 'priority', label: 'Priority', type: 'select', defaultValue: 'MEDIUM', options: PRIORITIES.map((p) => ({ value: p, label: humanize(p) })) },
-            { name: 'dueAt', label: 'Deadline', type: 'datetime-local' },
-          ]}
-          submitLabel="Create task"
-          onSubmit={async (v) => {
-            if (!deptForCreate) throw new Error('Choose a department.');
-            const assignee = (document.getElementById('task-assignee') as HTMLSelectElement | null)?.value;
-            await adminService.createTask({ ...v, departmentId: deptForCreate, assigneeId: assignee || undefined });
-            void reload();
-          }}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <SelectField label="Department" value={deptForCreate} onChange={(e) => setDeptForCreate(e.target.value)} placeholder="Choose…" options={manageable.map((d) => ({ value: d.id, label: d.name }))} />
-            <SelectField id="task-assignee" label="Assign to" placeholder="Whole department (unassigned)" disabled={!deptForCreate} options={(members.data ?? []).map((m) => ({ value: m.id, label: m.fullName }))} />
-          </div>
-        </ActionDialog>
-      )}
+      {creating && <NewTaskDialog onClose={() => setCreating(false)} onCreated={() => void reload()} />}
     </>
   );
 }

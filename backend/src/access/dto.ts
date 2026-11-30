@@ -2,7 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsArray, IsBoolean, IsDate, IsEnum, IsOptional, IsString, IsUUID, Length, Matches, MaxLength, ValidateNested,
 } from 'class-validator';
-import { DepartmentPosition, UserStatus } from '@prisma/client';
+import { DepartmentPosition, PermissionEffect, UserStatus } from '@prisma/client';
 import { IsEmailAddress, IsPhoneNumber, IsStrongPassword, NormalizeEmail, NormalizePhone, TrimString } from '../common/validators';
 import { Note, ToDate } from '../common/admin-dto';
 
@@ -25,6 +25,14 @@ export class CreateStaffDto {
   @IsUUID() roleId: string;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => DepartmentAssignment)
   departments?: DepartmentAssignment[];
+  /** Individual permissions on top of the role and departments. */
+  @IsOptional() @IsArray() @ArrayMaxSize(60) @IsString({ each: true }) permissions?: string[];
+}
+
+/** Replaces a staff member's department memberships; their individual grants are untouched. */
+export class StaffDepartmentsDto {
+  @IsArray() @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => DepartmentAssignment)
+  departments: DepartmentAssignment[];
 }
 
 export class StaffStatusDto {
@@ -38,6 +46,8 @@ export class AssignRoleDto {
 
 export class GrantPermissionDto {
   @IsString() @MaxLength(60) permission: string;
+  /** ALLOW adds the permission; DENY takes it away even when a role or department gives it. */
+  @IsOptional() @IsEnum(PermissionEffect) effect?: PermissionEffect;
   @Note(5, 500) reason: string;
   @IsOptional() @ToDate() @IsDate() expiresAt?: Date;
 }

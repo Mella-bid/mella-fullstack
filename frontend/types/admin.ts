@@ -89,7 +89,17 @@ export interface AdminMe {
   reauthAt: string | null; sessionExpiresAt: string | null;
 }
 
-export interface PermissionDef { key: string; domain: string; description: string; sensitive: boolean; systemOnly: boolean }
+export interface PermissionDef {
+  key: string; domain: string; description: string; sensitive: boolean;
+  /** Lives on the super admin role only; never granted. */
+  systemOnly: boolean;
+  /** Only a super admin may grant or remove it. */
+  superAdminDelegation?: boolean;
+  /** Hands-on money permission: never built into a system role. */
+  moneyHandling?: boolean;
+  /** Whether the signed-in person may grant, deny or bundle it. */
+  delegable?: boolean;
+}
 
 export interface Approval {
   id: string; type: 'AUCTION_CANCEL' | 'BID_VOID' | 'PAYMENT_REOPEN'; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -100,7 +110,7 @@ export interface Approval {
 export interface Task {
   id: string; title: string; description: string; priority: TaskPriority; status: TaskStatus; dueAt: string | null; completedAt: string | null;
   entityType: string | null; entityId: string | null; createdAt: string; updatedAt: string; overdue?: boolean; canManage?: boolean;
-  department: { id: string; key: string; name: string }; assignee: PersonRef | null; createdBy: PersonRef;
+  department: { id: string; key: string; name: string } | null; assignee: PersonRef | null; createdBy: PersonRef; requiredPermission?: string | null;
   events?: { id: string; type: string; fromValue: string | null; toValue: string | null; note: string | null; createdAt: string; actor: PersonRef }[];
 }
 
@@ -108,7 +118,13 @@ export interface StaffMember {
   id: string; fullName: string; email: string; phone: string; status: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'; mustChangePassword: boolean; lastLoginAt: string | null; createdAt: string;
   roles: { assignedAt: string; role: { id: string; name: string; level: RoleLevel; isSystem: boolean } }[];
   departmentMemberships: { position: 'HEAD' | 'MEMBER'; department: { id: string; key: string; name: string } }[];
-  directPermissions?: { id: string; reason: string | null; expiresAt: string | null; createdAt: string; permission: { key: string }; grantedBy: PersonRef | null }[];
+  directPermissions?: { id: string; effect: 'ALLOW' | 'DENY'; reason: string | null; expiresAt: string | null; createdAt: string; permission: { key: string }; grantedBy: PersonRef | null }[];
+}
+
+export interface StaffDetailData {
+  user: StaffMember; level: RoleLevel; canManage: boolean;
+  effectivePermissions: { key: string; sources: string[] }[];
+  deniedPermissions: { key: string; overrides: string[] }[];
 }
 
 export interface RoleRow { id: string; name: string; description: string; level: RoleLevel; isSystem: boolean; permissions: string[]; userCount: number }
