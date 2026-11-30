@@ -1,113 +1,107 @@
-import { BadgeCheck, Coins, UserRoundCheck } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
-import { buttonStyles } from '@/components/ui/button';
-import { Smartphone, WashingMachine } from './illustrations';
+import { etb } from '@/lib/format';
+import { cn } from '@/lib/utils';
+import type { PublicAuction } from '@/types/admin';
+import { Countdown } from './countdown';
+import { Smartphone } from './illustrations';
+import { LotImage } from './lot-image';
 
-const ASSURANCES = [
-  { icon: BadgeCheck, text: 'Every fee refunded if an auction misses its goal' },
-  { icon: Coins, text: 'Pay in birr, checked by our team' },
-  { icon: UserRoundCheck, text: 'Free to create an account' },
-];
-
-export function Hero() {
+/** A bidder's paddle: the sale-room gesture behind "Bid." */
+function Paddle({ number, className }: { number: string; className?: string }) {
   return (
-    <section className="relative overflow-hidden" aria-labelledby="hero-title">
-      <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-10 sm:px-8 lg:grid-cols-[1.02fr_1fr] lg:gap-8 lg:pb-28 lg:pt-16">
-        <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-white py-1.5 pl-2.5 pr-3.5 text-sm font-medium text-ink-soft">
-            <span className="size-2 rounded-full bg-marigold-400 ring-4 ring-marigold-300/40" aria-hidden />
-            Early access: accounts open now, first auctions soon
-          </p>
-          <h1 id="hero-title" className="display-wide mt-6 text-[2.75rem] font-extrabold leading-[1.02] sm:text-6xl lg:text-[4.1rem]">
-            Win big on auctions that play fair.
-          </h1>
-          <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft">
-            Mella auctions the products people in Ethiopia actually want. Pay a small, fixed registration fee, place your bids,
-            and if an auction doesn&rsquo;t reach its minimum, every fee goes back to its owner.
-          </p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Link href="/register" className={buttonStyles('primary', 'lg')}>Create free account</Link>
-            <Link href="/#how" className={buttonStyles('secondary', 'lg')}>See how it works</Link>
-          </div>
-          <ul className="mt-10 grid gap-3 text-[0.95rem] text-ink-soft">
-            {ASSURANCES.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-3">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-blue-600 ring-1 ring-line"><Icon className="size-[1.1rem]" aria-hidden /></span>
-                {text}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <LotStage />
-      </div>
-    </section>
+    <svg viewBox="0 0 120 200" className={className} aria-hidden focusable="false">
+      <rect x="52" y="104" width="16" height="92" rx="8" fill="#e8dcc0" />
+      <rect x="52" y="104" width="16" height="22" fill="#c9b994" />
+      <circle cx="60" cy="58" r="56" fill="var(--color-marigold-400)" />
+      <circle cx="60" cy="58" r="46" fill="none" stroke="var(--color-night)" strokeWidth="2.5" strokeDasharray="3 5" />
+      <text x="60" y="73" textAnchor="middle" fontFamily="var(--font-display)" fontWeight="800" fontSize="42" fill="var(--color-night)">{number}</text>
+    </svg>
   );
 }
 
-/** The hero's one memorable object: an example lot rendered as a notched registration ticket. */
-function LotStage() {
-  const registered = 142;
-  const goal = 200;
-  const pct = Math.round((registered / goal) * 100);
+function lotLine(a: PublicAuction) {
+  if (a.status === 'LIVE') return { label: 'Closes in', to: a.endsAt };
+  if (a.status === 'PUBLISHED') return { label: 'Bidding opens in', to: a.startsAt };
+  return null;
+}
 
+/** The lead lot as a catalogue ticket (the brand's notched-ticket motif). */
+function LotTicket({ a, index, className, priority }: { a: PublicAuction; index: number; className?: string; priority?: boolean }) {
+  const line = lotLine(a);
+  const amount = a.currentBidAmount ?? a.startingBid;
   return (
-    <div className="relative mx-auto w-full max-w-[34rem] lg:max-w-none">
-      <div className="relative overflow-hidden rounded-[1.75rem] bg-blue-600 px-4 pb-14 pt-12 sm:px-10 sm:pt-14">
-        <span aria-hidden className="font-ethiopic pointer-events-none absolute -right-6 -top-10 select-none text-[15rem] font-black leading-none text-blue-500/70 sm:text-[19rem]">መላ</span>
-        <span aria-hidden className="absolute -left-10 bottom-8 size-44 rounded-full bg-marigold-400" />
+    <Link href={`/auctions/${a.id}`} className={cn('ticket group block bg-cream text-night shadow-[0_40px_80px_-30px_rgb(0_0_0/0.7)] [--notch-y:68%]', className)}>
+      <LotImage src={a.coverImageUrl} alt={a.title} priority={priority} className="aspect-[5/4]" sizes="(min-width: 1024px) 420px, 90vw" />
+      <div className="flex items-start justify-between gap-4 border-b border-dashed border-night/25 px-5 pb-4 pt-3.5">
+        <div className="min-w-0">
+          <p className="text-[0.7rem] font-bold uppercase tracking-[0.18em] text-night/55">Lot {String(index + 1).padStart(2, '0')}{a.category ? ` · ${a.category.name}` : ''}</p>
+          <p className="mt-0.5 truncate font-display text-lg font-extrabold leading-tight group-hover:underline">{a.title}</p>
+        </div>
+        {a.status === 'LIVE' && <span className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-coral-500 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wider text-white"><span className="size-1.5 rounded-full bg-white animate-pulse-dot" />Live</span>}
+      </div>
+      <dl className="grid grid-cols-2 px-5 py-3.5">
+        <div><dt className="text-[0.7rem] font-semibold uppercase tracking-wider text-night/55">{a.currentBidAmount ? 'Current bid' : 'Starting bid'}</dt><dd className="whitespace-nowrap font-display text-xl font-extrabold tabular">{etb(amount)}</dd></div>
+        {line && <div className="text-right"><dt className="text-[0.7rem] font-semibold uppercase tracking-wider text-night/55">{line.label}</dt><dd className="font-display text-xl font-extrabold tabular"><Countdown to={line.to} /></dd></div>}
+      </dl>
+    </Link>
+  );
+}
 
-        {/* second lot peeking from behind */}
-        <div aria-hidden className="absolute right-3 top-24 hidden w-44 rotate-[5deg] sm:block">
-          <div className="ticket rounded-[1.1rem] bg-white p-4 pb-5 shadow-ticket" style={{ ['--notch-y' as string]: '58%', ['--notch' as string]: '10px' }}>
-            <p className="font-display text-sm font-bold text-ink-soft">Lot 015</p>
-            <Smartphone className="mx-auto mt-2 h-24" />
+export function Hero({ lots, liveTotal, upcomingTotal }: { lots: PublicAuction[]; liveTotal: number; upcomingTotal: number }) {
+  const [lead, second] = lots.filter((a) => a.coverImageUrl);
+  return (
+    <section className="relative isolate overflow-hidden bg-night text-white">
+      {/* "Auction" in Amharic, as a quiet typographic texture. */}
+      <p aria-hidden className="text-outline pointer-events-none absolute -bottom-[0.18em] -right-[0.05em] -z-10 select-none font-ethiopic text-[clamp(9rem,26vw,24rem)] font-black leading-none text-white/[0.06]">ጨረታ</p>
+
+      <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-12 sm:px-8 lg:min-h-[calc(100svh-4.25rem)] lg:grid-cols-[1.25fr_1fr] lg:gap-10 lg:py-16">
+        <div>
+          <p className="inline-flex items-center gap-3 text-[0.78rem] font-bold uppercase tracking-[0.22em] text-marigold-300 animate-rise">
+            <span className="h-px w-8 bg-marigold-400" aria-hidden />Ethiopia&rsquo;s online auction house
+          </p>
+          <h1 className="mt-6 font-display font-black uppercase leading-[0.86] tracking-[-0.02em]">
+            <span className="block display-ultra text-[clamp(3.6rem,10.5vw,8.6rem)] animate-lift">Bid.</span>
+            <span className="block display-ultra text-[clamp(3.6rem,10.5vw,8.6rem)] text-marigold-400 animate-lift [animation-delay:120ms]">Win.</span>
+            <span className="block display-ultra text-outline text-[clamp(3.6rem,10.5vw,8.6rem)] animate-lift [animation-delay:240ms]">Enjoy.</span>
+          </h1>
+          <p className="mt-7 max-w-[34rem] text-lg leading-relaxed text-white/75 animate-lift [animation-delay:320ms]">
+            Real items, open bidding and a clear finish. Register for a lot, pay the fee through Telebirr, and once our team has checked your payment you&rsquo;re in the room.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-3 animate-lift [animation-delay:400ms]">
+            <Link href="/auctions" className="group inline-flex h-13 items-center gap-2 rounded-full bg-marigold-400 px-7 py-3.5 text-base font-bold text-night transition-colors hover:bg-marigold-300">
+              Explore auctions <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+            </Link>
+            <Link href="/register" className="inline-flex h-13 items-center rounded-full border border-white/30 px-7 py-3.5 text-base font-semibold transition-colors hover:border-white hover:bg-white/5">
+              Get started
+            </Link>
           </div>
+          <dl className="mt-12 flex flex-wrap gap-x-10 gap-y-4 border-t border-white/10 pt-6 text-sm">
+            <div><dt className="text-white/50">Live now</dt><dd className="font-display text-2xl font-extrabold tabular">{liveTotal}</dd></div>
+            <div><dt className="text-white/50">Open for registration</dt><dd className="font-display text-2xl font-extrabold tabular">{upcomingTotal}</dd></div>
+            <div className="flex items-center gap-2.5 text-white/70"><ShieldCheck className="size-5 text-marigold-400" aria-hidden /><span>Every Telebirr payment<br />checked by a person</span></div>
+          </dl>
         </div>
 
-        <article
-          aria-label="Example auction lot"
-          className="relative mx-auto w-full max-w-[22rem] animate-settle motion-reduce:animate-none sm:ml-0 sm:max-w-[23rem]"
-          style={{ transform: 'rotate(-2deg)' }}
-        >
-          <div className="ticket bg-white shadow-ticket" style={{ ['--notch-y' as string]: 'calc(100% - 2.85rem)' }}>
-            <div className="px-6 pt-5">
-              <div className="flex items-center justify-between">
-                <p className="font-display display-wide text-lg font-extrabold">Lot 014</p>
-                <span className="rounded-md bg-marigold-300/50 px-2 py-0.5 text-xs font-bold text-[#7a5200]">Example lot</span>
-              </div>
-              <div className="relative mx-auto mt-3 grid h-44 place-items-center">
-                <span aria-hidden className="absolute size-40 rounded-full bg-blue-100" />
-                <WashingMachine className="relative h-44" />
-              </div>
-              <h2 className="mt-3 text-[1.35rem] font-bold leading-tight">Front-load washing machine, 8&nbsp;kg</h2>
-              <dl className="mt-3 grid grid-cols-2 gap-3">
-                <div>
-                  <dt className="text-xs font-medium text-ink-muted">Starting bid</dt>
-                  <dd className="font-display tabular text-xl font-bold">2,500 ETB</dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-medium text-ink-muted">Registration fee</dt>
-                  <dd className="font-display tabular text-xl font-bold">300 ETB</dd>
-                </div>
-              </dl>
-              <div className="mt-4 pb-6">
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="font-semibold tabular">{registered} of {goal} registered</span>
-                  <span className="text-ink-muted">{pct}%</span>
-                </div>
-                <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-blue-100" role="progressbar" aria-valuenow={registered} aria-valuemin={0} aria-valuemax={goal} aria-label="Registrations toward the goal">
-                  <div className="h-full origin-left animate-fill rounded-full bg-blue-600 motion-reduce:animate-none" style={{ width: `${pct}%` }} />
-                </div>
-                <p className="mt-2 text-[0.82rem] leading-snug text-ink-soft">58 more registrations and bidding opens. If the goal isn&rsquo;t reached, all fees are refunded.</p>
+        <div className="relative mx-auto w-full max-w-[26rem] lg:max-w-none lg:pl-8">
+          {lead ? (
+            <>
+              {second && <LotTicket a={second} index={1} className="absolute -right-2 top-6 hidden w-[78%] rotate-[5deg] opacity-80 sm:block" />}
+              <LotTicket a={lead} index={0} priority className="relative w-[88%] -rotate-2 animate-settle" />
+            </>
+          ) : (
+            <div className="ticket relative w-[88%] -rotate-2 bg-cream text-night animate-settle [--notch-y:68%]">
+              <div className="grid aspect-[5/4] place-items-center bg-cream-deep"><Smartphone className="h-3/4" /></div>
+              <div className="border-t border-dashed border-night/25 px-5 py-4">
+                <p className="text-[0.7rem] font-bold uppercase tracking-[0.18em] text-night/55">Next lots</p>
+                <p className="mt-0.5 font-display text-lg font-extrabold">The catalogue is being prepared</p>
+                <p className="mt-1 text-sm text-night/65">New auctions appear here the moment they open for registration.</p>
               </div>
             </div>
-            <div className="border-t-2 border-dashed border-line-strong px-6 py-3.5">
-              <p className="text-center text-xs font-medium text-ink-muted">Illustration of how a Mella lot works, not a live auction</p>
-            </div>
-          </div>
-        </article>
+          )}
+          <Paddle number="07" className="absolute -top-12 right-0 z-10 w-20 origin-bottom rotate-[14deg] drop-shadow-[0_18px_24px_rgb(0_0_0/0.45)] sm:w-24 lg:right-2" />
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

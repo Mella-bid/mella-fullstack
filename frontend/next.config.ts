@@ -23,6 +23,9 @@ const csp = [
 const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // Server components (the landing page) fetch public data straight from the API at request time.
+  // Inlined at build so the standalone runtime image does not need the variable.
+  env: { MELLA_BACKEND_URL: backend },
   reactStrictMode: true,
   async rewrites() {
     return [{ source: '/api/v1/:path*', destination: `${backend}/api/v1/:path*` }];
