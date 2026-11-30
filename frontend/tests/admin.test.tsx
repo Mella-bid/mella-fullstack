@@ -7,7 +7,7 @@ import { paymentSchema } from '@/components/auctions/payment-form';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/admin', useSearchParams: () => new URLSearchParams() }));
 let perms: string[] = [];
-vi.mock('@/hooks/use-admin', () => ({ useAdmin: () => ({ can: (...p: string[]) => p.some((x) => perms.includes(x)), me: null, status: 'ready', isHeadOf: () => false, reload: vi.fn() }) }));
+vi.mock('@/hooks/use-admin', () => ({ useAdmin: () => ({ can: (...p: string[]) => p.some((x) => perms.includes(x)), me: null, status: 'ready', reload: vi.fn() }) }));
 
 import { Gate } from '@/components/admin/ui';
 

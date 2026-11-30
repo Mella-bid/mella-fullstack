@@ -1,4 +1,4 @@
-import { createStaff, createTestApp, registerAndSignIn, resetDb, STAFF_PASSWORD, TestApp } from './helpers';
+import { createStaff, createTestApp, registerAndSignIn, resetDb, STAFF_PASSWORD, strictMode, TestApp } from './helpers';
 
 /**
  * Backend-enforced RBAC for the admin workspace: tiers, departments, direct grants,
@@ -85,23 +85,22 @@ describe('Admin access control (e2e)', () => {
       await agent.get('/api/v1/admin/auctions').expect(403);
     });
 
-    it('confines a department to permissions from its own area', async () => {
+    it('lets a department hold permissions from any area', async () => {
       const sa = await createStaff(t, { role: 'SUPER_ADMIN' });
       const reports = await dept('REPORTS');
-      const res = await sa.agent.put(`/api/v1/admin/departments/${reports.id}/permissions`).send({ permissions: ['reports.read', 'payments.verify'] }).expect(403);
-      expect(res.body.code).toBe('DEPARTMENT_SCOPE');
+      const member = await createStaff(t, { departments: [{ key: 'REPORTS' }] });
+      await member.agent.get('/api/v1/admin/payments').expect(403);
+      await sa.agent.put(`/api/v1/admin/departments/${reports.id}/permissions`).send({ permissions: ['reports.read', 'payments.read', 'auctions.read'] }).expect(200);
+      await member.agent.get('/api/v1/admin/payments').expect(200);
+      await member.agent.get('/api/v1/admin/auctions').expect(200);
     });
 
-    it('lets a department head add ordinary members but not heads or admins', async () => {
+    it('gives department heads no extra powers: positions are labels only', async () => {
       const head = await createStaff(t, { departments: [{ key: 'SUPPORT', position: 'HEAD' }] });
       const staff = await createStaff(t);
-      const admin = await createStaff(t, { role: 'ADMIN' });
       const support = await dept('SUPPORT');
-      await head.agent.post(`/api/v1/admin/departments/${support.id}/members`).send({ userId: staff.user.id, position: 'HEAD' }).expect(403);
-      await head.agent.post(`/api/v1/admin/departments/${support.id}/members`).send({ userId: admin.user.id, position: 'MEMBER' }).expect(403);
-      await head.agent.post(`/api/v1/admin/departments/${support.id}/members`).send({ userId: staff.user.id, position: 'MEMBER' }).expect(201);
-      const other = await dept('FINANCE');
-      await head.agent.post(`/api/v1/admin/departments/${other.id}/members`).send({ userId: admin.user.id, position: 'MEMBER' }).expect(403);
+      await head.agent.post(`/api/v1/admin/departments/${support.id}/members`).send({ userId: staff.user.id, position: 'MEMBER' }).expect(403);
+      await head.agent.post('/api/v1/admin/tasks').send({ title: 'Head task', description: 'Should need tasks.manage', departmentId: support.id }).expect(403);
     });
 
     it('keeps super admins out of operational departments (oversight only)', async () => {
@@ -134,11 +133,12 @@ describe('Admin access control (e2e)', () => {
       const { user } = await createStaff(t);
       const res = await sa.agent.post(`/api/v1/admin/staff/${user.id}/permissions`).send({ permission: 'roles.manage', reason: 'should be refused' }).expect(403);
       expect(res.body.code).toBe('SYSTEM_PERMISSION');
-      const role = await sa.agent.post('/api/v1/admin/roles').send({ name: 'SNEAKY_ROLE', description: 'tries to copy governance', level: 'STAFF', permissions: ['permissions.manage'] }).expect(403);
+      const role = await sa.agent.post('/api/v1/admin/roles').send({ name: 'SNEAKY_ROLE', description: 'tries to copy governance', level: 'STAFF', permissions: ['roles.manage'] }).expect(403);
       expect(role.body.code).toBe('SYSTEM_PERMISSION');
     });
 
-    it('enforces separation of duties across every source of a permission', async () => {
+    it('enforces separation of duties across every source of a permission (strict mode)', async () => {
+      await strictMode(t.prisma);
       const sa = await createStaff(t, { role: 'SUPER_ADMIN' });
       const { user } = await createStaff(t, { departments: [{ key: 'FINANCE' }] }); // has payments.verify + refunds.process
       const res = await sa.agent.post(`/api/v1/admin/staff/${user.id}/permissions`).send({ permission: 'refunds.approve', reason: 'conflicts with verify' }).expect(403);
@@ -163,13 +163,15 @@ describe('Admin access control (e2e)', () => {
       expect(u.mustChangePassword).toBe(true);
     });
 
-    it('stops admins from creating staff or changing roles', async () => {
+    it('lets admins create staff but never administrators, and never change tiers', async () => {
       const admin = await createStaff(t, { role: 'ADMIN' });
       const target = await createStaff(t);
       const staffRole = await role('STAFF');
-      await admin.agent.post('/api/v1/admin/staff').send({ fullName: 'X Y', email: 'x@mella.test', phone: '0911000222', temporaryPassword: 'Temp-pass-12345', roleId: staffRole.id }).expect(403);
+      await admin.agent.post('/api/v1/admin/staff').send({ fullName: 'X Y', email: 'x@mella.test', phone: '0911000222', temporaryPassword: 'Temp-pass-12345', roleId: staffRole.id }).expect(201);
+      const res = await admin.agent.post('/api/v1/admin/staff').send({ fullName: 'Z W', email: 'z@mella.test', phone: '0911000333', temporaryPassword: 'Temp-pass-12345', roleId: (await role('ADMIN')).id }).expect(403);
+      expect(res.body.code).toBe('BEYOND_AUTHORITY');
       await admin.agent.post(`/api/v1/admin/staff/${target.user.id}/roles`).send({ roleId: (await role('ADMIN')).id }).expect(403);
-      await admin.agent.post(`/api/v1/admin/staff/${target.user.id}/permissions`).send({ permission: 'payments.read', reason: 'not allowed' }).expect(403);
+      await admin.agent.post(`/api/v1/admin/staff/${target.user.id}/permissions`).send({ permission: 'payments.read', reason: 'needs to see payments' }).expect(201);
     });
 
     it('does not let customers be promoted into staff', async () => {
@@ -228,8 +230,10 @@ describe('Admin access control (e2e)', () => {
     });
 
     it('is readable only with audit.read', async () => {
+      const staff = await createStaff(t, { departments: [{ key: 'FINANCE' }] });
+      await staff.agent.get('/api/v1/admin/audit-log').expect(403);
       const admin = await createStaff(t, { role: 'ADMIN' });
-      await admin.agent.get('/api/v1/admin/audit-log').expect(403);
+      await admin.agent.get('/api/v1/admin/audit-log').expect(200);
     });
   });
 });

@@ -9,7 +9,7 @@ import { AuditService } from '../audit/audit.service';
 import { GovernanceService } from './governance.service';
 import {
   AddMemberDto, AssignRoleDto, CreateDepartmentDto, CreateRoleDto, CreateStaffDto, DepartmentPermissionsDto, GrantPermissionDto,
-  ReauthDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
+  ReauthDto, StaffDepartmentsDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
 } from './dto';
 
 class AssignableQuery {
@@ -42,8 +42,8 @@ export class AdminSelfController {
   }
 
   @Get('permissions')
-  catalog() {
-    return this.gov.catalog();
+  catalog(@CurrentActor() actor: Actor) {
+    return this.gov.catalog(actor);
   }
 }
 
@@ -78,8 +78,8 @@ export class StaffController {
 
   @RequirePermissions('staff.read')
   @Get(':id')
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.gov.getStaff(id);
+  get(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
+    return this.gov.getStaff(actor, id);
   }
 
   @RequirePermissions('staff.manage')
@@ -122,6 +122,14 @@ export class StaffController {
   @Delete(':id/permissions/:key')
   revoke(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Param('key') key: string) {
     return this.gov.revokePermission(actor, id, key);
+  }
+
+  /** Move a staff member between departments; individual grants are kept. */
+  @RequirePermissions('departments.manage')
+  @RecentAuth()
+  @Put(':id/departments')
+  setDepartments(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StaffDepartmentsDto) {
+    return this.gov.setStaffDepartments(actor, id, dto);
   }
 }
 
@@ -169,8 +177,8 @@ export class DepartmentsController {
   }
 
   @Get(':id')
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.gov.getDepartment(id);
+  get(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
+    return this.gov.getDepartment(actor, id);
   }
 
   @RequirePermissions('departments.manage')
@@ -186,6 +194,13 @@ export class DepartmentsController {
     return this.gov.updateDepartment(actor, id, dto);
   }
 
+  @RequirePermissions('departments.manage')
+  @RecentAuth()
+  @Delete(':id')
+  remove(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
+    return this.gov.deleteDepartment(actor, id);
+  }
+
   @RequirePermissions('permissions.manage')
   @RecentAuth()
   @Put(':id/permissions')
@@ -193,7 +208,7 @@ export class DepartmentsController {
     return this.gov.setDepartmentPermissions(actor, id, dto);
   }
 
-  /** Super admins, or the department's head for ordinary members (checked in the service). */
+  @RequirePermissions('departments.manage')
   @RecentAuth()
   @Post(':id/members')
   addMember(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AddMemberDto) {
@@ -207,6 +222,7 @@ export class DepartmentsController {
     return this.gov.updateMember(actor, id, userId, dto);
   }
 
+  @RequirePermissions('departments.manage')
   @RecentAuth()
   @Delete(':id/members/:userId')
   removeMember(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Param('userId', ParseUUIDPipe) userId: string) {

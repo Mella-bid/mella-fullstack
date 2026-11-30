@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Payment, Prisma, Refund, RefundOrigin, RefundStatus } from '@prisma/client';
+import { AccessService } from '../access/access.service';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { ActivityService } from '../activity/activity.service';
@@ -32,7 +33,12 @@ const INCLUDE = {
  */
 @Injectable()
 export class RefundsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly activity: ActivityService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly activity: ActivityService,
+    private readonly access: AccessService,
+  ) {}
 
   private event(tx: Tx, refundId: string, actorId: string | null, type: string, from: RefundStatus | null, to: RefundStatus | null, note?: string | null, metadata?: Prisma.InputJsonValue) {
     return tx.refundEvent.create({ data: { refundId, actorId, type, fromStatus: from, toStatus: to, note: note ?? null, metadata } });
@@ -185,7 +191,7 @@ export class RefundsService {
       const r = await this.lock(tx, id);
       this.notCustomer(actor, r);
       if (r.status !== 'REQUESTED') throw invalid('This refund is not waiting for review.', 'INVALID_STATE');
-      if (r.requestedById === actor.id && r.origin === 'STAFF') throw forbid('You opened this refund, so a colleague must review it.', 'SOD_SAME_PERSON');
+      if (r.requestedById === actor.id && r.origin === 'STAFF' && (await this.access.strictSeparation(tx))) throw forbid('You opened this refund, so a colleague must review it.', 'SOD_SAME_PERSON');
       const u = await tx.refund.update({ where: { id }, data: { status: 'UNDER_REVIEW', reviewerId: actor.id, reviewStartedAt: new Date() } });
       await this.event(tx, id, actor.id, 'REVIEW_STARTED', 'REQUESTED', 'UNDER_REVIEW');
       await this.audit.record(actor, { action: 'refund.review_started', entityType: 'Refund', entityId: id, departmentKey: 'REFUNDS', before: { status: r.status }, after: { status: u.status } }, tx);
@@ -207,9 +213,10 @@ export class RefundsService {
     });
   }
 
-  private assertApprover(actor: Actor, r: Refund) {
+  private async assertApprover(actor: Actor, r: Refund, tx: Tx) {
     this.notCustomer(actor, r);
     if (r.status !== 'UNDER_REVIEW' || !r.reviewedAt) throw invalid('The refund must be reviewed before it is decided.', 'INVALID_STATE');
+    if (!(await this.access.strictSeparation(tx))) return;
     if (r.reviewerId === actor.id) throw forbid('You reviewed this refund, so another person must approve or reject it.', 'SOD_SAME_PERSON');
     if (r.requestedById === actor.id) throw forbid('You cannot approve a refund you requested.', 'SOD_SAME_PERSON');
   }
@@ -217,7 +224,7 @@ export class RefundsService {
   async approve(actor: Actor, id: string, dto: RefundApproveDto) {
     return this.prisma.$transaction(async (tx) => {
       const r = await this.lock(tx, id);
-      this.assertApprover(actor, r);
+      await this.assertApprover(actor, r, tx);
       const amount = new Prisma.Decimal(dto.approvedAmount);
       if (amount.gt(r.originalAmount)) throw invalid('The approved amount cannot exceed the original payment.', 'VALIDATION_FAILED', { approvedAmount: [`At most ${r.originalAmount.toString()} ETB.`] });
       const u = await tx.refund.update({ where: { id }, data: { status: 'APPROVED', approverId: actor.id, approvedAt: new Date(), approvedAmount: amount, approvalNote: dto.note } });
@@ -231,7 +238,7 @@ export class RefundsService {
   async reject(actor: Actor, id: string, reason: string) {
     return this.prisma.$transaction(async (tx) => {
       const r = await this.lock(tx, id);
-      this.assertApprover(actor, r);
+      await this.assertApprover(actor, r, tx);
       const u = await tx.refund.update({ where: { id }, data: { status: 'REJECTED', approverId: actor.id, approvedAt: new Date(), rejectionReason: reason } });
       await this.event(tx, id, actor.id, 'REJECTED', 'UNDER_REVIEW', 'REJECTED', reason);
       await this.audit.record(actor, { action: 'refund.rejected', entityType: 'Refund', entityId: id, departmentKey: 'REFUNDS', before: { status: r.status }, after: { status: 'REJECTED' }, metadata: { reason } }, tx);
@@ -245,8 +252,10 @@ export class RefundsService {
       const r = await this.lock(tx, id);
       this.notCustomer(actor, r);
       if (r.status !== 'APPROVED') throw invalid('Only approved refunds can be processed.', 'INVALID_STATE');
-      if (r.approverId === actor.id) throw forbid('You approved this refund, so another person must transfer it.', 'SOD_SAME_PERSON');
-      if (r.requestedById === actor.id) throw forbid('You requested this refund, so another person must transfer it.', 'SOD_SAME_PERSON');
+      if (await this.access.strictSeparation(tx)) {
+        if (r.approverId === actor.id) throw forbid('You approved this refund, so another person must transfer it.', 'SOD_SAME_PERSON');
+        if (r.requestedById === actor.id) throw forbid('You requested this refund, so another person must transfer it.', 'SOD_SAME_PERSON');
+      }
       const u = await tx.refund.update({ where: { id }, data: { status: 'PROCESSING', processorId: actor.id, processingStartedAt: new Date() } });
       await this.event(tx, id, actor.id, 'PROCESSING_STARTED', 'APPROVED', 'PROCESSING');
       await this.audit.record(actor, { action: 'refund.processing_started', entityType: 'Refund', entityId: id, departmentKey: 'FINANCE', before: { status: r.status }, after: { status: 'PROCESSING' } }, tx);
@@ -285,7 +294,7 @@ export class RefundsService {
       const r = await this.lock(tx, id);
       this.notCustomer(actor, r);
       if (r.status !== 'PROCESSING' || !r.transferRecordedAt) throw invalid('Record the Telebirr transfer before completing the refund.', 'INVALID_STATE');
-      if (r.processorId === actor.id) throw forbid('You made this transfer, so another person must confirm it.', 'SOD_SAME_PERSON');
+      if (r.processorId === actor.id && (await this.access.strictSeparation(tx))) throw forbid('You made this transfer, so another person must confirm it.', 'SOD_SAME_PERSON');
       const u = await tx.refund.update({ where: { id }, data: { status: 'COMPLETED', completedById: actor.id, completedAt: new Date() } });
       await this.event(tx, id, actor.id, 'COMPLETED', 'PROCESSING', 'COMPLETED', dto.note, { transferConfirmed: true });
       const payment = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId } });

@@ -186,10 +186,11 @@ export function PaymentDetail({ id }: { id: string }) {
           {p.status === 'UNDER_REVIEW' && mine && (
             <SectionCard title="Your decision" description="Open Mella’s Telebirr statement and find this transaction before deciding.">
               <div className="flex flex-wrap gap-2 p-5">
-                <Button onClick={() => setDialog('approve')} disabled={underpaid} leadingIcon={<CheckCircle2 className="size-4" aria-hidden />}>Verify payment</Button>
+                {can('payments.approve') && <Button onClick={() => setDialog('approve')} disabled={underpaid} leadingIcon={<CheckCircle2 className="size-4" aria-hidden />}>Verify payment</Button>}
                 <Button variant="secondary" onClick={() => setDialog('info')}>Request information</Button>
-                <Button variant="dangerOutline" onClick={() => setDialog('reject')}>Reject</Button>
+                {can('payments.reject') && <Button variant="dangerOutline" onClick={() => setDialog('reject')}>Reject</Button>}
                 {underpaid && <p className="w-full text-sm text-coral-700">Less than the amount due was submitted: request the balance or reject.</p>}
+                {(!can('payments.approve') || !can('payments.reject')) && <p className="w-full text-sm text-ink-muted">You can check this payment, but {!can('payments.approve') && !can('payments.reject') ? 'approving or rejecting it needs' : !can('payments.approve') ? 'approving it needs' : 'rejecting it needs'} a permission you have not been given. Request information or release it to a colleague.</p>}
               </div>
             </SectionCard>
           )}

@@ -10,7 +10,6 @@ interface AdminContextValue {
   status: 'loading' | 'ready' | 'forbidden' | 'error';
   /** True when the user holds ANY of the given permissions. The API enforces this again on every call. */
   can: (...perms: string[]) => boolean;
-  isHeadOf: (departmentKey: string) => boolean;
   reload: () => Promise<void>;
 }
 
@@ -36,7 +35,6 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     return {
       me, status, reload: load,
       can: (...p) => p.some((x) => perms.has(x)),
-      isHeadOf: (key) => !!me?.departments.some((d) => d.key === key && d.position === 'HEAD'),
     };
   }, [me, status, load]);
 

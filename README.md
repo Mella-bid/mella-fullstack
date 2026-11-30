@@ -100,11 +100,12 @@ cd frontend && npm run typecheck
 - **Admin access control** (`admin-access.e2e-spec.ts`):
   - tiers;
   - department inheritance and immediate revocation;
-  - department scope limits;
-  - powers of department heads;
+  - departments holding permissions from any area;
+  - heads having no extra powers;
+  - admins creating staff but never admins;
   - the self-action ban;
   - system-only permissions;
-  - separation-of-duties conflicts;
+  - separation-of-duties conflicts (strict mode);
   - re-authentication;
   - forced password change;
   - staff session cap and idle timeout;
@@ -112,6 +113,24 @@ cd frontend && npm run typecheck
   - expiring grants;
   - custom roles;
   - audit immutability.
+- **Flexible permissions** (`permissions.e2e-spec.ts`):
+  - department inheritance plus individual grants and denials;
+  - staff with no department;
+  - moving staff between departments without losing individual grants;
+  - cross-department permissions;
+  - department create, edit and delete;
+  - task assignment and reassignment across departments, with history;
+  - tasks never granting permissions;
+  - the admin delegation ceiling and peer protection;
+  - escalation attempts by staff;
+  - separation-of-duties conflicts resolved by denials;
+  - split payment approval and rejection.
+- **Flexible mode** (`flexible-mode.e2e-spec.ts`):
+  - any combination of permissions;
+  - one person verifying a payment and taking its refund through every step;
+  - self-approval of requests;
+  - linked permissions added, revoked and denied together;
+  - the super-admin-only strict switch, which lists existing conflicts and re-enables every strict rule.
 - **Financial workflows** (`financial-workflow.e2e-spec.ts`):
   - registration-fee verification, which is never automatic;
   - duplicate and future-dated references;
@@ -125,7 +144,7 @@ cd frontend && npm run typecheck
   - winner payment;
   - bid void with approval;
   - cancellation with approval, then a four-person refund ending in completion;
-  - record-level separation of duties on refunds;
+  - record-level separation of duties on refunds (strict mode);
   - payment reopen with approval;
   - dashboard visibility per permission;
   - the CSV export.
@@ -161,9 +180,9 @@ docker run --rm -v "$PWD/frontend:/src:ro" node:22-bookworm-slim sh -c "cp -r /s
 - **Passwords**: Argon2id. **Sensitive changes** (email, phone, password) require the current password; a password change signs out other devices.
 - **CSRF**: SameSite=Lax cookies plus an Origin check on state-changing requests.
 - **Hardening**: Helmet, strict CORS, global DTO validation (whitelist + forbid unknown), uniform error envelope, structured JSON logs that never include passwords or tokens, avatar uploads validated by magic bytes with server-generated filenames and authenticated reads.
-- **RBAC.** Tiers (`SUPER_ADMIN`, `ADMIN`, `STAFF`, `CUSTOMER`), custom roles, departments, and time-limited direct grants. Effective permissions are recomputed on every request. The guard decorators are `@StaffOnly()`, `@RequirePermissions()`, `@RequireAnyPermission()` and `@RecentAuth()`.
+- **RBAC.** Tiers (`SUPER_ADMIN`, `ADMIN`, `STAFF`, `CUSTOMER`), custom roles, departments (organisational groups whose permissions members inherit), and time-limited individual grants and denials. Admins delegate only within their tier's ceiling and only to staff below them. Effective permissions are recomputed on every request. The guard decorators are `@StaffOnly()`, `@RequirePermissions()`, `@RequireAnyPermission()` and `@RecentAuth()`.
 - **Admin sessions.** Capped at 8 hours with a 30-minute idle timeout. Sensitive actions need a fresh password confirmation, and staff are forced to change their password at first sign-in.
-- **Money and bidding integrity.** Each Telebirr reference can be used once. Bids, payment and refund history, task history and the audit log are append-only (database triggers). Approved payments and completed refunds are frozen. Bidding is serialised with row locks. Separation of duties and four-eyes approvals apply throughout; see [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md).
+- **Money and bidding integrity.** Each Telebirr reference can be used once. Bids, payment and refund history, task history and the audit log are append-only (database triggers). Approved payments and completed refunds are frozen. Bidding is serialised with row locks. Separation of duties runs in **flexible mode** by default: staff can do every step they were granted. A super admin can switch on **strict mode**, which brings back conflicting-permission checks, a different person for each step, and four-eyes approvals. See [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md).
 
 ## Known trade-offs and limitations
 

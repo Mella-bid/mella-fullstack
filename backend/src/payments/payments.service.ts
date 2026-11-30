@@ -301,7 +301,7 @@ export class PaymentsService implements OnModuleInit {
         throw invalid(`The customer paid less than the ${p.expectedAmount.toString()} ETB due. Reject it or ask for more information.`, 'UNDERPAID');
       }
       const reopened = await tx.paymentEvent.findFirst({ where: { paymentId: id, type: 'REOPENED' }, orderBy: { createdAt: 'desc' } });
-      if (reopened) {
+      if (reopened && (await this.access.strictSeparation(tx))) {
         const lastDecision = await tx.paymentEvent.findFirst({ where: { paymentId: id, type: { in: ['APPROVED', 'REJECTED'] }, createdAt: { lt: reopened.createdAt } }, orderBy: { createdAt: 'desc' } });
         if (lastDecision?.actorId === actor.id) throw forbid('A reopened payment must be verified by someone other than the original verifier.', 'SOD_SAME_PERSON');
       }

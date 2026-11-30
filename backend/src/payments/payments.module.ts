@@ -94,7 +94,8 @@ export class AdminPaymentsController {
     return this.payments.release(actor, id);
   }
 
-  @RequirePermissions('payments.verify')
+  /** Approving needs both the verification work and the separate approval power. */
+  @RequirePermissions('payments.verify', 'payments.approve')
   @RecentAuth()
   @HttpCode(200)
   @Post(':id/approve')
@@ -102,7 +103,7 @@ export class AdminPaymentsController {
     return this.payments.approve(actor, id, dto);
   }
 
-  @RequirePermissions('payments.verify')
+  @RequirePermissions('payments.verify', 'payments.reject')
   @HttpCode(200)
   @Post(':id/reject')
   reject(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DecisionNoteDto) {

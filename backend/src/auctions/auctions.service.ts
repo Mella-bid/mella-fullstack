@@ -347,6 +347,10 @@ export class AuctionsService implements OnModuleInit {
   async updateCategory(actor: Actor, id: string, dto: CategoryDto) {
     const c = await this.prisma.auctionCategory.findUnique({ where: { id } });
     if (!c) throw notFound('Category');
+    const slug = slugify(dto.name);
+    if (await this.prisma.auctionCategory.findFirst({ where: { id: { not: id }, OR: [{ name: dto.name }, { slug }] } })) {
+      throw conflict('That category already exists.', 'DUPLICATE', { name: ['That category already exists.'] });
+    }
     return this.prisma.$transaction(async (tx) => {
       const u = await tx.auctionCategory.update({ where: { id }, data: { name: dto.name, slug: slugify(dto.name), description: dto.description ?? null } });
       await this.audit.record(actor, { action: 'category.updated', entityType: 'AuctionCategory', entityId: id, departmentKey: 'AUCTIONS', before: c, after: u }, tx);

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ImagePlus, Pause, Play, Plus, Rocket, Square, Trash2, Trophy, X } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Pause, Pencil, Play, Plus, Rocket, Square, Tags, Trash2, Trophy, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -20,7 +20,8 @@ import { errorMessage } from '@/lib/forms';
 import { CONDITIONS, etb, fromLocalInput, statusInfo, toLocalInput } from '@/lib/format';
 import { formatDate } from '@/lib/utils';
 import { adminService } from '@/services/admin';
-import type { AdminAuction, AuctionStatus, Spec } from '@/types/admin';
+import { auctionsService } from '@/services/auctions';
+import type { AdminAuction, AuctionStatus, Category, Spec } from '@/types/admin';
 import { ActionDialog, AdminHeader, DataTable, Gate, SearchBox, SectionCard, Toolbar, useAction } from './ui';
 
 const STATUSES: AuctionStatus[] = ['DRAFT', 'PUBLISHED', 'LIVE', 'PAUSED', 'CLOSED', 'COMPLETED', 'CANCELLED'];
@@ -56,7 +57,61 @@ export function AdminAuctionList() {
           ]} />
         {data && <Pagination page={page} limit={20} total={data.total} onPage={setPage} />}
       </Card>
+      {can('categories.manage') && <CategoryManager />}
     </Gate>
+  );
+}
+
+// ------------------------------------------------------------------ categories
+
+function CategoryDialog({ category, onClose, onSaved }: { category?: Category; onClose: () => void; onSaved: (c: Category) => void }) {
+  return (
+    <ActionDialog open onClose={onClose} title={category ? `Rename ${category.name}` : 'New category'}
+      description={category ? 'Auctions in this category move with it.' : 'Customers can browse auctions by category.'}
+      fields={[
+        { name: 'name', label: 'Name', type: 'text', required: true, defaultValue: category?.name, placeholder: 'Vehicles' },
+        { name: 'description', label: 'Description', type: 'textarea', defaultValue: category?.description ?? '' },
+      ]}
+      submitLabel={category ? 'Save' : 'Create category'}
+      onSubmit={async (v) => {
+        const body = { name: v.name, description: v.description || undefined };
+        onSaved(category ? await adminService.updateCategory(category.id, body) : await adminService.createCategory(body));
+      }} />
+  );
+}
+
+/** Add, rename and delete auction categories (categories.manage). */
+function CategoryManager() {
+  const toast = useToast();
+  const { data, error, loading, reload } = useFetch(() => adminService.categories());
+  const [editing, setEditing] = useState<Category | 'new' | null>(null);
+  const { busy, run } = useAction();
+  return (
+    <SectionCard className="mt-6" title="Categories" description="Used to group auctions on the public site. A category can only be deleted when no auction uses it."
+      action={<Button size="sm" variant="secondary" onClick={() => setEditing('new')} leadingIcon={<Plus className="size-4" aria-hidden />}>New category</Button>}>
+      {loading && !data ? <Skeleton className="m-5 h-20" /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : (
+        <ul className="divide-y divide-line">
+          {!data?.length && <li className="px-5 py-6"><EmptyState icon={<Tags className="size-7" aria-hidden />} title="No categories yet">Create one, then choose it when you add an auction.</EmptyState></li>}
+          {data?.map((c) => {
+            const used = c._count?.auctions ?? 0;
+            return (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                <span className="min-w-0"><b>{c.name}</b><span className="block text-xs text-ink-muted">{c.description ? `${c.description} · ` : ''}{used} auction{used === 1 ? '' : 's'}</span></span>
+                <span className="flex gap-1">
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(c)} leadingIcon={<Pencil className="size-4" aria-hidden />}>Rename</Button>
+                  <Button size="sm" variant="ghost" disabled={used > 0} title={used > 0 ? 'Move its auctions to another category first' : undefined} loading={busy === c.id}
+                    onClick={() => run(c.id, () => adminService.deleteCategory(c.id), 'Category deleted.', reload)} leadingIcon={<Trash2 className="size-4" aria-hidden />}>Delete</Button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {editing && (
+        <CategoryDialog category={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)}
+          onSaved={(c) => { toast.success(editing === 'new' ? `Category “${c.name}” created.` : 'Category renamed.'); void reload(); }} />
+      )}
+    </SectionCard>
   );
 }
 
@@ -79,7 +134,10 @@ function toForm(a?: AdminAuction): FormState {
 
 export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSaved: (a: AdminAuction) => void }) {
   const toast = useToast();
-  const cats = useFetch(() => adminService.categories().catch(() => []));
+  const { can } = useAdmin();
+  // The public list: everyone who can write an auction sees every category, not only category managers.
+  const cats = useFetch(() => auctionsService.categories().catch(() => [] as Category[]));
+  const [newCategory, setNewCategory] = useState(false);
   const [f, setF] = useState<FormState>(() => toForm(auction));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -110,12 +168,20 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
   return (
     <div className="space-y-6">
       {formError && <FormAlert>{formError}</FormAlert>}
+      {newCategory && (
+        <CategoryDialog onClose={() => setNewCategory(false)}
+          onSaved={(c) => { toast.success(`Category “${c.name}” created and selected.`); setF((s) => ({ ...s, categoryId: c.id })); void cats.reload(); }} />
+      )}
       <SectionCard title="Item">
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <div className="md:col-span-2"><Field label="Title" value={f.title} onChange={set('title')} error={errors.title} maxLength={120} /></div>
           <div className="md:col-span-2"><Field label="Short summary" value={f.summary} onChange={set('summary')} error={errors.summary} hint="One or two sentences shown on auction cards." maxLength={300} /></div>
           <div className="md:col-span-2"><TextareaField label="Description" rows={6} value={f.description} onChange={set('description')} error={errors.description} /></div>
-          <SelectField label="Category" value={f.categoryId} onChange={set('categoryId')} placeholder="Uncategorised" options={(cats.data ?? []).map((c) => ({ value: c.id, label: c.name }))} error={errors.categoryId} />
+          <div>
+            <SelectField label="Category" value={f.categoryId} onChange={set('categoryId')} placeholder="Uncategorised" options={(cats.data ?? []).map((c) => ({ value: c.id, label: c.name }))} error={errors.categoryId}
+              hint={!cats.data?.length && !can('categories.manage') ? 'No categories yet. Ask someone who manages categories to add one.' : undefined} />
+            {can('categories.manage') && <button type="button" onClick={() => setNewCategory(true)} className="mt-1.5 inline-flex items-center gap-1 text-sm font-semibold text-blue-700 hover:underline"><Plus className="size-3.5" aria-hidden />New category</button>}
+          </div>
           <SelectField label="Condition" value={f.condition} onChange={set('condition')} options={Object.entries(CONDITIONS).map(([value, label]) => ({ value, label }))} />
           <Field label="Location" optional value={f.location} onChange={set('location')} />
         </div>

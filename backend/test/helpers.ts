@@ -32,6 +32,11 @@ export async function resetDb(prisma: PrismaService) {
   await seedRbac(prisma);
 }
 
+/** Switches strict separation of duties on (the default after resetDb is flexible). */
+export async function strictMode(prisma: PrismaService, strict = true) {
+  await prisma.systemSetting.upsert({ where: { key: 'access.strictSeparation' }, update: { value: strict }, create: { key: 'access.strictSeparation', value: strict } });
+}
+
 let counter = 0;
 export function newUserPayload(overrides: Record<string, unknown> = {}) {
   counter += 1;

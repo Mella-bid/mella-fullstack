@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
 import { ActivityService } from '../activity/activity.service';
 import { ApprovalsService } from '../approvals/approvals.service';
@@ -24,6 +25,7 @@ export class BiddingService implements OnModuleInit {
     private readonly activity: ActivityService,
     private readonly approvals: ApprovalsService,
     private readonly refunds: RefundsService,
+    private readonly access: AccessService,
   ) {}
 
   onModuleInit() {
@@ -263,8 +265,8 @@ export class BiddingService implements OnModuleInit {
         throw invalid('This bidder has already placed bids. Void their bids first, then revoke.', 'HAS_BIDS');
       }
       if (['COMPLETED', 'CANCELLED'].includes(r.auction.status)) throw invalid('This auction has finished.', 'INVALID_STATE');
-      // Separation of duties: the person who verified the money does not also grant bidding rights.
-      if (approve && r.payments.some((p) => p.decidedById === actor.id)) {
+      // Strict separation of duties: the person who verified the money does not also grant bidding rights.
+      if (approve && r.payments.some((p) => p.decidedById === actor.id) && (await this.access.strictSeparation(tx))) {
         throw forbid('You verified this payment, so another colleague must approve the bidding eligibility.', 'SOD_SAME_PERSON');
       }
       const updated = await tx.auctionRegistration.update({
