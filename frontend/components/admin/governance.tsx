@@ -19,6 +19,7 @@ import { errorMessage } from '@/lib/forms';
 import { humanize, LEVEL_LABEL } from '@/lib/format';
 import { cn, formatDate } from '@/lib/utils';
 import { normalizePhone } from '@/lib/validation';
+import { withDependents, withRequirements } from '@/lib/permission-links';
 import { adminService } from '@/services/admin';
 import type { DepartmentRow, PermissionDef, RoleRow, StaffDetailData, StaffMember } from '@/types/admin';
 import { ActionDialog, AdminHeader, DataTable, Gate, SearchBox, SectionCard, Toolbar, useAction } from './ui';
@@ -42,7 +43,13 @@ function PermissionPicker({ catalog, value, onChange }: { catalog: PermissionDef
     for (const p of catalog) if (!p.systemOnly && p.key !== 'admin.access') (g[p.domain] ??= []).push(p);
     return g;
   }, [catalog]);
-  const toggle = (k: string) => onChange(value.includes(k) ? value.filter((x) => x !== k) : [...value, k]);
+  // Ticking a permission also ticks what it needs; unticking one also unticks what depends on it.
+  const toggle = (k: string) => {
+    if (value.includes(k)) {
+      const drop = new Set(withDependents(catalog, [k]));
+      onChange(value.filter((x) => !drop.has(x)));
+    } else onChange([...new Set([...value, ...withRequirements(catalog, [k])])]);
+  };
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {Object.entries(groups).map(([domain, perms]) => (
@@ -60,6 +67,7 @@ function PermissionPicker({ catalog, value, onChange }: { catalog: PermissionDef
                       {p.sensitive && <ShieldAlert className="ml-1 inline size-3.5 text-coral-500" aria-label="Sensitive" />}
                       {locked && <Lock className="ml-1 inline size-3.5 text-ink-muted" aria-label="Only a super admin can change this" />}
                       <span className="block text-xs text-ink-soft">{p.description}</span>
+                      {!!p.requires?.length && <span className="block text-[0.7rem] text-ink-muted">Also gives: {withRequirements(catalog, [p.key]).filter((x) => x !== p.key).join(', ')}</span>}
                     </span>
                   </label>
                 </li>
@@ -216,6 +224,7 @@ function StaffDepartmentsDialog({ data, onClose, onSaved }: { data: StaffDetailD
 
 export function StaffDetail({ id }: { id: string }) {
   const { can, me } = useAdmin();
+  const toast = useToast();
   const catalog = useCatalog();
   const { data, error, loading, reload } = useFetch(() => adminService.staffMember(id), [id]);
   const roles = useFetch(() => adminService.roles());
@@ -240,7 +249,7 @@ export function StaffDetail({ id }: { id: string }) {
         <span className="block text-xs text-ink-muted">{g.reason} · by {g.grantedBy?.fullName ?? '—'}{g.expiresAt ? ` · until ${formatDate(g.expiresAt, true)}` : ''}</span>
       </span>
       {canPerms && delegable.some((p) => p.key === g.permission.key) && (
-        <Button size="sm" variant="ghost" loading={busy === g.id} onClick={() => run(g.id, () => adminService.revokePermission(id, g.permission.key), g.effect === 'DENY' ? 'Denial lifted.' : 'Permission removed.', reload)}>{g.effect === 'DENY' ? 'Lift' : 'Remove'}</Button>
+        <Button size="sm" variant="ghost" loading={busy === g.id} onClick={() => run(g.id, async () => { const r = await adminService.revokePermission(id, g.permission.key); if (r?.alsoRevoked?.length) toast.success(`Also removed: ${r.alsoRevoked.join(', ')}`); }, g.effect === 'DENY' ? 'Denial lifted.' : 'Permission removed.', reload)}>{g.effect === 'DENY' ? 'Lift' : 'Remove'}</Button>
       )}
     </li>
   );
@@ -317,15 +326,19 @@ export function StaffDetail({ id }: { id: string }) {
       </div>
 
       {dialog === 'grant' && (
-        <ActionDialog open onClose={() => setDialog(null)} title="Grant a permission" description="Adds to what their role and departments give. Conflicting combinations (for example verifying payments and approving refunds) are refused automatically."
+        <ActionDialog open onClose={() => setDialog(null)} title="Grant a permission" description="Adds to what their role and departments give. Anything the permission needs to work is granted with it."
           fields={[
             { name: 'permission', label: 'Permission', type: 'select', required: true, options: delegable.filter((p) => !data.effectivePermissions.some((e) => e.key === p.key)).map((p) => ({ value: p.key, label: `${p.key} — ${p.description}` })) },
             { name: 'reason', label: 'Reason', type: 'textarea', required: true },
             { name: 'expiresAt', label: 'Expires', type: 'datetime-local', hint: 'Leave empty for no expiry.' },
-          ]} submitLabel="Grant" onSubmit={async (v) => { await adminService.grantPermission(id, { ...(v as any), effect: 'ALLOW' }); void reload(); }} />
+          ]} submitLabel="Grant" onSubmit={async (v) => {
+            const r = await adminService.grantPermission(id, { ...(v as any), effect: 'ALLOW' });
+            toast.success(r.alsoGranted?.length ? `Granted, together with ${r.alsoGranted.join(', ')}.` : 'Permission granted.');
+            void reload();
+          }} />
       )}
       {dialog === 'deny' && (
-        <ActionDialog open onClose={() => setDialog(null)} title="Deny a permission" description="Takes a permission away from this person only, even when their role or a department gives it. Colleagues are not affected."
+        <ActionDialog open onClose={() => setDialog(null)} title="Deny a permission" description="Takes a permission away from this person only, even when their role or a department gives it, along with anything that depends on it. Colleagues are not affected."
           fields={[
             { name: 'permission', label: 'Permission', type: 'select', required: true, options: delegable.filter((p) => data.effectivePermissions.some((e) => e.key === p.key)).map((p) => ({ value: p.key, label: `${p.key} — ${p.description}` })) },
             { name: 'reason', label: 'Reason', type: 'textarea', required: true },

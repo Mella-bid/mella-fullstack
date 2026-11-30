@@ -8,7 +8,7 @@ import { Actor } from '../common/decorators';
 import { assertNotSelf, conflict, forbid, invalid, notFound, page } from '../common/errors';
 import { AccessService } from './access.service';
 import { has } from './access.types';
-import { canDelegate, MONEY_HANDLING, outranks, PERMISSION_BY_KEY, PERMISSIONS, SUPER_ADMIN_DELEGATION, SYSTEM_ONLY } from './catalog';
+import { canDelegate, MONEY_HANDLING, outranks, PERMISSION_BY_KEY, PERMISSIONS, REQUIRES, SUPER_ADMIN_DELEGATION, SYSTEM_ONLY, withDependents, withRequirements } from './catalog';
 import {
   AddMemberDto, CreateDepartmentDto, CreateRoleDto, CreateStaffDto, DepartmentPermissionsDto, GrantPermissionDto,
   StaffDepartmentsDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
@@ -52,6 +52,7 @@ export class GovernanceService {
         superAdminDelegation: SUPER_ADMIN_DELEGATION.has(p.key),
         moneyHandling: MONEY_HANDLING.has(p.key),
         delegable: canDelegate(actor.level, p.key),
+        requires: REQUIRES[p.key] ?? [],
       })),
     };
   }
@@ -160,7 +161,7 @@ export class GovernanceService {
     const depts = await this.prisma.department.findMany({ where: { id: { in: deptIds }, isActive: true }, select: { id: true } });
     if (depts.length !== deptIds.length) throw notFound('Department');
     for (const id of deptIds) this.assertDelegable(actor, await this.departmentPermissionKeys(id));
-    const direct = [...new Set(dto.permissions ?? [])];
+    const direct = withRequirements(dto.permissions ?? []);
     this.assertDelegable(actor, direct);
     if (direct.length && !has(actor, 'permissions.manage')) throw forbid('You cannot grant individual permissions.', 'FORBIDDEN');
     if (role.level === 'SUPER_ADMIN' && deptIds.length) throw forbid('Super admins oversee departments rather than working in them.', 'SUPER_ADMIN_OVERSIGHT');
@@ -250,7 +251,10 @@ export class GovernanceService {
     });
   }
 
-  /** ALLOW gives one person an extra permission; DENY takes one away from them whatever its source. */
+  /**
+   * ALLOW gives one person an extra permission, together with every permission it needs (lifting any
+   * denial of those). DENY takes one away from them whatever its source; what depends on it stops too.
+   */
   async grantPermission(actor: Actor, userId: string, dto: GrantPermissionDto) {
     assertNotSelf(actor.id, userId);
     this.assertDelegable(actor, [dto.permission]);
@@ -258,25 +262,36 @@ export class GovernanceService {
     if (dto.expiresAt && dto.expiresAt <= new Date()) throw invalid('Choose an expiry date in the future.', 'VALIDATION_FAILED', { expiresAt: ['Choose a date in the future.'] });
     const target = await this.prisma.user.findFirst({ where: { id: userId, ...staffWhere }, select: { id: true } });
     if (!target) throw notFound('Staff member');
-    await this.assertOutranks(actor, userId);
+    const profile = await this.assertOutranks(actor, userId);
+    // Linked permissions the person does not already have come with their own ALLOW grant.
+    const linked = effect === 'ALLOW' ? withRequirements([dto.permission]).filter((k) => k !== dto.permission && !profile.permissions.has(k)) : [];
+    this.assertDelegable(actor, linked);
     return this.prisma.$transaction(async (tx) => {
-      const [perm] = await this.permissionIds([dto.permission], tx);
-      const existing = await tx.userPermission.findUnique({ where: { userId_permissionId: { userId, permissionId: perm.id } } });
-      const grant = await tx.userPermission.upsert({
-        where: { userId_permissionId: { userId, permissionId: perm.id } },
-        update: { effect, reason: dto.reason, expiresAt: dto.expiresAt ?? null, grantedById: actor.id },
-        create: { userId, permissionId: perm.id, effect, reason: dto.reason, expiresAt: dto.expiresAt ?? null, grantedById: actor.id },
-      });
+      const perms = await this.permissionIds([dto.permission, ...linked], tx);
+      const existing = await tx.userPermission.findMany({ where: { userId, permissionId: { in: perms.map((p) => p.id) } }, include: { permission: true } });
+      let grant: Awaited<ReturnType<typeof tx.userPermission.upsert>> | undefined;
+      for (const perm of perms) {
+        const main = perm.key === dto.permission;
+        const reason = main ? dto.reason : `Needed by ${dto.permission}`;
+        const row = await tx.userPermission.upsert({
+          where: { userId_permissionId: { userId, permissionId: perm.id } },
+          update: { effect, reason, expiresAt: dto.expiresAt ?? null, grantedById: actor.id },
+          create: { userId, permissionId: perm.id, effect, reason, expiresAt: dto.expiresAt ?? null, grantedById: actor.id },
+        });
+        if (main) grant = row;
+      }
       await this.access.assertNoConflicts([userId], tx);
+      const before = existing.find((e) => e.permission.key === dto.permission);
       await this.audit.record(actor, {
         action: effect === 'DENY' ? 'permission.denied' : 'permission.granted', entityType: 'User', entityId: userId,
-        before: existing ? { permission: dto.permission, effect: existing.effect, expiresAt: existing.expiresAt } : null,
-        after: { permission: dto.permission, effect, expiresAt: dto.expiresAt ?? null },
-        metadata: { reason: dto.reason },
+        before: before ? { permission: dto.permission, effect: before.effect, expiresAt: before.expiresAt } : null,
+        after: { permission: dto.permission, effect, expiresAt: dto.expiresAt ?? null, alsoGranted: linked },
+        metadata: { reason: dto.reason, overridden: existing.filter((e) => e.permission.key !== dto.permission).map((e) => ({ permission: e.permission.key, effect: e.effect })) },
       }, tx);
       const what = PERMISSION_BY_KEY.get(dto.permission)?.description;
-      await tx.notification.create({ data: { userId, type: 'SECURITY', title: 'Your access changed', body: effect === 'DENY' ? `This was removed from your access: ${what}.` : `You were granted: ${what}.` } });
-      return grant;
+      const body = effect === 'DENY' ? `This was removed from your access: ${what}.` : `You were granted: ${what}${linked.length ? ` (together with ${linked.join(', ')})` : ''}.`;
+      await tx.notification.create({ data: { userId, type: 'SECURITY', title: 'Your access changed', body } });
+      return { ...grant!, alsoGranted: linked };
     });
   }
 
@@ -287,11 +302,19 @@ export class GovernanceService {
     if (!grant) throw notFound('Permission grant');
     this.assertDelegable(actor, [key]);
     await this.assertOutranks(actor, userId);
+    // Removing a grant also removes the individual grants that only work with it.
+    const dependents = grant.effect === 'ALLOW'
+      ? await this.prisma.userPermission.findMany({ where: { userId, effect: 'ALLOW', permission: { key: { in: withDependents([key]).filter((k) => k !== key) } } }, include: { permission: true } })
+      : [];
+    this.assertDelegable(actor, dependents.map((d) => d.permission.key));
     return this.prisma.$transaction(async (tx) => {
-      await tx.userPermission.delete({ where: { id: grant.id } });
+      await tx.userPermission.deleteMany({ where: { id: { in: [grant.id, ...dependents.map((d) => d.id)] } } });
       await this.access.assertNoConflicts([userId], tx);
-      await this.audit.record(actor, { action: grant.effect === 'DENY' ? 'permission.denial_lifted' : 'permission.revoked', entityType: 'User', entityId: userId, before: { permission: key, effect: grant.effect, expiresAt: grant.expiresAt } }, tx);
-      return { ok: true };
+      await this.audit.record(actor, {
+        action: grant.effect === 'DENY' ? 'permission.denial_lifted' : 'permission.revoked', entityType: 'User', entityId: userId,
+        before: { permission: key, effect: grant.effect, expiresAt: grant.expiresAt, alsoRevoked: dependents.map((d) => d.permission.key) },
+      }, tx);
+      return { ok: true, alsoRevoked: dependents.map((d) => d.permission.key) };
     });
   }
 
@@ -345,6 +368,7 @@ export class GovernanceService {
   }
 
   async createRole(actor: Actor, dto: CreateRoleDto) {
+    dto.permissions = withRequirements(dto.permissions);
     this.assertDelegable(actor, dto.permissions);
     if (await this.prisma.role.findUnique({ where: { name: dto.name } })) throw conflict('A role with that name already exists.', 'DUPLICATE', { name: ['A role with that name already exists.'] });
     return this.prisma.$transaction(async (tx) => {
@@ -362,7 +386,10 @@ export class GovernanceService {
     if (!role) throw notFound('Role');
     if (role.isSystem) throw forbid('System roles are fixed. Create a custom role instead.', 'SYSTEM_ROLE');
     if (role.users.some((u) => u.userId === actor.id)) throw forbid('You cannot edit a role you hold yourself.', 'SELF_ACTION_FORBIDDEN');
-    if (dto.permissions) this.assertDelegable(actor, dto.permissions);
+    if (dto.permissions) {
+      dto.permissions = withRequirements(dto.permissions);
+      this.assertDelegable(actor, dto.permissions);
+    }
     return this.prisma.$transaction(async (tx) => {
       const before = { description: role.description, permissions: role.permissions.map((p) => p.permission.key).sort() };
       if (dto.description !== undefined) await tx.role.update({ where: { id }, data: { description: dto.description } });
@@ -484,8 +511,9 @@ export class GovernanceService {
     if (!d) throw notFound('Department');
     const members = await this.assertOutranksMembers(actor, id);
     const before = await this.departmentPermissionKeys(id);
-    const after = [...new Set(dto.permissions)];
-    for (const k of after) if (!PERMISSION_BY_KEY.has(k)) throw invalid(`Unknown permission “${k}”.`, 'UNKNOWN_PERMISSION');
+    for (const k of dto.permissions) if (!PERMISSION_BY_KEY.has(k)) throw invalid(`Unknown permission “${k}”.`, 'UNKNOWN_PERMISSION');
+    // Linked permissions are always bundled together.
+    const after = withRequirements(dto.permissions);
     // Only what changes needs to be within the actor's authority: a super admin's additions can stay in place.
     const changed = [...after.filter((k) => !before.includes(k)), ...before.filter((k) => !after.includes(k))];
     this.assertDelegable(actor, changed);
@@ -495,7 +523,7 @@ export class GovernanceService {
       await tx.departmentPermission.createMany({ data: ids.map((p) => ({ departmentId: id, permissionId: p.id, grantedById: actor.id })) });
       await this.access.assertNoConflicts(members, tx);
       await this.audit.record(actor, { action: 'department.permissions_set', entityType: 'Department', entityId: id, departmentKey: d.key, before: before.sort(), after: after.sort() }, tx);
-      return { ok: true };
+      return { ok: true, permissions: after.sort() };
     });
   }
 

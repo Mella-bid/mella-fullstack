@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service';
 import { Actor } from '../common/decorators';
 import { conflict, forbid, invalid, notFound, page } from '../common/errors';
 import { has } from '../access/access.types';
+import { AccessService } from '../access/access.service';
 
 export type ApprovalExecutor = (tx: Prisma.TransactionClient, approval: ApprovalRequest, decider: Actor) => Promise<void>;
 
@@ -16,15 +17,16 @@ export const APPROVER_PERMISSION: Record<ApprovalType, string> = {
 };
 
 /**
- * Four-eyes control. A sensitive operation is first recorded as a PENDING request; it only runs when
- * a *different* person holding the approver permission approves it. Feature modules register the
+ * Approval requests. A sensitive operation is first recorded as a PENDING request; it only runs when
+ * someone holding the approver permission approves it. In strict separation mode that must be a
+ * *different* person (four-eyes); in flexible mode the requester may approve it too. Feature modules register the
  * code that performs the operation (the executor), which runs inside the approval's transaction.
  */
 @Injectable()
 export class ApprovalsService {
   private readonly executors = new Map<ApprovalType, ApprovalExecutor>();
 
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly access: AccessService) {}
 
   register(type: ApprovalType, executor: ApprovalExecutor) {
     this.executors.set(type, executor);
@@ -57,13 +59,15 @@ export class ApprovalsService {
       }),
       this.prisma.approvalRequest.count({ where }),
     ]);
-    return page(items.map((a) => ({ ...a, canDecide: a.status === 'PENDING' && a.requestedById !== actor.id && has(actor, APPROVER_PERMISSION[a.type]) })), total, q.page, q.limit);
+    const strict = await this.access.strictSeparation();
+    return page(items.map((a) => ({ ...a, canDecide: a.status === 'PENDING' && (!strict || a.requestedById !== actor.id) && has(actor, APPROVER_PERMISSION[a.type]) })), total, q.page, q.limit);
   }
 
-  pendingCount(actor: Actor) {
+  async pendingCount(actor: Actor) {
     const decidable = (Object.keys(APPROVER_PERMISSION) as ApprovalType[]).filter((t) => has(actor, APPROVER_PERMISSION[t]));
-    if (!decidable.length) return Promise.resolve(0);
-    return this.prisma.approvalRequest.count({ where: { status: 'PENDING', type: { in: decidable }, requestedById: { not: actor.id } } });
+    if (!decidable.length) return 0;
+    const strict = await this.access.strictSeparation();
+    return this.prisma.approvalRequest.count({ where: { status: 'PENDING', type: { in: decidable }, ...(strict ? { requestedById: { not: actor.id } } : {}) } });
   }
 
   async decide(actor: Actor, id: string, approve: boolean, note?: string) {
@@ -74,7 +78,7 @@ export class ApprovalsService {
       if (!approval) throw notFound('Approval request');
       if (approval.status !== 'PENDING') throw invalid('This request has already been decided.', 'ALREADY_DECIDED');
       if (!has(actor, APPROVER_PERMISSION[approval.type])) throw forbid('You cannot decide this kind of request.');
-      if (approval.requestedById === actor.id) throw forbid('You cannot approve your own request. Another approver must decide it.', 'SELF_APPROVAL');
+      if (approval.requestedById === actor.id && (await this.access.strictSeparation(tx))) throw forbid('You cannot approve your own request. Another approver must decide it.', 'SELF_APPROVAL');
       if (!approve && !note?.trim()) throw invalid('Explain why you are rejecting this request.', 'VALIDATION_FAILED', { note: ['Give a reason.'] });
 
       const decided = await tx.approvalRequest.update({

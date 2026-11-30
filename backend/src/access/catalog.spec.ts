@@ -1,4 +1,4 @@
-import { canDelegate, CONFLICTING, MONEY_HANDLING, outranks, PERMISSION_KEYS, SUPER_ADMIN_DELEGATION, SYSTEM_ONLY, SYSTEM_ROLES } from './catalog';
+import { canDelegate, CONFLICTING, MONEY_HANDLING, outranks, PERMISSION_KEYS, REQUIRES, SUPER_ADMIN_DELEGATION, SYSTEM_ONLY, SYSTEM_ROLES, withDependents, withRequirements } from './catalog';
 
 describe('permission catalogue', () => {
   it('only references permissions that exist', () => {
@@ -35,5 +35,16 @@ describe('permission catalogue', () => {
     expect(outranks('ADMIN', 'SUPER_ADMIN')).toBe(false);
     expect(outranks('STAFF', 'STAFF')).toBe(false);
     expect(outranks('SUPER_ADMIN', 'CUSTOMER')).toBe(false);
+  });
+
+  it('links permissions both ways, transitively, using only real keys', () => {
+    for (const [k, reqs] of Object.entries(REQUIRES)) for (const r of [k, ...reqs]) expect(PERMISSION_KEYS.has(r)).toBe(true);
+    expect(withRequirements(['payments.approve']).sort()).toEqual(['payments.approve', 'payments.read', 'payments.verify']);
+    expect(withDependents(['payments.verify']).sort()).toEqual(['payments.approve', 'payments.reject', 'payments.verify']);
+    expect(withRequirements(['reports.read'])).toEqual(['reports.read']);
+  });
+
+  it('never links a delegable permission to one an admin cannot delegate', () => {
+    for (const [k, reqs] of Object.entries(REQUIRES)) if (canDelegate('ADMIN', k)) for (const r of reqs) expect(canDelegate('ADMIN', r)).toBe(true);
   });
 });

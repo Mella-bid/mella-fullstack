@@ -1,4 +1,4 @@
-import { createStaff, createTestApp, registerAndSignIn, resetDb, STAFF_PASSWORD, TestApp } from './helpers';
+import { createStaff, createTestApp, registerAndSignIn, resetDb, STAFF_PASSWORD, strictMode, TestApp } from './helpers';
 
 /**
  * Backend-enforced RBAC for the admin workspace: tiers, departments, direct grants,
@@ -137,7 +137,8 @@ describe('Admin access control (e2e)', () => {
       expect(role.body.code).toBe('SYSTEM_PERMISSION');
     });
 
-    it('enforces separation of duties across every source of a permission', async () => {
+    it('enforces separation of duties across every source of a permission (strict mode)', async () => {
+      await strictMode(t.prisma);
       const sa = await createStaff(t, { role: 'SUPER_ADMIN' });
       const { user } = await createStaff(t, { departments: [{ key: 'FINANCE' }] }); // has payments.verify + refunds.process
       const res = await sa.agent.post(`/api/v1/admin/staff/${user.id}/permissions`).send({ permission: 'refunds.approve', reason: 'conflicts with verify' }).expect(403);

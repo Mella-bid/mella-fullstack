@@ -1,5 +1,5 @@
 import { AuctionSchedulerService } from '../src/auctions/scheduler.service';
-import { auctionPayload, createStaff, createTestApp, PNG, registerAndSignIn, resetDb, telebirrRef, TestApp } from './helpers';
+import { auctionPayload, createStaff, createTestApp, PNG, registerAndSignIn, resetDb, strictMode, telebirrRef, TestApp } from './helpers';
 
 type Agent = ReturnType<TestApp['agent']>;
 
@@ -111,7 +111,8 @@ describe('Financial workflows (e2e)', () => {
     await expect(t.prisma.paymentEvent.deleteMany({ where: { paymentId: pay.body.id } })).rejects.toThrow(/append-only/);
   });
 
-  it('keeps a manual eligibility review, with separation of duties, for lots that require it', async () => {
+  it('keeps a manual eligibility review, with separation of duties, for lots that require it (strict mode)', async () => {
+    await strictMode(t.prisma);
     const s = await team();
     const auctionId = await publishedAuction(s.manager.agent, { requireEligibilityReview: true });
     const c = await registerAndSignIn(t);
@@ -318,7 +319,8 @@ describe('Financial workflows (e2e)', () => {
     await expect(t.prisma.refund.update({ where: { id: refund.id }, data: { approvedAmount: 1 } })).rejects.toThrow(/cannot be changed/);
   });
 
-  it('applies record-level separation of duties even to people holding every refund permission', async () => {
+  it('applies record-level separation of duties even to people holding every refund permission (strict mode)', async () => {
+    await strictMode(t.prisma);
     const s = await team();
     const auctionId = await publishedAuction(s.manager.agent);
     const bidder = await approvedBidder(s, auctionId);
@@ -336,7 +338,8 @@ describe('Financial workflows (e2e)', () => {
     expect(self.body.code).toBe('SOD_SAME_PERSON');
   });
 
-  it('reopens a decided payment only through an approved request', async () => {
+  it('reopens a decided payment only through an approved request (strict mode)', async () => {
+    await strictMode(t.prisma);
     const s = await team();
     const auctionId = await publishedAuction(s.manager.agent);
     const c = await registerAndSignIn(t);

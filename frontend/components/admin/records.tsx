@@ -18,6 +18,7 @@ import { normalizePhone } from '@/lib/validation';
 import { qs } from '@/services/auctions';
 import { adminService } from '@/services/admin';
 import { MonthlyBars } from './overview';
+import { useAdmin } from '@/hooks/use-admin';
 import { AdminHeader, Gate, SearchBox, SectionCard, Toolbar } from './ui';
 
 // ------------------------------------------------------------------ audit
@@ -74,6 +75,40 @@ export function AuditLog() {
 
 // ------------------------------------------------------------------ settings
 
+/** Super admins switch strict separation of duties on as the team grows. */
+function SeparationCard({ strict, conflicts, onChanged }: { strict: boolean; conflicts: { userId: string; fullName: string; permissions: [string, string] }[]; onChanged: () => void }) {
+  const toast = useToast();
+  const { me } = useAdmin();
+  const [busy, setBusy] = useState(false);
+  const isSuper = me?.level === 'SUPER_ADMIN';
+  async function toggle() {
+    setBusy(true);
+    try {
+      const r = await adminService.setSeparation(!strict);
+      toast.success(r.strict ? 'Strict separation of duties is on.' : 'Flexible mode is on.');
+      onChanged();
+    } catch (e) { if (!(e instanceof ApiError && e.code === 'REAUTH_REQUIRED')) toast.error(errorMessage(e)); } finally { setBusy(false); }
+  }
+  return (
+    <SectionCard className="mb-6" title="Separation of duties" description={strict
+      ? 'Strict: nobody may hold conflicting permissions, each step of a payment or refund needs a different person, and nobody approves their own request.'
+      : 'Flexible: staff can do everything they were granted, including every step of a payment or refund and approving their own requests. Switch to strict as the team grows.'}
+      action={<span className={cn('rounded-full px-3 py-1 text-xs font-bold', strict ? 'bg-blue-50 text-blue-700' : 'bg-marigold-300/40 text-[#7a5200]')}>{strict ? 'Strict' : 'Flexible'}</span>}>
+      <div className="space-y-3 p-5">
+        {strict && conflicts.length > 0 && (
+          <div className="rounded-lg bg-coral-50 px-3 py-2 text-sm">
+            <p className="font-semibold text-coral-700">These people still hold combinations that strict mode refuses. Nothing was taken away; fix them on their staff pages.</p>
+            <ul className="mt-1 list-disc pl-5 text-ink-soft">{conflicts.map((c, i) => <li key={i}><a className="font-semibold underline" href={`/admin/staff/${c.userId}`}>{c.fullName}</a>: {c.permissions.join(' + ')}</li>)}</ul>
+          </div>
+        )}
+        {isSuper
+          ? <div className="flex justify-end"><Button variant={strict ? 'secondary' : 'primary'} onClick={toggle} loading={busy}>{strict ? 'Switch to flexible' : 'Switch to strict'}</Button></div>
+          : <p className="text-sm text-ink-muted">Only a super admin can change this.</p>}
+      </div>
+    </SectionCard>
+  );
+}
+
 export function SettingsView() {
   const toast = useToast();
   const { data, error, loading, reload } = useFetch(() => adminService.settings());
@@ -99,6 +134,7 @@ export function SettingsView() {
   return (
     <Gate any={['settings.manage']}>
       <AdminHeader eyebrow="Administration" title="Settings" description="Platform-wide settings. Every change is recorded in the audit log." />
+      {data && <SeparationCard strict={data.separation.strict} conflicts={data.separation.conflicts} onChanged={() => void reload()} />}
       {loading && !data ? <Skeleton className="h-64" /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : (
         <SectionCard title="Official Telebirr payment instructions" description="Shown to every customer before they pay. Double-check the number: customers will send real money to it.">
           <div className="space-y-4 p-5">

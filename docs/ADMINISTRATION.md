@@ -4,7 +4,7 @@ This guide explains how the admin workspace is secured and how the manual Telebi
 Read it before changing permissions, workflows or anything that touches money.
 
 - [1. Access control model](#1-access-control-model)
-- [2. Separation of duties and four-eyes approvals](#2-separation-of-duties-and-four-eyes-approvals)
+- [2. Separation of duties: flexible and strict mode](#2-separation-of-duties-flexible-and-strict-mode)
 - [3. Registration fees and Telebirr verification](#3-registration-fees-and-telebirr-verification)
 - [4. Auctions and bidding](#4-auctions-and-bidding)
 - [5. Manual refunds](#5-manual-refunds)
@@ -44,6 +44,14 @@ A user's tier is the highest tier among their roles. The permissions of each sys
 2. **Departments.** Every member inherits the department's permissions (while the department is active).
 3. **Individual grants (`ALLOW`).** Given to one person, with a reason and an optional expiry date. Staff without any department work entirely from grants.
 4. **Individual denials (`DENY`).** Take one permission away from one person, whatever their role or departments say. Colleagues are unaffected. A denial can also expire. Workspace access itself (`admin.access`) cannot be denied: suspend the account instead.
+
+**Linked permissions travel together** (`REQUIRES` in `catalog.ts`). Some permissions are useless without others: approving a payment needs verifying it, which needs seeing payments. So:
+
+- granting a permission, to a person, a department or a custom role, also grants everything it needs (`payments.approve` → `payments.verify` → `payments.read`). The response and the audit entry list what was `alsoGranted`;
+- removing a person's grant also removes their individual grants that depend on it (`alsoRevoked`);
+- denying a permission also stops everything that depends on it.
+
+The permission picker in the admin workspace ticks and unticks linked permissions the same way.
 
 `AccessService.profile()` (`backend/src/access/access.service.ts`) recomputes this on every request. Revoking anything therefore takes effect on the next request, and nothing is cached in the session or token.
 
@@ -113,31 +121,43 @@ Every grant, denial, revocation, department change, membership change and role c
 
 ---
 
-## 2. Separation of duties and four-eyes approvals
+## 2. Separation of duties: flexible and strict mode
 
-### Conflicting permissions
+Mella has two modes. A super admin switches between them under **Admin → Settings → Separation of duties** (`PUT admin/settings/separation`, recorded in the audit log as `settings.separation_changed`).
 
-No single person may hold both permissions in either pair below, wherever each permission comes from. The check runs inside the same transaction as the change and rolls it back (`SOD_CONFLICT`).
+| | **Flexible** (default) | **Strict** |
+| --- | --- | --- |
+| Holding a conflicting pair below | Allowed | Refused (`SOD_CONFLICT`) |
+| The same person doing two steps on one payment, refund or registration | Allowed: one person can carry a refund through every step | Refused (`SOD_SAME_PERSON`) |
+| Approving your own approval request | Allowed | Refused (`SELF_APPROVAL`) |
+
+Both modes keep everything else: staff only do what they were granted, nobody changes their own access, admins only manage staff below them, nobody acts on their own money, and every action is in the audit log.
+
+Flexible mode suits a small team. Switch to strict as you grow. Turning strict mode on never removes access. Instead, the response, and the Settings page, list everyone who currently holds a conflicting pair so you can fix them. From then on, new conflicts and same-person steps are refused. The setting is stored as `access.strictSeparation` in `SystemSetting`.
+
+### Conflicting permissions (strict mode)
+
+No single person may hold both permissions in any pair below, wherever each permission comes from. The check runs inside the same transaction as the change and rolls it back (`SOD_CONFLICT`).
 
 - `refunds.approve` with `refunds.process`
 - `payments.verify` with `refunds.approve`
 - `payments.approve` with `refunds.approve`
 
-Individual denials count. For example, you can deny `payments.verify`, `payments.approve` and `refunds.process` to a refund approver and then add them to Finance. Lifting one of those denials later is refused while it would create a conflict.
+Individual denials count. For example, you can deny `payments.verify` and `refunds.process` to a refund approver and then add them to Finance. Denying `payments.verify` also removes `payments.approve`, which depends on it. Lifting one of those denials later is refused while it would create a conflict.
 
-### Record-level rules (enforced at the moment of action)
+### Record-level rules
 
-| Workflow | Rule |
-| --- | --- |
-| Payments | A verifier (`payments.verify`) must claim a payment before deciding it, and only the assigned verifier can decide. Approving also needs `payments.approve`; rejecting needs `payments.reject`. Nobody verifies their own payment. A reopened payment must be verified by someone other than the original verifier. |
-| Eligibility | Only for lots marked *Require manual eligibility review*: the person who verified the registration fee cannot also approve that customer's bidding eligibility (`SOD_SAME_PERSON`). On ordinary lots, the verified fee approves the bidder automatically. |
-| Refunds | Reviewer ≠ approver. The requester (for a staff-opened refund) cannot review or approve it. Approver ≠ processor. Processor ≠ the person who confirms the transfer. Nobody acts on a refund of their own money. |
-| Disputes | Only the assigned handler resolves a dispute, unless an admin with `disputes.manage` steps in. |
-| Approvals | The requester can never decide their own request (`SELF_APPROVAL`). |
+| Workflow | Always | Strict mode only |
+| --- | --- | --- |
+| Payments | A verifier (`payments.verify`) must claim a payment before deciding it, and only the assigned verifier can decide. Approving also needs `payments.approve`; rejecting needs `payments.reject`. Nobody verifies their own payment. | A reopened payment must be verified by someone other than the original verifier. |
+| Eligibility | On ordinary lots, the verified fee approves the bidder automatically. | On lots marked *Require manual eligibility review*, the person who verified the fee cannot also approve that customer's eligibility. |
+| Refunds | Nobody acts on a refund of their own money. Only the assigned reviewer submits the review; only the processor records the transfer. | Reviewer ≠ approver. The requester of a staff-opened refund cannot review, approve or transfer it. Approver ≠ processor. Processor ≠ the person who confirms the transfer. |
+| Disputes | Only the assigned handler resolves a dispute, unless an admin with `disputes.manage` steps in. | |
+| Approvals | | The requester cannot decide their own request. |
 
 ### Four-eyes approval requests
 
-Some operations are recorded as a pending `ApprovalRequest` and only run when a **different** person with the approver permission approves them. The operation then executes inside the approval's transaction (`backend/src/approvals/approvals.service.ts`).
+Some operations are recorded as a pending `ApprovalRequest` and only run when someone with the approver permission approves them. In strict mode that must be a **different** person; in flexible mode the requester may approve it too. The operation then executes inside the approval's transaction (`backend/src/approvals/approvals.service.ts`).
 
 | Request | Raised by | Decided by | On approval |
 | --- | --- | --- | --- |
@@ -352,9 +372,9 @@ Everything is under `/api/v1`. Admin routes need a staff account and the listed 
 | Tasks | `GET admin/tasks?scope=mine\|department\|created\|all` · `POST admin/tasks` (tasks.manage) · `GET/PATCH admin/tasks/:id` · `POST admin/tasks/:id/comments` |
 | Customers | `GET admin/customers[/:id]` (customers.read) · `PATCH admin/customers/:id/status` (customers.manage ⟲) |
 | Reports | `GET admin/reports/summary` · `GET admin/reports/payments.csv` (reports.read; cells escaped against formula injection) |
-| Audit & settings | `GET admin/audit-log` (audit.read) · `GET admin/settings` · `PUT admin/settings/telebirr` (settings.manage ⟲) |
+| Audit & settings | `GET admin/audit-log` (audit.read) · `GET admin/settings` · `PUT admin/settings/telebirr` (settings.manage ⟲) · `PUT admin/settings/separation` with `{ strict }` (super admin with settings.manage ⟲) |
 
-Errors use the standard envelope, with a `code` such as `FORBIDDEN`, `REAUTH_REQUIRED`, `SOD_CONFLICT`, `SOD_SAME_PERSON`, `SELF_ACTION_FORBIDDEN`, `BEYOND_AUTHORITY`, `TARGET_OUTRANKS_YOU`, `ASSIGNEE_LACKS_PERMISSION`, `DEPARTMENT_HAS_OPEN_TASKS`, `DUPLICATE_REFERENCE`, `NOT_ELIGIBLE`, `BID_TOO_LOW` or `APPROVAL_PENDING`.
+Errors use the standard envelope, with a `code` such as `FORBIDDEN`, `REAUTH_REQUIRED`, `SOD_CONFLICT`, `SOD_SAME_PERSON`, `SELF_APPROVAL` (the last three in strict mode only), `SELF_ACTION_FORBIDDEN`, `SUPER_ADMIN_ONLY`, `BEYOND_AUTHORITY`, `TARGET_OUTRANKS_YOU`, `ASSIGNEE_LACKS_PERMISSION`, `DEPARTMENT_HAS_OPEN_TASKS`, `DUPLICATE_REFERENCE`, `NOT_ELIGIBLE`, `BID_TOO_LOW` or `APPROVAL_PENDING`.
 
 ---
 
@@ -380,7 +400,13 @@ Then sign in and:
 
 ### Minimum team for every flow
 
-Two finance verifiers, one registration officer, one auction manager, one refund reviewer, one refund approver, and a super admin to decide four-eyes requests. Small teams can combine roles that don't conflict. The system refuses the combinations that do.
+**In flexible mode (the default)** there is no minimum: one staff member with the right permissions can run every flow. A team of one super admin, one admin and one staff member works.
+
+**In strict mode:** two finance verifiers, one registration officer, one auction manager, one refund reviewer, one refund approver, and a second person to decide approval requests. Small teams can combine roles that don't conflict. The system refuses the combinations that do.
+
+### Flexible mode on upgrade
+
+There is no migration for flexible mode. A database without the `access.strictSeparation` setting is in flexible mode, so after upgrading the strict rules stop applying until a super admin switches strict mode on. Linked permissions take effect at once: anyone holding a permission now also has what it needs.
 
 ### Upgrading to flexible permissions
 

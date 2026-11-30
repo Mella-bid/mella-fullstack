@@ -89,7 +89,68 @@ export const SUPER_ADMIN_DELEGATION = new Set(['staff.manage', 'permissions.mana
 /** Hands-on money permissions: never part of a system role, always delegated to a named person or department. */
 export const MONEY_HANDLING = new Set(['payments.verify', 'payments.approve', 'payments.reject', 'refunds.approve', 'refunds.process', 'refunds.verify_transfer']);
 
-/** Separation of duties: nobody may hold both permissions of a pair. */
+/**
+ * Permissions that are only useful together. Granting a key also grants everything it requires
+ * (transitively); removing or denying a key also removes everything that depends on it.
+ */
+export const REQUIRES: Record<string, string[]> = {
+  'staff.manage': ['staff.read'],
+  'permissions.manage': ['staff.read'],
+  'departments.manage': ['staff.read'],
+  'tasks.manage': ['tasks.read'],
+  'auctions.create': ['auctions.read'],
+  'auctions.edit': ['auctions.read'],
+  'auctions.publish': ['auctions.read'],
+  'auctions.control': ['auctions.read'],
+  'auctions.cancel': ['auctions.read'],
+  'auctions.results': ['auctions.read', 'bids.read'],
+  'categories.manage': ['auctions.read'],
+  'bids.read': ['auctions.read'],
+  'bids.void': ['bids.read'],
+  'approvals.auctions': ['auctions.read', 'bids.read'],
+  'approvals.finance': ['payments.read'],
+  'customers.manage': ['customers.read'],
+  'registrations.approve': ['registrations.read'],
+  'payments.verify': ['payments.read'],
+  'payments.approve': ['payments.verify'],
+  'payments.reject': ['payments.verify'],
+  'payments.assign': ['payments.read'],
+  'payments.reopen': ['payments.read'],
+  'refunds.create': ['refunds.read'],
+  'refunds.review': ['refunds.read'],
+  'refunds.approve': ['refunds.read'],
+  'refunds.process': ['refunds.read'],
+  'refunds.verify_transfer': ['refunds.read'],
+  'disputes.manage': ['disputes.read'],
+};
+
+/** `keys` plus everything they require, transitively. */
+export function withRequirements(keys: Iterable<string>): string[] {
+  const out = new Set<string>();
+  const visit = (k: string) => { if (out.has(k)) return; out.add(k); (REQUIRES[k] ?? []).forEach(visit); };
+  for (const k of keys) visit(k);
+  return [...out];
+}
+
+/** `keys` plus everything that depends on them, transitively (what stops working when they are removed). */
+export function withDependents(keys: Iterable<string>): string[] {
+  const out = new Set<string>(keys);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const [k, reqs] of Object.entries(REQUIRES)) if (!out.has(k) && reqs.some((r) => out.has(r))) { out.add(k); grew = true; }
+  }
+  return [...out];
+}
+
+/**
+ * SystemSetting key for strict separation of duties. Off (flexible) by default: one person may hold any
+ * mix of permissions and carry a payment, refund or approval through every step. A super admin can turn
+ * it on as the team grows; then the CONFLICTING pairs and every same-person rule apply again.
+ */
+export const STRICT_SEPARATION_KEY = 'access.strictSeparation';
+
+/** Separation of duties (strict mode only): nobody may hold both permissions of a pair. */
 export const CONFLICTING: [string, string][] = [
   ['refunds.approve', 'refunds.process'],
   ['payments.verify', 'refunds.approve'],

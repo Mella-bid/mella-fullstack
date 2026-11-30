@@ -99,7 +99,11 @@ export interface PermissionDef {
   moneyHandling?: boolean;
   /** Whether the signed-in person may grant, deny or bundle it. */
   delegable?: boolean;
+  /** Permissions granted together with this one. */
+  requires?: string[];
 }
+
+export interface SeparationSettings { strict: boolean; conflicts: { userId: string; fullName: string; permissions: [string, string] }[] }
 
 export interface Approval {
   id: string; type: 'AUCTION_CANCEL' | 'BID_VOID' | 'PAYMENT_REOPEN'; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';

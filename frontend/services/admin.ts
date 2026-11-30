@@ -3,7 +3,7 @@ import { adminApi } from '@/lib/reauth';
 import type { Page } from '@/types';
 import type {
   AdminAuction, AdminBid, AdminMe, AdminPayment, Approval, AuditEntry, Category, DashboardData, DepartmentRow, Dispute,
-  FinanceSummary, PermissionDef, PersonRef, Refund, RoleRow, StaffDetailData, StaffMember, Task, TelebirrInstructions,
+  FinanceSummary, PermissionDef, PersonRef, Refund, RoleRow, SeparationSettings, StaffDetailData, StaffMember, Task, TelebirrInstructions,
 } from '@/types/admin';
 import { qs } from './auctions';
 
@@ -39,6 +39,7 @@ export const adminService = {
   voidBid: (bidId: string, reason: string) => post<Approval>(`/admin/bids/${bidId}/void-request`, { reason }),
   categories: () => api<Category[]>('/admin/categories'),
   createCategory: (body: { name: string; description?: string }) => post<Category>('/admin/categories', body),
+  updateCategory: (id: string, body: { name: string; description?: string }) => patch<Category>(`/admin/categories/${id}`, body),
   deleteCategory: (id: string) => del(`/admin/categories/${id}`),
 
   // registrations
@@ -81,9 +82,9 @@ export const adminService = {
   staffStatus: (id: string, status: string, reason: string) => patch(`/admin/staff/${id}/status`, { status, reason }),
   assignRole: (id: string, roleId: string) => post(`/admin/staff/${id}/roles`, { roleId }),
   removeRole: (id: string, roleId: string) => del(`/admin/staff/${id}/roles/${roleId}`),
-  grantPermission: (id: string, body: { permission: string; reason: string; expiresAt?: string; effect?: 'ALLOW' | 'DENY' }) => post(`/admin/staff/${id}/permissions`, body),
+  grantPermission: (id: string, body: { permission: string; reason: string; expiresAt?: string; effect?: 'ALLOW' | 'DENY' }) => post<{ alsoGranted: string[] }>(`/admin/staff/${id}/permissions`, body),
   setStaffDepartments: (id: string, departments: { departmentId: string; position: 'HEAD' | 'MEMBER' }[]) => adminApi(`/admin/staff/${id}/departments`, { method: 'PUT', body: { departments } }),
-  revokePermission: (id: string, key: string) => del(`/admin/staff/${id}/permissions/${encodeURIComponent(key)}`),
+  revokePermission: (id: string, key: string) => del<{ alsoRevoked: string[] }>(`/admin/staff/${id}/permissions/${encodeURIComponent(key)}`),
   roles: () => api<RoleRow[]>('/admin/roles'),
   createRole: (body: unknown) => post<RoleRow>('/admin/roles', body),
   updateRole: (id: string, body: unknown) => patch(`/admin/roles/${id}`, body),
@@ -98,6 +99,7 @@ export const adminService = {
   updateMember: (id: string, userId: string, position: 'HEAD' | 'MEMBER') => patch(`/admin/departments/${id}/members/${userId}`, { position }),
   removeMember: (id: string, userId: string) => del(`/admin/departments/${id}/members/${userId}`),
   audit: (q: Q) => api<Page<AuditEntry>>(`/admin/audit-log${qs(q)}`),
-  settings: () => api<{ telebirr: TelebirrInstructions }>('/admin/settings'),
+  settings: () => api<{ telebirr: TelebirrInstructions; separation: SeparationSettings }>('/admin/settings'),
+  setSeparation: (strict: boolean) => adminApi<SeparationSettings>('/admin/settings/separation', { method: 'PUT', body: { strict } }),
   saveTelebirr: (body: Omit<TelebirrInstructions, 'configured'>) => adminApi<TelebirrInstructions>('/admin/settings/telebirr', { method: 'PUT', body }),
 };

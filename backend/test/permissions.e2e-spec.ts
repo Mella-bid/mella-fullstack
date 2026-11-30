@@ -1,5 +1,5 @@
 import { seedRbac } from '../src/database/rbac';
-import { auctionPayload, createStaff, createTestApp, PNG, registerAndSignIn, resetDb, telebirrRef, TestApp } from './helpers';
+import { auctionPayload, createStaff, createTestApp, PNG, registerAndSignIn, resetDb, strictMode, telebirrRef, TestApp } from './helpers';
 
 /**
  * The flexible permission model: departments are organisational groups whose permissions members
@@ -249,7 +249,8 @@ describe('Flexible permissions (e2e)', () => {
   });
 
   describe('financial separation of duties', () => {
-    it('refuses conflicting combinations from any source, and an individual denial can resolve them', async () => {
+    it('refuses conflicting combinations from any source, and an individual denial can resolve them (strict mode)', async () => {
+      await strictMode(t.prisma);
       const admin = await createStaff(t, { role: 'ADMIN' });
       const approver = await createStaff(t, { permissions: ['refunds.approve'] });
       const finance = await dept('FINANCE');
