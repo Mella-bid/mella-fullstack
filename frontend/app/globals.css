@@ -30,6 +30,12 @@
   --color-line: #dcdff0;
   --color-line-strong: #c3c8e3;
 
+  /* Landing "auction house" palette: warm catalogue paper and a night sale-room. */
+  --color-cream: #f6f1e6;
+  --color-cream-deep: #ece4d3;
+  --color-night: #0c0f2e;
+  --color-night-soft: #171b45;
+
   --color-marigold-300: #ffd75e;
   --color-marigold-400: #ffc21a;
   --color-marigold-500: #f2a900;
@@ -51,6 +57,8 @@
   --animate-settle: settle 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) both;
   --animate-fill: fill 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s both;
   --animate-rise: rise 0.28s ease-out both;
+  --animate-lift: lift 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  --animate-pulse-dot: pulse-dot 1.6s ease-out infinite;
 
   @keyframes settle {
     0% { opacity: 0; transform: translateY(-36px) rotate(-6deg); }
@@ -60,6 +68,14 @@
   @keyframes fill {
     from { transform: scaleX(0); }
     to { transform: scaleX(1); }
+  }
+  @keyframes lift {
+    from { opacity: 0; transform: translateY(28px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse-dot {
+    0% { box-shadow: 0 0 0 0 rgb(232 82 63 / 0.55); }
+    100% { box-shadow: 0 0 0 10px rgb(232 82 63 / 0); }
   }
   @keyframes rise {
     from { opacity: 0; transform: translateY(6px); }
@@ -101,6 +117,16 @@
   .display-wide { font-variation-settings: 'wdth' 110; font-stretch: 110%; }
   .display-tight { font-variation-settings: 'wdth' 75; font-stretch: 75%; }
   .tabular { font-variant-numeric: tabular-nums; }
+  .display-ultra { font-variation-settings: 'wdth' 150; font-stretch: 150%; }
+  .display-condensed { font-variation-settings: 'wdth' 60; font-stretch: 60%; }
+  /* Outlined display lettering for large background words. */
+  .text-outline { -webkit-text-fill-color: transparent; -webkit-text-stroke: max(1.5px, 0.018em) currentColor; }
+  /* Scroll-revealed blocks: pure CSS where supported, always visible elsewhere. */
+  @supports (animation-timeline: view()) {
+    .reveal { animation: lift linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
   .prose-legal h2 { font-size: 1.35rem; margin-top: 2.25rem; margin-bottom: 0.5rem; font-weight: 700; }
   .prose-legal p, .prose-legal li { color: var(--color-ink-soft); }
   .prose-legal ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0 1rem; }

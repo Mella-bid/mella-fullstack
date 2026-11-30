@@ -1,18 +1,21 @@
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { buttonStyles } from '@/components/ui/button';
 
 export function FinalCta() {
   return (
-    <section aria-labelledby="cta-title" className="px-5 pb-20 sm:px-8 lg:pb-28">
-      <div className="relative mx-auto max-w-7xl overflow-hidden rounded-[1.75rem] bg-blue-600 px-6 py-16 text-center sm:px-12 sm:py-20">
-        <span aria-hidden className="font-ethiopic pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap text-[16rem] font-black leading-none text-blue-500/60 sm:text-[22rem]">መላ</span>
-        <div className="relative">
-          <h2 id="cta-title" className="display-wide mx-auto max-w-3xl text-[2rem] font-extrabold leading-[1.08] text-white sm:text-5xl">Be ready before the first auction opens</h2>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-blue-100">Create your account, add your details and you&rsquo;re set. It&rsquo;s free, and takes about a minute.</p>
-          <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link href="/register" className={buttonStyles('accent', 'lg')}>Create free account</Link>
-            <Link href="/login" className={buttonStyles('secondary', 'lg', 'border-transparent')}>I already have an account</Link>
-          </div>
+    <section aria-labelledby="cta-title" className="relative isolate overflow-hidden bg-blue-600 text-white">
+      <div aria-hidden className="absolute -right-24 -top-24 -z-10 size-[28rem] rounded-full border-[3rem] border-white/10" />
+      <div aria-hidden className="absolute -bottom-40 right-40 -z-10 size-[22rem] rounded-full bg-marigold-400/90" />
+      <div className="mx-auto max-w-7xl px-5 py-24 sm:px-8 lg:py-32">
+        <h2 id="cta-title" className="reveal max-w-4xl font-display text-[clamp(2.8rem,8vw,6.5rem)] font-black uppercase leading-[0.88] display-wide">
+          Raise your paddle.
+        </h2>
+        <p className="mt-6 max-w-xl text-lg text-white/80">Create a free account in a minute, then register for the lots you want. You only pay an entry fee for the auctions you join.</p>
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Link href="/register" className="group inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-base font-bold text-night transition-colors hover:bg-marigold-300">
+            Create your account <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+          <Link href="/auctions" className="inline-flex items-center rounded-full border border-white/40 px-7 py-3.5 text-base font-semibold hover:border-white hover:bg-white/10">Explore auctions</Link>
         </div>
       </div>
     </section>

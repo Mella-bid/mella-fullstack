@@ -5,12 +5,12 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: { default: 'Mella – Bid. Win. Enjoy.', template: '%s | Mella' },
-  description: 'Mella runs fair online auctions in Ethiopia. Pay a small registration fee, place your bids, and get every fee back if an auction misses its goal.',
+  description: 'Mella is Ethiopia’s online auction house. Register for a lot, pay the entry fee with Telebirr, and bid once our team has verified your payment.',
   applicationName: 'Mella',
   robots: { index: true, follow: true },
 };
 
-export const viewport: Viewport = { themeColor: '#3341e5', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#0c0f2e', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
