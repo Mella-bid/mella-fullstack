@@ -19,6 +19,7 @@
     "prisma:seed": "ts-node src/database/seed.ts",
     "seed:prod": "node dist/database/seed.js",
     "seed:demo": "ts-node src/database/seed-demo.ts",
+    "seed:showcase": "ts-node src/database/seed-showcase.ts",
     "test": "jest --selectProjects unit",
     "test:e2e": "jest --selectProjects e2e --runInBand",
     "test:all": "jest --runInBand"
