@@ -14,6 +14,11 @@ export interface AppConfig {
   cookieSameSite: 'lax' | 'strict' | 'none';
   trustProxy: number;
   uploadDir: string;
+  /**
+   * Where auction photos are stored. Unset: on the local disk under uploadDir (development, Docker).
+   * Set (cloudinary://API_KEY:API_SECRET@CLOUD_NAME): Cloudinary, for hosts without a persistent disk.
+   */
+  cloudinaryUrl?: string;
   avatarMaxBytes: number;
   loginMaxAttempts: number;
   loginLockMinutes: number;
@@ -46,6 +51,10 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
   if (isProd && /change-?me|example|placeholder/i.test(secret)) {
     problems.push('JWT_ACCESS_SECRET still looks like a placeholder – generate a real one');
   }
+  const cloudinaryUrl = env.CLOUDINARY_URL?.trim() || undefined;
+  if (cloudinaryUrl && !CLOUDINARY_URL_RE.test(cloudinaryUrl)) {
+    problems.push('CLOUDINARY_URL must look like cloudinary://API_KEY:API_SECRET@CLOUD_NAME (copy it from the Cloudinary dashboard)');
+  }
   if (problems.length) {
     throw new Error(`Invalid environment configuration:\n - ${problems.join('\n - ')}`);
   }
@@ -70,6 +79,7 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     cookieSameSite: sameSite,
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     uploadDir: env.UPLOAD_DIR ?? './uploads',
+    cloudinaryUrl,
     avatarMaxBytes: num(env.AVATAR_MAX_BYTES, 2 * 1024 * 1024),
     loginMaxAttempts: num(env.LOGIN_MAX_ATTEMPTS, 5),
     loginLockMinutes: num(env.LOGIN_LOCK_MINUTES, 15),
@@ -81,6 +91,8 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     paymentMaxAgeDays: num(env.PAYMENT_MAX_AGE_DAYS, 14),
   };
 }
+
+export const CLOUDINARY_URL_RE = /^cloudinary:\/\/[^:@/\s]+:[^@/\s]+@[A-Za-z0-9_-]+$/;
 
 /** TRUST_PROXY = number of reverse-proxy hops to trust ("true" is treated as 1, unset/"false" as 0). */
 function parseTrustProxy(raw: string | undefined): number {

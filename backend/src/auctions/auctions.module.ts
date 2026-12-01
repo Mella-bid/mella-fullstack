@@ -8,7 +8,8 @@ import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { Actor, AuthUser, CurrentActor, CurrentUser, Public, RecentAuth, RequireAnyPermission, RequirePermissions, StaffOnly } from '../common/decorators';
 import { getRequestContext } from '../common/utils/request-context';
 import { PaginationDto } from '../common/pagination.dto';
-import { UploadedImage } from '../common/images';
+import { sendDelivery, UploadedImage } from '../common/images';
+import type { Delivery } from '../common/storage/image-storage';
 import { PaymentsModule } from '../payments/payments.module';
 import { AuctionsService } from './auctions.service';
 import { BiddingService } from './bidding.service';
@@ -28,11 +29,8 @@ class StatusQuery extends PaginationDto {
   @IsOptional() @IsString() @MaxLength(40) status?: string;
 }
 
-function sendImage(res: Response, img: { file: string; mime: string }, cache: string) {
-  res.setHeader('Content-Type', img.mime);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', cache);
-  res.sendFile(img.file);
+function sendImage(res: Response, img: { delivery: Delivery; mime: string }, cache: string) {
+  sendDelivery(res, img.delivery, img.mime, cache);
 }
 
 // ------------------------------------------------------------------ public

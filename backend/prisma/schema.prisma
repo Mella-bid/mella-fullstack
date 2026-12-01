@@ -126,14 +126,25 @@ model User {
 model UserProfile {
   id         String   @id @default(uuid()) @db.Uuid
   userId     String   @unique @db.Uuid
-  avatarFile String?
+  /// Set while the person has a profile picture (the bytes live in UserAvatar).
   avatarMime String?
   locale     String   @default("en")
   timezone   String   @default("Africa/Addis_Ababa")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatar UserAvatar?
+}
+
+/// Profile pictures are private and small, so they live in the database rather than on a disk
+/// (free hosts have none) or a public CDN. Kept apart from UserProfile so normal reads never load the bytes.
+model UserAvatar {
+  userId    String   @id @db.Uuid
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  profile UserProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
 }
 
 // ---------- RBAC ----------
@@ -570,7 +581,10 @@ model Auction {
 model AuctionImage {
   id           String   @id @default(uuid()) @db.Uuid
   auctionId    String   @db.Uuid
+  /// Key inside the store: "auctions/<auctionId>/<uuid>.<ext>" on disk, or the Cloudinary public id.
   file         String
+  /// Which store holds it: "local" or "cloudinary" (see src/common/storage/image-storage.ts).
+  storage      String   @default("local")
   mime         String
   sortOrder    Int      @default(0)
   uploadedById String?  @db.Uuid

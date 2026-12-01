@@ -1,8 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { promises as fs } from 'fs';
-import { randomUUID } from 'crypto';
-import * as path from 'path';
 import { PrismaService } from '../database/prisma.service';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { UsersService } from '../users/users.service';
@@ -110,10 +107,7 @@ export class ProfileService {
   }
 
   // ---------- Avatar ----------
-
-  private avatarDir() {
-    return path.resolve(this.config.uploadDir, 'avatars');
-  }
+  // Stored in the database (UserAvatar): private, small, and free hosts have no persistent disk.
 
   async setAvatar(userId: string, file: { buffer: Buffer } | undefined, ctx: RequestContext) {
     if (!file?.buffer?.length) {
@@ -123,34 +117,30 @@ export class ProfileService {
     if (!kind) {
       throw new BadRequestException({ message: 'Use a JPEG, PNG or WebP image.', code: 'INVALID_IMAGE', fieldErrors: { avatar: ['Use a JPEG, PNG or WebP image.'] } });
     }
-    await fs.mkdir(this.avatarDir(), { recursive: true });
-    const filename = `${randomUUID()}.${kind.ext}`; // server-generated: no path traversal possible
-    await fs.writeFile(path.join(this.avatarDir(), filename), file.buffer, { mode: 0o640 });
-
-    const existing = await this.prisma.userProfile.findUnique({ where: { userId } });
-    await this.prisma.userProfile.upsert({
-      where: { userId },
-      update: { avatarFile: filename, avatarMime: kind.mime },
-      create: { userId, avatarFile: filename, avatarMime: kind.mime },
+    const data = new Uint8Array(file.buffer);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userProfile.upsert({ where: { userId }, update: { avatarMime: kind.mime }, create: { userId, avatarMime: kind.mime } });
+      await tx.userAvatar.upsert({ where: { userId }, update: { data, createdAt: new Date() }, create: { userId, data } });
     });
-    if (existing?.avatarFile) await fs.rm(path.join(this.avatarDir(), path.basename(existing.avatarFile)), { force: true });
     await this.activity.log(userId, 'AVATAR_UPDATED', ctx);
     return this.get(userId);
   }
 
   async removeAvatar(userId: string, ctx: RequestContext) {
     const profile = await this.prisma.userProfile.findUnique({ where: { userId } });
-    if (profile?.avatarFile) {
-      await this.prisma.userProfile.update({ where: { userId }, data: { avatarFile: null, avatarMime: null } });
-      await fs.rm(path.join(this.avatarDir(), path.basename(profile.avatarFile)), { force: true });
+    if (profile?.avatarMime) {
+      await this.prisma.$transaction([
+        this.prisma.userProfile.update({ where: { userId }, data: { avatarMime: null } }),
+        this.prisma.userAvatar.deleteMany({ where: { userId } }),
+      ]);
       await this.activity.log(userId, 'AVATAR_REMOVED', ctx);
     }
     return this.get(userId);
   }
 
   async getAvatar(userId: string) {
-    const profile = await this.prisma.userProfile.findUnique({ where: { userId } });
-    if (!profile?.avatarFile || !profile.avatarMime) throw new NotFoundException('No profile picture.');
-    return { file: path.join(this.avatarDir(), path.basename(profile.avatarFile)), mime: profile.avatarMime };
+    const profile = await this.prisma.userProfile.findUnique({ where: { userId }, select: { avatarMime: true, avatar: { select: { data: true } } } });
+    if (!profile?.avatarMime || !profile.avatar) throw new NotFoundException('No profile picture.');
+    return { data: Buffer.from(profile.avatar.data), mime: profile.avatarMime };
   }
 }

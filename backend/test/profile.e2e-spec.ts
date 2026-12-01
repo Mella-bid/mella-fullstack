@@ -109,13 +109,16 @@ describe('Profile, sessions & notifications (e2e)', () => {
 
       await t.agent().get('/api/v1/profile/avatar').expect(401); // private
 
-      const before = await t.prisma.userProfile.findFirstOrThrow();
-      await agent.post('/api/v1/profile/avatar').attach('avatar', PNG, { filename: 'again.png', contentType: 'image/png' }).expect(201);
-      const after = await t.prisma.userProfile.findFirstOrThrow();
-      expect(after.avatarFile).not.toBe(before.avatarFile);
+      // Stored in the database (free hosts have no persistent disk), never on the profile row itself.
+      expect(await t.prisma.userAvatar.count()).toBe(1);
+      const other = Buffer.concat([PNG, Buffer.from([1, 2, 3])]);
+      await agent.post('/api/v1/profile/avatar').attach('avatar', other, { filename: 'again.png', contentType: 'image/png' }).expect(201);
+      expect(await t.prisma.userAvatar.count()).toBe(1); // replaced, not added
+      expect(Buffer.from((await agent.get('/api/v1/profile/avatar').expect(200)).body).equals(other)).toBe(true);
 
       const del = await agent.delete('/api/v1/profile/avatar').expect(200);
       expect(del.body.user.avatarUrl).toBeNull();
+      expect(await t.prisma.userAvatar.count()).toBe(0);
       await agent.get('/api/v1/profile/avatar').expect(404);
     });
 
@@ -135,11 +138,12 @@ describe('Profile, sessions & notifications (e2e)', () => {
       await agent.post('/api/v1/profile/avatar').expect(400);
     });
 
-    it('ignores hostile filenames (stored name is server-generated)', async () => {
+    it('ignores hostile filenames (nothing is written under the client’s name)', async () => {
       const { agent } = await registerAndSignIn(t);
       await agent.post('/api/v1/profile/avatar').attach('avatar', PNG, { filename: '../../../etc/passwd.png', contentType: 'image/png' }).expect(201);
       const row = await t.prisma.userProfile.findFirstOrThrow();
-      expect(row.avatarFile).toMatch(/^[0-9a-f-]{36}\.png$/);
+      expect(row.avatarMime).toBe('image/png'); // type from the magic bytes, name discarded
+      expect(Buffer.from((await agent.get('/api/v1/profile/avatar').expect(200)).body).equals(PNG)).toBe(true);
     });
   });
 

@@ -35,7 +35,7 @@ export function toPublicUser(u: UserWithRelations): PublicUser {
     emailVerified: !!u.emailVerifiedAt,
     phoneVerified: !!u.phoneVerifiedAt,
     roles: u.roles.map((r) => r.role.name),
-    avatarUrl: u.profile?.avatarFile ? `/api/v1/profile/avatar?v=${u.profile.updatedAt.getTime()}` : null,
+    avatarUrl: u.profile?.avatarMime ? `/api/v1/profile/avatar?v=${u.profile.updatedAt.getTime()}` : null,
     createdAt: u.createdAt,
     lastLoginAt: u.lastLoginAt,
     passwordChangedAt: u.passwordChangedAt,

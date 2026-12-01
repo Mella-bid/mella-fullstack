@@ -96,6 +96,8 @@ async function main() {
     throw new Error('This script deletes ALL data. Set SHOWCASE_SEED_CONFIRM=wipe-everything to run it (local stacks only).');
   }
   const config = loadConfiguration();
+  // A Cloudinary-backed server is a hosted one: never wipe it or give it shared simple passwords.
+  if (config.cloudinaryUrl) throw new Error('Refusing to run: CLOUDINARY_URL is set, which means a hosted deployment. This seed is for local stacks only.');
   const origin = config.corsOrigins[0] ?? 'http://localhost:3000';
   const prisma = new PrismaClient({ adapter: createPrismaClient(config.databaseUrl) });
 

@@ -60,10 +60,10 @@ export class ProfileController {
   /** Avatars are private: only the signed-in owner can fetch their own file. */
   @Get('avatar')
   async avatar(@CurrentUser() user: AuthUser, @Res() res: Response) {
-    const { file, mime } = await this.profile.getAvatar(user.id);
+    const { data, mime } = await this.profile.getAvatar(user.id);
     res.setHeader('Content-Type', mime);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=300');
-    res.sendFile(file);
+    res.send(data);
   }
 }

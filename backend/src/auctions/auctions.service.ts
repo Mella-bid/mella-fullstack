@@ -1,7 +1,5 @@
-import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Auction, AuctionStatus, Prisma } from '@prisma/client';
-import { promises as fs } from 'fs';
-import * as path from 'path';
 import { PrismaService } from '../database/prisma.service';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { AuditService } from '../audit/audit.service';
@@ -9,7 +7,8 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import { RefundsService } from '../payments/refunds.service';
 import { Actor } from '../common/decorators';
 import { conflict, invalid, notFound, page } from '../common/errors';
-import { safeJoin, storeImage, UploadedImage } from '../common/images';
+import { storeImage, UploadedImage } from '../common/images';
+import { IMAGE_STORAGE, ImageStorage } from '../common/storage/image-storage';
 import { AuctionInputDto, AuctionListQuery, CategoryDto, REQUIRED_ON_CREATE } from './dto';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -31,7 +30,10 @@ export class AuctionsService implements OnModuleInit {
     private readonly approvals: ApprovalsService,
     private readonly refunds: RefundsService,
     @Inject(CONFIG) private readonly config: AppConfig,
+    @Inject(IMAGE_STORAGE) private readonly storage: ImageStorage,
   ) {}
+
+  private readonly logger = new Logger(AuctionsService.name);
 
   onModuleInit() {
     this.approvals.register('AUCTION_CANCEL', async (tx, approval, decider) => {
@@ -39,9 +41,6 @@ export class AuctionsService implements OnModuleInit {
     });
   }
 
-  imageDir(auctionId: string) {
-    return path.resolve(this.config.uploadDir, 'auctions', path.basename(auctionId));
-  }
 
   // ---------------------------------------------------------------- reads
 
@@ -101,7 +100,9 @@ export class AuctionsService implements OnModuleInit {
   async image(auctionId: string, imageId: string, publicOnly: boolean) {
     const img = await this.prisma.auctionImage.findFirst({ where: { id: imageId, auctionId }, include: { auction: { select: { status: true } } } });
     if (!img || (publicOnly && img.auction.status === 'DRAFT')) throw notFound('Photo');
-    return { file: safeJoin(this.imageDir(auctionId), img.file), mime: img.mime };
+    const store = this.storage.get(img.storage);
+    if (!store) throw notFound('Photo'); // stored somewhere this server is not configured for
+    return { delivery: store.deliver(img.file), mime: img.mime };
   }
 
   // ---------------------------------------------------------------- writes
@@ -173,13 +174,13 @@ export class AuctionsService implements OnModuleInit {
     if (['COMPLETED', 'CANCELLED'].includes(a.status)) throw invalid('Photos cannot be changed on a finished auction.', 'AUCTION_LOCKED');
     if (!files?.length) throw invalid('Choose at least one photo.', 'VALIDATION_FAILED');
     if (a._count.images + files.length > MAX_IMAGES) throw invalid(`An auction can have up to ${MAX_IMAGES} photos.`, 'TOO_MANY_IMAGES');
-    const stored: { file: string; mime: string }[] = [];
-    for (const f of files) stored.push(await storeImage(this.imageDir(id), f, this.config.auctionImageMaxBytes));
+    const stored: { file: string; mime: string; storage: string }[] = [];
+    for (const f of files) stored.push(await storeImage(this.storage.active, `auctions/${id}`, f, this.config.auctionImageMaxBytes));
     return this.prisma.$transaction(async (tx) => {
       const max = await tx.auctionImage.aggregate({ where: { auctionId: id }, _max: { sortOrder: true } });
       let order = (max._max.sortOrder ?? -1) + 1;
       const rows = [];
-      for (const s of stored) rows.push(await tx.auctionImage.create({ data: { auctionId: id, file: s.file, mime: s.mime, sortOrder: order++, uploadedById: actor.id } }));
+      for (const s of stored) rows.push(await tx.auctionImage.create({ data: { auctionId: id, file: s.file, mime: s.mime, storage: s.storage, sortOrder: order++, uploadedById: actor.id } }));
       await this.audit.record(actor, { action: 'auction.images_added', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', after: { count: rows.length } }, tx);
       return rows.map((r) => ({ id: r.id, sortOrder: r.sortOrder, url: `/api/v1/admin/auctions/${id}/images/${r.id}` }));
     });
@@ -196,7 +197,8 @@ export class AuctionsService implements OnModuleInit {
       await tx.auctionImage.delete({ where: { id: imageId } });
       await this.audit.record(actor, { action: 'auction.image_removed', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', before: { imageId } }, tx);
     });
-    await fs.rm(safeJoin(this.imageDir(id), img.file), { force: true });
+    // The record is gone either way; a file left behind in the store is harmless, so never fail here.
+    await this.storage.get(img.storage)?.remove(img.file).catch((e: unknown) => this.logger.warn(`Could not delete photo ${img.file}: ${String(e)}`));
     return { ok: true };
   }
 

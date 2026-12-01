@@ -13,7 +13,8 @@ const csp = [
   // telegram.org: Telegram's Mini App script, loaded only when the site is opened inside Telegram.
   `script-src 'self' 'unsafe-inline' https://telegram.org${isProd ? '' : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  // res.cloudinary.com: auction photos when the API stores them on Cloudinary (it redirects to signed URLs).
+  "img-src 'self' data: blob: https://res.cloudinary.com",
   "font-src 'self' data:",
   "connect-src 'self'",
   // Telegram's phone and desktop apps open the Mini App directly, not in a frame, so this stays 'none'
