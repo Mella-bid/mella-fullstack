@@ -10,11 +10,14 @@ const backend = (process.env.BACKEND_INTERNAL_URL ?? 'http://127.0.0.1:4000').re
  */
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
+  // telegram.org: Telegram's Mini App script, loaded only when the site is opened inside Telegram.
+  `script-src 'self' 'unsafe-inline' https://telegram.org${isProd ? '' : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
+  // Telegram's phone and desktop apps open the Mini App directly, not in a frame, so this stays 'none'
+  // (Telegram Web, which frames sites, is deliberately not supported yet).
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -1,0 +1,58 @@
+# Telegram Mini App
+
+Mella opens inside Telegram as a **Mini App** of the bot **[@MellaBidsBot](https://t.me/MellaBidsBot)**.
+It is the normal website: people sign in with their email or phone and password, exactly as on the web.
+Telegram does no authentication, and the bot has no commands or notifications yet.
+
+| | |
+|---|---|
+| Supported (tested) | Telegram for Android and iOS |
+| Known issue | **Telegram Desktop for Windows:** the site opens and the password is accepted, but its built-in browser does not keep the sign-in cookie, so the login page just stays. The cookie headers are identical to a normal browser and the page is not framed; the exact cause still needs inspecting inside Telegram Desktop (Settings → Advanced → Experimental → Enable webview inspecting). macOS and Linux desktop are untested. |
+| Not supported yet | Telegram Web (web.telegram.org) shows Mini Apps inside a frame, which the site refuses (`frame-ancestors 'none'`), and sign-in cookies would not be sent there |
+
+## What changes inside Telegram
+
+`components/telegram/telegram-mini-app.tsx` (helpers in `lib/telegram.ts`) runs only when the site was opened from Telegram.
+Telegram adds `#tgWebAppData=…` to the address it opens; that is the signal. On an ordinary browser it does nothing and loads nothing.
+
+- Loads Telegram's script (`https://telegram.org/js/telegram-web-app.js`, allowed in the CSP) and calls `ready()` / `expand()`, so the app fills the screen.
+- Turns off "swipe down to close" so long pages scroll normally, and paints Telegram's header in the brand navy.
+- Shows **Telegram's back button** on every page except the home pages (`/`, `/login`, `/register`, `/dashboard`, `/admin`). It goes back, or to the area's home if there is no earlier page.
+- **Links:** other websites open in the phone's browser (`openLink`). Mella links that ask for a new tab stay in the Mini App.
+- Removes Telegram's launch data from the address, since nothing uses it.
+
+## Test it on your phone (local stack)
+
+Telegram only opens public `https://` addresses, so the local site needs a temporary tunnel.
+
+1. Start the app as usual: `docker compose up -d`.
+2. Install Cloudflare's tunnel once: `winget install Cloudflare.cloudflared`.
+3. From the project folder, run:
+   ```powershell
+   .\scripts\telegram-tunnel.ps1
+   ```
+   It prints an address like `https://random-words.trycloudflare.com`. It also restarts the backend so the API accepts that address (`TUNNEL_ORIGIN` in `docker-compose.yml`).
+4. In Telegram, open **@BotFather**:
+   1. Send `/mybots` and choose **@MellaBidsBot**.
+   2. Tap **Bot Settings → Configure Mini App → Enable Mini App** (or **Edit Mini App URL**).
+   3. Paste the address.
+5. Open **@MellaBidsBot** and tap **Open** (or the menu button). Sign in with a test account.
+6. Press **Ctrl+C** in the script window to stop. The tunnel closes and the API goes back to localhost only.
+
+The quick-tunnel address **changes on every run**, so paste the new one into BotFather each time.
+A fixed address needs a named Cloudflare tunnel (free account + your own domain) or the hosted site.
+
+## Going live
+
+Point the Mini App at the real site: BotFather → Configure Mini App → `https://<your domain>`. No code changes.
+The hosted site must be served over HTTPS with `APP_ORIGIN` and `COOKIE_SECURE=true` set as usual.
+
+## Things to know
+
+- **The bot token** that BotFather gave you is not used by the Mini App. Keep it private. When bot features (notifications, commands) are added, it goes in `.env` only.
+- **Sign-in may not always last.** Telegram occasionally clears its in-app browser storage, so people may need to sign in again. "Remember me" helps.
+- **Rate limits during tunnel tests:** every request through the tunnel reaches the API from the same address, so several testers share the sign-in limit (10 per minute).
+- **Later, if wanted:**
+  - "Sign in with Telegram": verify the signed `initData` that Telegram sends and link it to an account.
+  - Bot notifications and commands.
+  - Telegram Web support: allow `frame-ancestors https://web.telegram.org` and use `SameSite=None` cookies.
