@@ -18,11 +18,14 @@ This repository contains:
 
 **Read [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md)** for the access-control model, separation-of-duties rules, every money workflow and the API reference.
 
+Mella also opens inside Telegram as the Mini App of [@MellaBidsBot](https://t.me/MellaBidsBot). See [docs/TELEGRAM_MINI_APP.md](docs/TELEGRAM_MINI_APP.md) for how it works and how to test it on your phone.
+
 ```
 mella-fullstack/
 ├── backend/    NestJS 10 · TypeScript · Prisma · PostgreSQL   (REST API, /api/v1)
 ├── frontend/   Next.js 15 (App Router) · TypeScript · Tailwind v4 · React Hook Form + Zod
-├── docs/       ADMINISTRATION.md – RBAC, workflows, audit, API reference
+├── docs/       ADMINISTRATION.md – RBAC, workflows, audit, API reference · TELEGRAM_MINI_APP.md
+├── scripts/    telegram-tunnel.ps1 – temporary https address for testing the Mini App
 ├── docker-compose.yml
 └── .env.example            (values used by docker compose)
 ```
