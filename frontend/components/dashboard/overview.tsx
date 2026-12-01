@@ -1,18 +1,25 @@
 'use client';
 
 import { ArrowRight, Bell, Check, Gavel, ShieldCheck, Ticket } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { Badge, Card, CardHeader, EmptyState, ErrorState, Skeleton, Avatar } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useFetch } from '@/hooks/use-fetch';
-import { activityLabel, SECURITY_ACTIONS } from '@/lib/activity-labels';
-import { cn, firstName, formatDate, timeAgo } from '@/lib/utils';
+import { useActivityLabel, SECURITY_ACTIONS } from '@/lib/activity-labels';
+import { useNotificationText } from '@/lib/notification-text';
+import { cn, firstName } from '@/lib/utils';
 import { activityService } from '@/services/activity';
 import { notificationsService } from '@/services/notifications';
 import { auctionsService } from '@/services/auctions';
 import { StatusBadge } from '@/components/ui/status';
 
 export function Overview() {
+  const t = useTranslations('dash.overview');
+  const fmt = useDateFormat();
+  const activityLabel = useActivityLabel();
+  const noteText = useNotificationText();
   const { user } = useAuth();
   const activity = useFetch(() => activityService.list(1, 5));
   const notes = useFetch(() => notificationsService.list(1, 3));
@@ -20,9 +27,9 @@ export function Overview() {
   if (!user) return null;
 
   const checklist = [
-    { done: !!user.avatarUrl, label: 'Add a profile picture', href: '/dashboard/settings/profile' },
-    { done: !!user.telegramUsername, label: 'Link your Telegram username', href: '/dashboard/settings/profile' },
-    { done: true, label: 'Create a strong password', href: '/dashboard/settings/security' },
+    { done: !!user.avatarUrl, label: t('checkPicture'), href: '/dashboard/settings/profile' },
+    { done: !!user.telegramUsername, label: t('checkTelegram'), href: '/dashboard/settings/profile' },
+    { done: true, label: t('checkPassword'), href: '/dashboard/settings/security' },
   ];
   const doneCount = checklist.filter((c) => c.done).length;
 
@@ -31,38 +38,38 @@ export function Overview() {
       <section className="relative overflow-hidden rounded-[1.4rem] bg-blue-600 p-6 text-white sm:p-9" aria-labelledby="welcome-title">
         <span aria-hidden className="font-ethiopic pointer-events-none absolute -right-4 -top-10 select-none text-[13rem] font-black leading-none text-blue-500/70">መላ</span>
         <div className="relative">
-          <h1 id="welcome-title" className="display-wide text-3xl font-extrabold leading-tight sm:text-4xl">Welcome back, {firstName(user.fullName)}</h1>
+          <h1 id="welcome-title" className="display-wide text-3xl font-extrabold leading-tight sm:text-4xl">{t('welcome', { name: firstName(user.fullName) })}</h1>
           <p className="mt-2 max-w-lg text-blue-100">
-            {user.lastLoginAt ? `Your last sign-in before this was on ${formatDate(user.lastLoginAt, true)}.` : 'Your account is ready.'} Browse the open auctions or check on the ones you have joined.
+            {user.lastLoginAt ? t('lastSignIn', { date: fmt.dateTime(user.lastLoginAt) }) : t('ready')} {t('browse')}
           </p>
         </div>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <Card>
-          <CardHeader title="Profile summary" action={<Link href="/dashboard/settings/profile" className="text-sm font-semibold text-blue-700 hover:underline">Edit profile</Link>} />
+          <CardHeader title={t('profileSummary')} action={<Link href="/dashboard/settings/profile" className="text-sm font-semibold text-blue-700 hover:underline">{t('editProfile')}</Link>} />
           <div className="p-5 sm:p-6">
             <div className="flex items-center gap-4">
               <Avatar name={user.fullName} src={user.avatarUrl} size={64} />
               <div className="min-w-0">
                 <p className="truncate font-display text-xl font-bold">{user.fullName}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <Badge tone={user.status === 'ACTIVE' ? 'leaf' : 'coral'}><span className="size-1.5 rounded-full bg-current" aria-hidden />{user.status === 'ACTIVE' ? 'Account active' : user.status.toLowerCase()}</Badge>
-                  <span className="text-xs text-ink-muted">Member since {formatDate(user.createdAt)}</span>
+                  <Badge tone={user.status === 'ACTIVE' ? 'leaf' : 'coral'}><span className="size-1.5 rounded-full bg-current" aria-hidden />{user.status === 'ACTIVE' ? t('accountActive') : user.status.toLowerCase()}</Badge>
+                  <span className="text-xs text-ink-muted">{t('memberSince', { date: fmt.date(user.createdAt) })}</span>
                 </div>
               </div>
             </div>
             <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
-              <div><dt className="text-ink-muted">Email</dt><dd className="mt-0.5 break-all font-semibold">{user.email}</dd></div>
-              <div><dt className="text-ink-muted">Phone</dt><dd className="mt-0.5 font-semibold tabular">{user.phone}</dd></div>
-              <div><dt className="text-ink-muted">Telegram</dt><dd className="mt-0.5 font-semibold">{user.telegramUsername ? `@${user.telegramUsername}` : <span className="font-normal text-ink-muted">Not linked</span>}</dd></div>
-              <div><dt className="text-ink-muted">Password last changed</dt><dd className="mt-0.5 font-semibold">{formatDate(user.passwordChangedAt)}</dd></div>
+              <div><dt className="text-ink-muted">{t('email')}</dt><dd className="mt-0.5 break-all font-semibold">{user.email}</dd></div>
+              <div><dt className="text-ink-muted">{t('phone')}</dt><dd className="mt-0.5 font-semibold tabular">{user.phone}</dd></div>
+              <div><dt className="text-ink-muted">Telegram</dt><dd className="mt-0.5 font-semibold">{user.telegramUsername ? `@${user.telegramUsername}` : <span className="font-normal text-ink-muted">{t('notLinked')}</span>}</dd></div>
+              <div><dt className="text-ink-muted">{t('passwordChanged')}</dt><dd className="mt-0.5 font-semibold">{fmt.date(user.passwordChangedAt)}</dd></div>
             </dl>
           </div>
         </Card>
 
         <Card>
-          <CardHeader title="Get set up" description={`${doneCount} of ${checklist.length} done`} />
+          <CardHeader title={t('getSetUp')} description={t('doneOf', { done: doneCount, total: checklist.length })} />
           <ul className="divide-y divide-line">
             {checklist.map((c) => (
               <li key={c.label}>
@@ -78,11 +85,11 @@ export function Overview() {
       </div>
 
       <Card>
-        <CardHeader title="Your auctions" action={<Link href="/dashboard/auctions" className="text-sm font-semibold text-blue-700 hover:underline">{regs.data?.length ? 'View all' : 'Browse auctions'}</Link>} />
+        <CardHeader title={t('yourAuctions')} action={<Link href="/dashboard/auctions" className="text-sm font-semibold text-blue-700 hover:underline">{regs.data?.length ? t('viewAll') : t('browseAuctions')}</Link>} />
         {regs.loading && !regs.data ? <div className="p-5"><Skeleton className="h-14" /></div>
           : !regs.data?.length ? (
-            <EmptyState icon={<Gavel className="size-7" aria-hidden />} title="No auctions yet">
-              Register for a lot, pay its fee through Telebirr and bid once you are approved.
+            <EmptyState icon={<Gavel className="size-7" aria-hidden />} title={t('noAuctions')}>
+              {t('noAuctionsBody')}
             </EmptyState>
           ) : (
             <ul className="divide-y divide-line">
@@ -101,10 +108,10 @@ export function Overview() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Recent activity" action={<Link href="/dashboard/activity" className="text-sm font-semibold text-blue-700 hover:underline">View all</Link>} />
+          <CardHeader title={t('recentActivity')} action={<Link href="/dashboard/activity" className="text-sm font-semibold text-blue-700 hover:underline">{t('viewAll')}</Link>} />
           {activity.loading && !activity.data ? <div className="space-y-3 p-5"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
             : activity.error && !activity.data ? <ErrorState message={activity.error} onRetry={activity.reload} />
-            : activity.data && activity.data.items.length === 0 ? <EmptyState icon={<Ticket className="size-7" aria-hidden />} title="Nothing yet">Your sign-ins and account changes will appear here.</EmptyState>
+            : activity.data && activity.data.items.length === 0 ? <EmptyState icon={<Ticket className="size-7" aria-hidden />} title={t('nothingYet')}>{t('nothingYetBody')}</EmptyState>
             : (
               <ul className="divide-y divide-line">
                 {activity.data?.items.map((a) => (
@@ -113,7 +120,7 @@ export function Overview() {
                       {SECURITY_ACTIONS.has(a.action) ? <ShieldCheck className="size-4" aria-hidden /> : <Ticket className="size-4" aria-hidden />}
                     </span>
                     <p className="min-w-0 flex-1 truncate text-sm font-medium">{activityLabel(a.action)}</p>
-                    <time dateTime={a.createdAt} className="shrink-0 text-xs text-ink-muted">{timeAgo(a.createdAt)}</time>
+                    <time dateTime={a.createdAt} className="shrink-0 text-xs text-ink-muted" suppressHydrationWarning>{fmt.timeAgo(a.createdAt)}</time>
                   </li>
                 ))}
               </ul>
@@ -121,21 +128,24 @@ export function Overview() {
         </Card>
 
         <Card>
-          <CardHeader title="Notifications" description={notes.data ? `${notes.data.unreadCount} unread` : undefined} action={<Link href="/dashboard/notifications" className="text-sm font-semibold text-blue-700 hover:underline">Open inbox</Link>} />
+          <CardHeader title={t('notifications')} description={notes.data ? t('unread', { count: notes.data.unreadCount }) : undefined} action={<Link href="/dashboard/notifications" className="text-sm font-semibold text-blue-700 hover:underline">{t('openInbox')}</Link>} />
           {notes.loading && !notes.data ? <div className="space-y-3 p-5"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
             : notes.error && !notes.data ? <ErrorState message={notes.error} onRetry={notes.reload} />
-            : notes.data && notes.data.items.length === 0 ? <EmptyState icon={<Bell className="size-7" aria-hidden />} title="You’re all caught up">New messages from Mella will show up here.</EmptyState>
+            : notes.data && notes.data.items.length === 0 ? <EmptyState icon={<Bell className="size-7" aria-hidden />} title={t('caughtUp')}>{t('caughtUpBody')}</EmptyState>
             : (
               <ul className="divide-y divide-line">
-                {notes.data?.items.map((n) => (
-                  <li key={n.id} className="px-5 py-3.5 sm:px-6">
-                    <div className="flex items-center gap-2">
-                      {!n.readAt && <span className="size-2 shrink-0 rounded-full bg-coral-500" aria-label="Unread" />}
-                      <p className="truncate text-sm font-bold">{n.title}</p>
-                    </div>
-                    <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft">{n.body}</p>
-                  </li>
-                ))}
+                {notes.data?.items.map((n) => {
+                  const text = noteText(n);
+                  return (
+                    <li key={n.id} className="px-5 py-3.5 sm:px-6">
+                      <div className="flex items-center gap-2">
+                        {!n.readAt && <span className="size-2 shrink-0 rounded-full bg-coral-500" aria-label={t('unreadOne')} />}
+                        <p className="truncate text-sm font-bold">{text.title}</p>
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft">{text.body}</p>
+                    </li>
+                  );
+                })}
               </ul>
             )}
         </Card>

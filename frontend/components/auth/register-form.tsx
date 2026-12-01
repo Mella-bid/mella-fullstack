@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox, Field, PasswordField } from '@/components/ui/field';
 import { FormAlert } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
+import { Link } from '@/i18n/navigation';
 import { applyApiErrors, errorMessage } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { passwordStrength, registerSchema, type RegisterValues } from '@/lib/validation';
@@ -16,6 +17,9 @@ import { passwordStrength, registerSchema, type RegisterValues } from '@/lib/val
 const BAR = ['bg-coral-500', 'bg-coral-500', 'bg-marigold-500', 'bg-leaf-500', 'bg-leaf-500'];
 
 export function RegisterForm() {
+  const t = useTranslations('auth.register');
+  const ts = useTranslations('auth.strength');
+  const locale = useLocale();
   const router = useRouter();
   const { register: signUp, status } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
@@ -31,7 +35,8 @@ export function RegisterForm() {
   async function onSubmit(values: RegisterValues) {
     setFormError(null);
     try {
-      await signUp(values);
+      // The account starts in the language the person signed up in.
+      await signUp({ ...values, preferredLanguage: locale });
       router.replace('/dashboard');
     } catch (e) {
       if (!applyApiErrors(e, setError)) setFormError(errorMessage(e));
@@ -41,26 +46,29 @@ export function RegisterForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       {formError && <FormAlert>{formError}</FormAlert>}
-      <Field label="Full name" autoComplete="name" error={errors.fullName?.message} {...register('fullName')} />
-      <Field label="Email address" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} error={errors.email?.message} {...register('email')} />
-      <Field label="Phone number" type="tel" autoComplete="tel" inputMode="tel" placeholder="0912 345 678" hint="Ethiopian numbers can start with 09 or +251." error={errors.phone?.message} {...register('phone')} />
-      <Field label="Telegram username" optional autoCapitalize="none" spellCheck={false} placeholder="@yourname" error={errors.telegramUsername?.message} {...register('telegramUsername')} />
+      <Field label={t('fullName')} autoComplete="name" error={errors.fullName?.message} {...register('fullName')} />
+      <Field label={t('email')} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} error={errors.email?.message} {...register('email')} />
+      <Field label={t('phone')} type="tel" autoComplete="tel" inputMode="tel" placeholder="0912 345 678" hint={t('phoneHint')} error={errors.phone?.message} {...register('phone')} />
+      <Field label={t('telegram')} optional autoCapitalize="none" spellCheck={false} placeholder="@yourname" error={errors.telegramUsername?.message} {...register('telegramUsername')} />
       <div>
-        <PasswordField label="Password" autoComplete="new-password" hint="At least 10 characters, with a letter and a number." error={errors.password?.message} {...register('password')} />
+        <PasswordField label={t('password')} autoComplete="new-password" hint={t('passwordHint')} error={errors.password?.message} {...register('password')} />
         <div className="mt-2 flex items-center gap-3" aria-hidden={strength.score === 0 && !watch('password')}>
           <div className="grid flex-1 grid-cols-4 gap-1.5">
             {[0, 1, 2, 3].map((i) => <span key={i} className={cn('h-1.5 rounded-full', i < strength.score ? BAR[strength.score] : 'bg-paper-deep')} />)}
           </div>
-          <span className="w-16 text-right text-xs font-semibold text-ink-soft">{watch('password') ? strength.label : ''}</span>
+          <span className="w-20 text-right text-xs font-semibold text-ink-soft">{watch('password') ? ts(String(strength.level) as '0') : ''}</span>
         </div>
       </div>
-      <PasswordField label="Confirm password" autoComplete="new-password" error={errors.confirmPassword?.message} {...register('confirmPassword')} />
+      <PasswordField label={t('confirmPassword')} autoComplete="new-password" error={errors.confirmPassword?.message} {...register('confirmPassword')} />
       <Checkbox
-        label={<>I accept the <Link href="/terms" target="_blank" className="font-semibold text-blue-700 underline underline-offset-2">terms of use</Link> and <Link href="/privacy" target="_blank" className="font-semibold text-blue-700 underline underline-offset-2">privacy policy</Link>.</>}
+        label={t.rich('acceptTerms', {
+          terms: (c) => <Link href="/terms" target="_blank" className="font-semibold text-blue-700 underline underline-offset-2">{c}</Link>,
+          privacy: (c) => <Link href="/privacy" target="_blank" className="font-semibold text-blue-700 underline underline-offset-2">{c}</Link>,
+        })}
         error={errors.acceptTerms?.message}
         {...register('acceptTerms')}
       />
-      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>Create account</Button>
+      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>{t('submit')}</Button>
     </form>
   );
 }

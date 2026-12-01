@@ -40,6 +40,22 @@ describe('Profile, sessions & notifications (e2e)', () => {
       expect(res.body.user.telegramUsername).toBeNull();
     });
 
+    it('stores the language chosen at sign-up and when switching', async () => {
+      const { agent } = await registerAndSignIn(t, { preferredLanguage: 'am' });
+      let res = await agent.get('/api/v1/profile').expect(200);
+      expect(res.body.user.preferredLanguage).toBe('am');
+      res = await agent.patch('/api/v1/profile').send({ preferredLanguage: 'om' }).expect(200);
+      expect(res.body.user.preferredLanguage).toBe('om');
+      res = await agent.patch('/api/v1/profile').send({ preferredLanguage: 'fr' }).expect(400);
+      expect(res.body.fieldErrors.preferredLanguage).toBeDefined();
+    });
+
+    it('starts with no language until one is chosen', async () => {
+      const { agent } = await registerAndSignIn(t);
+      const res = await agent.get('/api/v1/profile').expect(200);
+      expect(res.body.user.preferredLanguage).toBeNull();
+    });
+
     it('does not let two accounts share a Telegram username', async () => {
       await registerAndSignIn(t, { telegramUsername: 'taken_name' });
       const { agent } = await registerAndSignIn(t, { telegramUsername: '' });

@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertTriangle, ArrowLeft, CheckCircle2, Flag, Receipt, RotateCcw, Search, ShieldCheck, UserPlus } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -8,21 +9,32 @@ import { Pagination } from '@/components/dashboard/pagination';
 import { Button } from '@/components/ui/button';
 import { FilterSelect, Tabs } from '@/components/ui/form-controls';
 import { Card, EmptyState, ErrorState, Skeleton } from '@/components/ui/primitives';
-import { Detail, StatusBadge, Timeline } from '@/components/ui/status';
+import { Detail, StatusBadge, Timeline, useEnumLabel, useStatusLabel } from '@/components/ui/status';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { useAdmin } from '@/hooks/use-admin';
 import { useFetch } from '@/hooks/use-fetch';
-import { CATEGORY_LABEL, etb, humanize, statusInfo } from '@/lib/format';
-import { cn, formatDate, timeAgo } from '@/lib/utils';
+import { etb, humanize } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { adminService } from '@/services/admin';
 import type { AdminPayment, Refund, TimelineEvent } from '@/types/admin';
 import { ActionDialog, AdminHeader, DataTable, Gate, SearchBox, SectionCard, Toolbar, useAction } from './ui';
 
 const eventTone = (t: string) => (/APPROVED|COMPLETED/.test(t) ? 'good' : /REJECTED|REOPENED/.test(t) ? 'bad' : 'neutral') as 'good' | 'bad' | 'neutral';
-const toTimeline = (events: TimelineEvent[] = []) => events.map((e) => ({ id: e.id, title: humanize(e.type), note: e.note, who: e.actor?.fullName ?? 'Customer', when: e.createdAt, tone: eventTone(e.type) }));
+/** Payment and refund history, with event names in the reader's language. */
+function useTimeline() {
+  const t = useTranslations('admin.finance');
+  return (events: TimelineEvent[] = []) => events.map((e) => ({
+    id: e.id, note: e.note, when: e.createdAt, tone: eventTone(e.type), who: e.actor?.fullName ?? t('customer'),
+    title: t.has(`events.${e.type}` as never) ? t(`events.${e.type}` as never) : humanize(e.type),
+  }));
+}
 
 // ------------------------------------------------------------------ registrations (eligibility)
 
 export function RegistrationQueue() {
+  const t = useTranslations('admin.registrations');
+  const tc = useTranslations('admin.common');
+  const fmt = useDateFormat();
   const { can } = useAdmin();
   const [status, setStatus] = useState('APPROVED');
   const [q, setQ] = useState('');
@@ -31,37 +43,37 @@ export function RegistrationQueue() {
   const { data, error, loading, reload } = useFetch(() => adminService.registrations({ status, q, page, limit: 20 }), [status, q, page]);
   return (
     <Gate any={['registrations.read']}>
-      <AdminHeader eyebrow="Customer Registration & Verification" title="Registrations" description="Customers are approved to bid automatically once Finance verifies their fee. Revoke a bidder if something is wrong; only lots marked for manual review wait here for approval." />
+      <AdminHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
       <Card>
         <Toolbar>
-          <Tabs label="Registration status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[
-            { value: 'APPROVED', label: 'Approved bidders' }, { value: 'PAYMENT_VERIFIED', label: 'Needs manual review' }, { value: 'PENDING_PAYMENT', label: 'Awaiting payment' }, { value: 'REJECTED', label: 'Rejected or revoked' }, { value: '', label: 'All' },
+          <Tabs label={t('statusLabel')} value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[
+            { value: 'APPROVED', label: t('approvedBidders') }, { value: 'PAYMENT_VERIFIED', label: t('needsReview') }, { value: 'PENDING_PAYMENT', label: t('awaitingPayment') }, { value: 'REJECTED', label: t('rejectedRevoked') }, { value: '', label: tc('all') },
           ]} />
-          <SearchBox placeholder="Customer name, email or phone" onSearch={(v) => { setQ(v); setPage(1); }} />
+          <SearchBox placeholder={t('search')} onSearch={(v) => { setQ(v); setPage(1); }} />
         </Toolbar>
         <DataTable rows={data?.items} loading={loading} error={error} onRetry={reload}
-          empty={<EmptyState icon={<ShieldCheck className="size-7" aria-hidden />} title="Nothing here">{status === 'PAYMENT_VERIFIED' ? 'Only lots marked “Require manual eligibility review” wait here.' : 'Registrations appear here as customers join auctions.'}</EmptyState>}
+          empty={<EmptyState icon={<ShieldCheck className="size-7" aria-hidden />} title={t('empty')}>{status === 'PAYMENT_VERIFIED' ? t('emptyReview') : t('emptyBody')}</EmptyState>}
           columns={[
-            { key: 'who', header: 'Customer', cell: (r: any) => <span><Link href={`/admin/customers/${r.user.id}`} className="font-bold hover:underline" onClick={(e) => e.stopPropagation()}>{r.user.fullName}</Link><span className="block text-xs text-ink-muted">{r.user.phone} · joined {formatDate(r.user.createdAt)}</span></span> },
-            { key: 'auction', header: 'Auction', cell: (r: any) => <span><span className="block font-semibold">{r.auction.title}</span><span className="text-xs text-ink-muted">Bidder #{r.bidderNumber} · fee {etb(r.auction.registrationFee)}</span></span> },
-            { key: 'pay', header: 'Fee payment', hideOnMobile: true, cell: (r: any) => r.payments[0] ? <span className="text-xs"><StatusBadge status={r.payments[0].status} context="payment" /><span className="mt-1 block font-mono">{r.payments[0].reference}</span>{r.payments[0].decidedBy && <span className="block text-ink-muted">by {r.payments[0].decidedBy.fullName}</span>}</span> : '—' },
-            { key: 'status', header: 'Status', cell: (r: any) => <StatusBadge status={r.status} /> },
+            { key: 'who', header: t('customer'), cell: (r: any) => <span><Link href={`/admin/customers/${r.user.id}`} className="font-bold hover:underline" onClick={(e) => e.stopPropagation()}>{r.user.fullName}</Link><span className="block text-xs text-ink-muted">{r.user.phone} · {t('joined', { date: fmt.date(r.user.createdAt) })}</span></span> },
+            { key: 'auction', header: t('auction'), cell: (r: any) => <span><span className="block font-semibold">{r.auction.title}</span><span className="text-xs text-ink-muted">{t('bidderFee', { number: r.bidderNumber, fee: etb(r.auction.registrationFee) })}</span></span> },
+            { key: 'pay', header: t('feePayment'), hideOnMobile: true, cell: (r: any) => r.payments[0] ? <span className="text-xs"><StatusBadge status={r.payments[0].status} context="payment" /><span className="mt-1 block font-mono">{r.payments[0].reference}</span>{r.payments[0].decidedBy && <span className="block text-ink-muted">{t('by', { name: r.payments[0].decidedBy.fullName })}</span>}</span> : '—' },
+            { key: 'status', header: t('status'), cell: (r: any) => <StatusBadge status={r.status} /> },
             { key: 'actions', header: '', cell: (r: any) => r.status === 'PAYMENT_VERIFIED' && can('registrations.approve') ? (
               <div className="flex justify-end gap-2">
-                <Button size="sm" onClick={() => setDeciding({ id: r.id, approve: true, name: r.user.fullName })}>Approve</Button>
-                <Button size="sm" variant="dangerOutline" onClick={() => setDeciding({ id: r.id, approve: false, name: r.user.fullName })}>Reject</Button>
+                <Button size="sm" onClick={() => setDeciding({ id: r.id, approve: true, name: r.user.fullName })}>{t('approve')}</Button>
+                <Button size="sm" variant="dangerOutline" onClick={() => setDeciding({ id: r.id, approve: false, name: r.user.fullName })}>{t('reject')}</Button>
               </div>)
               : r.status === 'APPROVED' && can('registrations.approve') && !['COMPLETED', 'CANCELLED'].includes(r.auction.status)
-                ? <div className="flex items-center justify-end gap-3"><span className="text-xs text-ink-muted">{r.eligibilityDecidedBy ? `by ${r.eligibilityDecidedBy.fullName}` : 'Automatic'}</span><Button size="sm" variant="dangerOutline" onClick={() => setDeciding({ id: r.id, approve: false, name: r.user.fullName, revoke: true })}>Revoke</Button></div>
-                : r.eligibilityDecidedBy ? <span className="text-xs text-ink-muted">by {r.eligibilityDecidedBy.fullName}</span> : r.status === 'APPROVED' ? <span className="text-xs text-ink-muted">Automatic</span> : null },
+                ? <div className="flex items-center justify-end gap-3"><span className="text-xs text-ink-muted">{r.eligibilityDecidedBy ? t('by', { name: r.eligibilityDecidedBy.fullName }) : t('automatic')}</span><Button size="sm" variant="dangerOutline" onClick={() => setDeciding({ id: r.id, approve: false, name: r.user.fullName, revoke: true })}>{t('revoke')}</Button></div>
+                : r.eligibilityDecidedBy ? <span className="text-xs text-ink-muted">{t('by', { name: r.eligibilityDecidedBy.fullName })}</span> : r.status === 'APPROVED' ? <span className="text-xs text-ink-muted">{t('automatic')}</span> : null },
           ]} />
         {data && <Pagination page={page} limit={20} total={data.total} onPage={setPage} />}
       </Card>
       <ActionDialog open={!!deciding} onClose={() => setDeciding(null)}
-        title={deciding?.approve ? `Approve ${deciding?.name} to bid` : deciding?.revoke ? `Revoke ${deciding?.name}` : `Reject ${deciding?.name}`}
-        description={deciding?.approve ? 'They will be able to bid as soon as bidding opens.' : `${deciding?.revoke ? 'They can no longer bid in this auction. Not possible once they have bid — void their bids first. ' : ''}The customer is notified and their verified fee is opened for refund.`}
-        fields={[{ name: 'note', label: deciding?.approve ? 'Note' : 'Reason (shown to the customer)', type: 'textarea', required: !deciding?.approve }]}
-        submitLabel={deciding?.approve ? 'Approve eligibility' : deciding?.revoke ? 'Revoke bidder' : 'Reject registration'} variant={deciding?.approve ? 'primary' : 'danger'}
+        title={deciding?.approve ? t('approveTitle', { name: deciding.name }) : deciding?.revoke ? t('revokeTitle', { name: deciding.name }) : t('rejectTitle', { name: deciding?.name ?? '' })}
+        description={deciding?.approve ? t('approveDescription') : `${deciding?.revoke ? `${t('revokeDescription')} ` : ''}${t('rejectDescription')}`}
+        fields={[{ name: 'note', label: deciding?.approve ? t('note') : t('reasonShown'), type: 'textarea', required: !deciding?.approve }]}
+        submitLabel={deciding?.approve ? t('approveSubmit') : deciding?.revoke ? t('revokeSubmit') : t('rejectSubmit')} variant={deciding?.approve ? 'primary' : 'danger'}
         onSubmit={async (v) => { await adminService.decideRegistration(deciding!.id, deciding!.approve, v.note); void reload(); }} />
     </Gate>
   );
@@ -70,6 +82,10 @@ export function RegistrationQueue() {
 // ------------------------------------------------------------------ payments queue
 
 export function PaymentQueue() {
+  const t = useTranslations('admin.payments');
+  const tc = useTranslations('admin.common');
+  const enumLabel = useEnumLabel();
+  const fmt = useDateFormat();
   const params = useSearchParams();
   const [status, setStatus] = useState('OPEN');
   const [assigned, setAssigned] = useState(params.get('assigned') ?? 'any');
@@ -83,28 +99,28 @@ export function PaymentQueue() {
 
   return (
     <Gate any={['payments.read']}>
-      <AdminHeader eyebrow="Finance & Payment Verification" title="Telebirr payments" description="Every submission is a claim until a finance officer matches it against Mella’s Telebirr statement. Oldest first." />
+      <AdminHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
       <Card>
         <Toolbar>
-          <Tabs label="Payment status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[
-            { value: 'OPEN', label: 'Open' }, { value: 'PENDING_VERIFICATION', label: 'Pending' }, { value: 'UNDER_REVIEW', label: 'Under review' }, { value: 'INFO_REQUIRED', label: 'Info required' }, { value: 'APPROVED', label: 'Verified' }, { value: 'REJECTED', label: 'Rejected' },
+          <Tabs label={t('statusLabel')} value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[
+            { value: 'OPEN', label: t('open') }, { value: 'PENDING_VERIFICATION', label: t('pending') }, { value: 'UNDER_REVIEW', label: t('underReview') }, { value: 'INFO_REQUIRED', label: t('infoRequired') }, { value: 'APPROVED', label: t('verified') }, { value: 'REJECTED', label: t('rejected') },
           ]} />
         </Toolbar>
         <Toolbar>
-          <SearchBox placeholder="Reference, phone or name" onSearch={(v) => { setQ(v); setPage(1); }} />
-          <FilterSelect label="Assignment" value={assigned} onChange={(v) => { setAssigned(v); setPage(1); }} options={[{ value: 'any', label: 'Anyone' }, { value: 'me', label: 'Assigned to me' }, { value: 'unassigned', label: 'Unassigned' }]} />
-          <FilterSelect label="Category" value={category} onChange={(v) => { setCategory(v); setPage(1); }} options={[{ value: '', label: 'All categories' }, { value: 'REGISTRATION_FEE', label: 'Registration fees' }, { value: 'AUCTION_PAYMENT', label: 'Auction payments' }]} />
-          <FilterSelect label="Risk" value={flagged} onChange={(v) => { setFlagged(v); setPage(1); }} options={[{ value: '', label: 'Any risk' }, { value: 'true', label: 'Flagged only' }]} />
+          <SearchBox placeholder={t('search')} onSearch={(v) => { setQ(v); setPage(1); }} />
+          <FilterSelect label={t('assignment')} value={assigned} onChange={(v) => { setAssigned(v); setPage(1); }} options={[{ value: 'any', label: t('anyone') }, { value: 'me', label: t('assignedToMe') }, { value: 'unassigned', label: tc('unassigned') }]} />
+          <FilterSelect label={t('category')} value={category} onChange={(v) => { setCategory(v); setPage(1); }} options={[{ value: '', label: t('allCategories') }, { value: 'REGISTRATION_FEE', label: t('registrationFees') }, { value: 'AUCTION_PAYMENT', label: t('auctionPayments') }]} />
+          <FilterSelect label={t('risk')} value={flagged} onChange={(v) => { setFlagged(v); setPage(1); }} options={[{ value: '', label: t('anyRisk') }, { value: 'true', label: t('flaggedOnly') }]} />
         </Toolbar>
         <DataTable rows={rows} loading={loading} error={error} onRetry={reload} rowHref={(p) => `/admin/payments/${p.id}`}
-          empty={<EmptyState icon={<Receipt className="size-7" aria-hidden />} title="Queue is clear">No payments match these filters.</EmptyState>}
+          empty={<EmptyState icon={<Receipt className="size-7" aria-hidden />} title={t('empty')}>{t('emptyBody')}</EmptyState>}
           columns={[
-            { key: 'ref', header: 'Reference', cell: (p) => <span><span className="font-mono font-bold">{p.reference}</span>{!!p.riskFlags?.length && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-coral-50 px-2 text-xs font-bold text-coral-700"><Flag className="size-3" aria-hidden />{p.riskFlags.length}</span>}<span className="block text-xs text-ink-muted">{CATEGORY_LABEL[p.category]}</span></span> },
-            { key: 'who', header: 'Customer', cell: (p) => <span><b>{p.user.fullName}</b><span className="block text-xs text-ink-muted">from {p.senderPhone}</span></span> },
-            { key: 'amount', header: 'Amount', cell: (p) => <span className="tabular"><b>{etb(p.submittedAmount)}</b>{p.submittedAmount !== p.expectedAmount && <span className="block text-xs text-coral-700">due {etb(p.expectedAmount)}</span>}</span> },
-            { key: 'when', header: 'Submitted', hideOnMobile: true, cell: (p) => <span className="text-xs">{timeAgo(p.submittedAt)}</span> },
-            { key: 'assignee', header: 'Verifier', hideOnMobile: true, cell: (p) => <span className="text-xs">{p.assignedTo?.fullName ?? <span className="text-ink-muted">Unassigned</span>}</span> },
-            { key: 'status', header: 'Status', cell: (p) => <StatusBadge status={p.status} context="payment" /> },
+            { key: 'ref', header: t('reference'), cell: (p) => <span><span className="font-mono font-bold">{p.reference}</span>{!!p.riskFlags?.length && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-coral-50 px-2 text-xs font-bold text-coral-700"><Flag className="size-3" aria-hidden />{p.riskFlags.length}</span>}<span className="block text-xs text-ink-muted">{enumLabel('paymentCategory', p.category)}</span></span> },
+            { key: 'who', header: t('customer'), cell: (p) => <span><b>{p.user.fullName}</b><span className="block text-xs text-ink-muted">{t('from', { phone: p.senderPhone })}</span></span> },
+            { key: 'amount', header: t('amount'), cell: (p) => <span className="tabular"><b>{etb(p.submittedAmount)}</b>{p.submittedAmount !== p.expectedAmount && <span className="block text-xs text-coral-700">{t('due', { amount: etb(p.expectedAmount) })}</span>}</span> },
+            { key: 'when', header: t('submitted'), hideOnMobile: true, cell: (p) => <span className="text-xs">{fmt.timeAgo(p.submittedAt)}</span> },
+            { key: 'assignee', header: t('verifier'), hideOnMobile: true, cell: (p) => <span className="text-xs">{p.assignedTo?.fullName ?? <span className="text-ink-muted">{tc('unassigned')}</span>}</span> },
+            { key: 'status', header: t('status'), cell: (p) => <StatusBadge status={p.status} context="payment" /> },
           ]} />
         {data && <Pagination page={page} limit={25} total={data.total} onPage={setPage} />}
       </Card>
@@ -115,20 +131,22 @@ export function PaymentQueue() {
 // ------------------------------------------------------------------ payment detail
 
 function ReferenceCheck() {
+  const t = useTranslations('admin.payments');
+  const statusLabel = useStatusLabel();
   const [ref, setRef] = useState('');
   const [result, setResult] = useState<Awaited<ReturnType<typeof adminService.checkReference>> | null>(null);
   return (
-    <SectionCard title="Look up a reference" description="Check whether a Telebirr number has been used before.">
+    <SectionCard title={t('lookupTitle')} description={t('lookupDescription')}>
       <form className="flex gap-2 p-5" onSubmit={async (e) => { e.preventDefault(); if (ref.trim().length >= 4) setResult(await adminService.checkReference(ref.trim()).catch(() => null)); }}>
-        <label htmlFor="ref-check" className="sr-only">Reference</label>
+        <label htmlFor="ref-check" className="sr-only">{t('reference')}</label>
         <input id="ref-check" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="CHK…" className="h-10 flex-1 rounded-lg border border-line-strong px-3 font-mono text-sm uppercase" />
-        <Button type="submit" variant="secondary" leadingIcon={<Search className="size-4" aria-hidden />}>Check</Button>
+        <Button type="submit" variant="secondary" leadingIcon={<Search className="size-4" aria-hidden />}>{t('check')}</Button>
       </form>
       {result && (
         <p className="border-t border-line px-5 py-3 text-sm">
           <span className="font-mono font-bold">{result.reference}</span>{' '}
-          {result.payment ? <>already used by <b>{result.payment.user.fullName}</b> ({statusInfo(result.payment.status, 'payment').label})</> : result.refund ? 'is recorded as a refund transfer' : 'has not been used'}
-          {!result.plausible && <span className="block text-coral-700">Unusual format for a Telebirr transaction number.</span>}
+          {result.payment ? t.rich('usedBy', { name: result.payment.user.fullName, status: statusLabel(result.payment.status, 'payment'), b: (c) => <b>{c}</b> }) : result.refund ? t('isRefund') : t('notUsed')}
+          {!result.plausible && <span className="block text-coral-700">{t('unusual')}</span>}
         </p>
       )}
     </SectionCard>
@@ -136,13 +154,18 @@ function ReferenceCheck() {
 }
 
 export function PaymentDetail({ id }: { id: string }) {
+  const t = useTranslations('admin.payments');
+  const tc = useTranslations('admin.common');
+  const enumLabel = useEnumLabel();
+  const fmt = useDateFormat();
+  const toTimeline = useTimeline();
   const { can, me } = useAdmin();
   const { data: p, error, loading, reload } = useFetch(() => adminService.payment(id), [id]);
   const [dialog, setDialog] = useState<null | 'approve' | 'reject' | 'info' | 'assign' | 'reopen'>(null);
   const staff = useFetch(() => (can('payments.assign') ? adminService.assignable('payments.verify') : Promise.resolve([])));
   const { busy, run } = useAction();
   if (loading && !p) return <Skeleton className="h-96" />;
-  if (error || !p) return <ErrorState message={error ?? 'Not found'} onRetry={reload} />;
+  if (error || !p) return <ErrorState message={error ?? t('notFound')} onRetry={reload} />;
 
   const mine = p.assignedTo?.id === me?.user.id;
   const canVerify = can('payments.verify') && p.userId !== me?.user.id;
@@ -150,90 +173,90 @@ export function PaymentDetail({ id }: { id: string }) {
 
   return (
     <Gate any={['payments.read']}>
-      <Link href="/admin/payments" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />Payments</Link>
-      <AdminHeader eyebrow={CATEGORY_LABEL[p.category]} title={p.reference} description={`${p.user.fullName} · ${p.auction?.title ?? ''}`}
+      <Link href="/admin/payments" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />{t('back')}</Link>
+      <AdminHeader eyebrow={enumLabel('paymentCategory', p.category)} title={p.reference} description={`${p.user.fullName} · ${p.auction?.title ?? ''}`}
         action={<>
-          {canVerify && ['PENDING_VERIFICATION', 'UNDER_REVIEW'].includes(p.status) && !p.assignedTo && <Button onClick={() => run('claim', () => adminService.paymentAction(id, 'claim'), 'Assigned to you.', reload)} loading={busy === 'claim'}>Start verification</Button>}
-          {can('payments.assign') && ['PENDING_VERIFICATION', 'UNDER_REVIEW'].includes(p.status) && <Button variant="secondary" onClick={() => setDialog('assign')} leadingIcon={<UserPlus className="size-4" aria-hidden />}>Assign</Button>}
-          {p.status === 'UNDER_REVIEW' && (mine || can('payments.assign')) && <Button variant="ghost" onClick={() => run('release', () => adminService.paymentAction(id, 'release'), 'Released back to the queue.', reload)}>Release</Button>}
-          {can('payments.reopen') && ['APPROVED', 'REJECTED'].includes(p.status) && <Button variant="secondary" onClick={() => setDialog('reopen')}>Request reopen</Button>}
+          {canVerify && ['PENDING_VERIFICATION', 'UNDER_REVIEW'].includes(p.status) && !p.assignedTo && <Button onClick={() => run('claim', () => adminService.paymentAction(id, 'claim'), t('assignedToYou'), reload)} loading={busy === 'claim'}>{t('startVerification')}</Button>}
+          {can('payments.assign') && ['PENDING_VERIFICATION', 'UNDER_REVIEW'].includes(p.status) && <Button variant="secondary" onClick={() => setDialog('assign')} leadingIcon={<UserPlus className="size-4" aria-hidden />}>{t('assign')}</Button>}
+          {p.status === 'UNDER_REVIEW' && (mine || can('payments.assign')) && <Button variant="ghost" onClick={() => run('release', () => adminService.paymentAction(id, 'release'), t('released'), reload)}>{t('release')}</Button>}
+          {can('payments.reopen') && ['APPROVED', 'REJECTED'].includes(p.status) && <Button variant="secondary" onClick={() => setDialog('reopen')}>{t('requestReopen')}</Button>}
         </>} />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="space-y-6">
-          <SectionCard title="Submitted by the customer" action={<StatusBadge status={p.status} context="payment" />}>
+          <SectionCard title={t('submittedBy')} action={<StatusBadge status={p.status} context="payment" />}>
             <dl className="grid grid-cols-2 gap-5 p-5 md:grid-cols-3">
-              <Detail label="Telebirr reference" mono>{p.reference}</Detail>
-              <Detail label="Sender phone" mono>{p.senderPhone}</Detail>
-              <Detail label="Transfer date">{formatDate(p.transactionDate, true)}</Detail>
-              <Detail label="Amount submitted"><span className={underpaid ? 'text-coral-700' : ''}>{etb(p.submittedAmount)}</span></Detail>
-              <Detail label="Amount due">{etb(p.expectedAmount)}</Detail>
-              <Detail label="Submitted">{formatDate(p.submittedAt, true)}{p.resubmissions ? ` · resubmitted ${p.resubmissions}×` : ''}</Detail>
-              <Detail label="Customer account">{p.user.phone}<span className="block text-xs font-normal text-ink-muted">{p.user.email}</span></Detail>
-              <Detail label="Registration">{p.registration ? <>Bidder #{p.registration.bidderNumber} · <StatusBadge status={p.registration.status} /></> : '—'}</Detail>
-              <Detail label="Verifier">{p.assignedTo?.fullName ?? 'Unassigned'}</Detail>
+              <Detail label={t('telebirrReference')} mono>{p.reference}</Detail>
+              <Detail label={t('senderPhone')} mono>{p.senderPhone}</Detail>
+              <Detail label={t('transferDate')}>{fmt.dateTime(p.transactionDate)}</Detail>
+              <Detail label={t('amountSubmitted')}><span className={underpaid ? 'text-coral-700' : ''}>{etb(p.submittedAmount)}</span></Detail>
+              <Detail label={t('amountDue')}>{etb(p.expectedAmount)}</Detail>
+              <Detail label={t('submitted')}>{fmt.dateTime(p.submittedAt)}{p.resubmissions ? ` · ${t('resubmitted', { count: p.resubmissions })}` : ''}</Detail>
+              <Detail label={t('customerAccount')}>{p.user.phone}<span className="block text-xs font-normal text-ink-muted">{p.user.email}</span></Detail>
+              <Detail label={t('registration')}>{p.registration ? <>{t('bidderNumber', { number: p.registration.bidderNumber })} · <StatusBadge status={p.registration.status} /></> : '—'}</Detail>
+              <Detail label={t('verifier')}>{p.assignedTo?.fullName ?? tc('unassigned')}</Detail>
             </dl>
-            {p.customerNote && <p className="mx-5 mb-5 rounded-lg bg-paper px-3 py-2 text-sm"><b>Customer note:</b> {p.customerNote}</p>}
-            {p.infoRequest && p.status === 'INFO_REQUIRED' && <p className="mx-5 mb-5 rounded-lg bg-coral-50 px-3 py-2 text-sm text-coral-700"><b>Waiting for the customer:</b> {p.infoRequest}</p>}
+            {p.customerNote && <p className="mx-5 mb-5 rounded-lg bg-paper px-3 py-2 text-sm"><b>{t('customerNote')}</b> {p.customerNote}</p>}
+            {p.infoRequest && p.status === 'INFO_REQUIRED' && <p className="mx-5 mb-5 rounded-lg bg-coral-50 px-3 py-2 text-sm text-coral-700"><b>{t('waitingCustomer')}</b> {p.infoRequest}</p>}
           </SectionCard>
 
           {!!p.riskDetails?.length && (
-            <SectionCard title="Risk signals" description="Signals to check carefully. They never approve or reject anything by themselves.">
+            <SectionCard title={t('riskTitle')} description={t('riskDescription')}>
               <ul className="divide-y divide-line">{p.riskDetails.map((r) => <li key={r.flag} className="flex items-start gap-3 px-5 py-3 text-sm"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-coral-500" aria-hidden />{r.description}</li>)}</ul>
             </SectionCard>
           )}
 
           {p.status === 'UNDER_REVIEW' && mine && (
-            <SectionCard title="Your decision" description="Open Mella’s Telebirr statement and find this transaction before deciding.">
+            <SectionCard title={t('decisionTitle')} description={t('decisionDescription')}>
               <div className="flex flex-wrap gap-2 p-5">
-                {can('payments.approve') && <Button onClick={() => setDialog('approve')} disabled={underpaid} leadingIcon={<CheckCircle2 className="size-4" aria-hidden />}>Verify payment</Button>}
-                <Button variant="secondary" onClick={() => setDialog('info')}>Request information</Button>
-                {can('payments.reject') && <Button variant="dangerOutline" onClick={() => setDialog('reject')}>Reject</Button>}
-                {underpaid && <p className="w-full text-sm text-coral-700">Less than the amount due was submitted: request the balance or reject.</p>}
-                {(!can('payments.approve') || !can('payments.reject')) && <p className="w-full text-sm text-ink-muted">You can check this payment, but {!can('payments.approve') && !can('payments.reject') ? 'approving or rejecting it needs' : !can('payments.approve') ? 'approving it needs' : 'rejecting it needs'} a permission you have not been given. Request information or release it to a colleague.</p>}
+                {can('payments.approve') && <Button onClick={() => setDialog('approve')} disabled={underpaid} leadingIcon={<CheckCircle2 className="size-4" aria-hidden />}>{t('verify')}</Button>}
+                <Button variant="secondary" onClick={() => setDialog('info')}>{t('requestInfo')}</Button>
+                {can('payments.reject') && <Button variant="dangerOutline" onClick={() => setDialog('reject')}>{t('reject')}</Button>}
+                {underpaid && <p className="w-full text-sm text-coral-700">{t('underpaid')}</p>}
+                {(!can('payments.approve') || !can('payments.reject')) && <p className="w-full text-sm text-ink-muted">{t(!can('payments.approve') && !can('payments.reject') ? 'missingBoth' : !can('payments.approve') ? 'missingApprove' : 'missingReject')}</p>}
               </div>
             </SectionCard>
           )}
 
-          <SectionCard title="Verification history" description="Append-only: entries can never be edited or removed.">
+          <SectionCard title={t('historyTitle')} description={t('historyDescription')}>
             <div className="p-5"><Timeline items={toTimeline(p.events)} /></div>
           </SectionCard>
         </div>
         <div className="space-y-6">
           <ReferenceCheck />
-          <SectionCard title="Same sender phone" description="Other submissions from this number.">
+          <SectionCard title={t('sameSender')} description={t('sameSenderDescription')}>
             {p.sameSender?.length ? (
               <ul className="divide-y divide-line text-sm">{p.sameSender.map((x) => (
                 <li key={x.id}><Link href={`/admin/payments/${x.id}`} className="flex justify-between gap-2 px-5 py-2.5 hover:bg-paper"><span><span className="font-mono">{x.reference}</span><span className="block text-xs text-ink-muted">{x.user.fullName}</span></span><StatusBadge status={x.status} context="payment" /></Link></li>
               ))}</ul>
-            ) : <p className="px-5 py-4 text-sm text-ink-muted">None.</p>}
+            ) : <p className="px-5 py-4 text-sm text-ink-muted">{t('none')}</p>}
           </SectionCard>
           {!!p.refunds?.length && (
-            <SectionCard title="Refunds">
+            <SectionCard title={t('refunds')}>
               <ul className="divide-y divide-line text-sm">{p.refunds.map((r) => <li key={r.id}><Link href={`/admin/refunds/${r.id}`} className="flex justify-between px-5 py-2.5 hover:bg-paper"><span>{etb(r.approvedAmount ?? r.requestedAmount)}</span><StatusBadge status={r.status} context="refund" /></Link></li>)}</ul>
             </SectionCard>
           )}
         </div>
       </div>
 
-      <ActionDialog open={dialog === 'approve'} onClose={() => setDialog(null)} title="Verify this payment" description="You are confirming that the money arrived in Mella’s Telebirr account. This is recorded under your name."
+      <ActionDialog open={dialog === 'approve'} onClose={() => setDialog(null)} title={t('verifyTitle')} description={t('verifyDescription')}
         fields={[
-          { name: 'referenceConfirmed', label: `I found transaction ${p.reference} in the Telebirr statement`, type: 'checkbox', required: true },
-          { name: 'amountConfirmed', label: `The amount received is ${etb(p.submittedAmount)}`, type: 'checkbox', required: true },
-          { name: 'senderConfirmed', label: `It was sent from ${p.senderPhone}`, type: 'checkbox', required: true },
-          { name: 'note', label: 'Verification note', type: 'textarea', required: true },
-        ]} submitLabel="Verify payment" onSubmit={async (v) => { await adminService.paymentAction(id, 'approve', v); void reload(); }} />
-      <ActionDialog open={dialog === 'reject'} onClose={() => setDialog(null)} title="Reject this payment" description="The customer is told why and can submit a different transfer. This reference can never be used again."
-        fields={[{ name: 'note', label: 'Reason (shown to the customer)', type: 'textarea', required: true }]} submitLabel="Reject payment" variant="danger"
+          { name: 'referenceConfirmed', label: t('confirmReference', { reference: p.reference }), type: 'checkbox', required: true },
+          { name: 'amountConfirmed', label: t('confirmAmount', { amount: etb(p.submittedAmount) }), type: 'checkbox', required: true },
+          { name: 'senderConfirmed', label: t('confirmSender', { phone: p.senderPhone }), type: 'checkbox', required: true },
+          { name: 'note', label: t('verificationNote'), type: 'textarea', required: true },
+        ]} submitLabel={t('verify')} onSubmit={async (v) => { await adminService.paymentAction(id, 'approve', v); void reload(); }} />
+      <ActionDialog open={dialog === 'reject'} onClose={() => setDialog(null)} title={t('rejectTitle')} description={t('rejectDescription')}
+        fields={[{ name: 'note', label: t('reasonShown'), type: 'textarea', required: true }]} submitLabel={t('rejectSubmit')} variant="danger"
         onSubmit={async (v) => { await adminService.paymentAction(id, 'reject', v); void reload(); }} />
-      <ActionDialog open={dialog === 'info'} onClose={() => setDialog(null)} title="Ask the customer for information" description="The payment comes back to you once they reply."
-        fields={[{ name: 'note', label: 'Your question', type: 'textarea', required: true }]} submitLabel="Send request"
+      <ActionDialog open={dialog === 'info'} onClose={() => setDialog(null)} title={t('infoTitle')} description={t('infoDescription')}
+        fields={[{ name: 'note', label: t('yourQuestion'), type: 'textarea', required: true }]} submitLabel={t('sendRequest')}
         onSubmit={async (v) => { await adminService.paymentAction(id, 'request-info', v); void reload(); }} />
-      <ActionDialog open={dialog === 'assign'} onClose={() => setDialog(null)} title="Assign verification"
-        fields={[{ name: 'userId', label: 'Finance officer', type: 'select', required: true, options: (staff.data ?? []).filter((s) => s.id !== p.userId).map((s) => ({ value: s.id, label: s.fullName })) }]} submitLabel="Assign"
+      <ActionDialog open={dialog === 'assign'} onClose={() => setDialog(null)} title={t('assignTitle')}
+        fields={[{ name: 'userId', label: t('financeOfficer'), type: 'select', required: true, options: (staff.data ?? []).filter((s) => s.id !== p.userId).map((s) => ({ value: s.id, label: s.fullName })) }]} submitLabel={t('assign')}
         onSubmit={async (v) => { await adminService.paymentAction(id, 'assign', v); void reload(); }} />
-      <ActionDialog open={dialog === 'reopen'} onClose={() => setDialog(null)} title="Request to reopen" description="A second approver must agree. If approved, the payment returns to the queue and must be verified by someone other than the original verifier."
-        fields={[{ name: 'reason', label: 'Why should it be reopened?', type: 'textarea', required: true }]} submitLabel="Send for approval"
+      <ActionDialog open={dialog === 'reopen'} onClose={() => setDialog(null)} title={t('reopenTitle')} description={t('reopenDescription')}
+        fields={[{ name: 'reason', label: t('reopenReason'), type: 'textarea', required: true }]} submitLabel={t('sendForApproval')}
         onSubmit={async (v) => { await adminService.paymentAction(id, 'reopen-request', v); void reload(); }} />
     </Gate>
   );
@@ -241,32 +264,34 @@ export function PaymentDetail({ id }: { id: string }) {
 
 // ------------------------------------------------------------------ refunds
 
-const REFUND_FLOW = [
-  { key: 'REQUESTED', label: 'Requested' }, { key: 'UNDER_REVIEW', label: 'Reviewed' }, { key: 'APPROVED', label: 'Approved' },
-  { key: 'PROCESSING', label: 'Transferred' }, { key: 'COMPLETED', label: 'Verified & completed' },
-];
+/** Steps of a refund; labels are admin.refunds.flow.<key>. */
+const REFUND_FLOW = [{ key: 'REQUESTED' }, { key: 'UNDER_REVIEW' }, { key: 'APPROVED' }, { key: 'PROCESSING' }, { key: 'COMPLETED' }] as const;
 
 export function RefundQueue() {
+  const t = useTranslations('admin.refunds');
+  const tc = useTranslations('admin.common');
+  const statusLabel = useStatusLabel();
+  const fmt = useDateFormat();
   const [status, setStatus] = useState('');
   const [mine, setMine] = useState('any');
   const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useFetch(() => adminService.refunds({ status, mine, page, limit: 25 }), [status, mine, page]);
   return (
     <Gate any={['refunds.read']}>
-      <AdminHeader eyebrow="Refund Management" title="Refunds" description="Mella never sends money itself. Each refund is reviewed, approved, transferred by hand in Telebirr and verified — by different people." />
+      <AdminHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')} />
       <Card>
         <Toolbar>
-          <Tabs label="Refund status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[{ value: '', label: 'All' }, ...REFUND_FLOW.map((s) => ({ value: s.key, label: statusInfo(s.key, 'refund').label })), { value: 'REJECTED', label: 'Rejected' }]} />
-          <FilterSelect label="Mine" value={mine} onChange={setMine} options={[{ value: 'any', label: 'Everything I can see' }, { value: 'me', label: 'Ones I worked on' }]} />
+          <Tabs label={t('statusLabel')} value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[{ value: '', label: tc('all') }, ...REFUND_FLOW.map((s) => ({ value: s.key, label: statusLabel(s.key, 'refund') })), { value: 'REJECTED', label: t('rejected') }]} />
+          <FilterSelect label={t('mine')} value={mine} onChange={setMine} options={[{ value: 'any', label: t('everything') }, { value: 'me', label: t('workedOn') }]} />
         </Toolbar>
         <DataTable rows={data?.items} loading={loading} error={error} onRetry={reload} rowHref={(r) => `/admin/refunds/${r.id}`}
-          empty={<EmptyState icon={<RotateCcw className="size-7" aria-hidden />} title="No refunds here" />}
+          empty={<EmptyState icon={<RotateCcw className="size-7" aria-hidden />} title={t('empty')} />}
           columns={[
-            { key: 'who', header: 'Customer', cell: (r: Refund) => <span><b>{r.user?.fullName}</b><span className="block text-xs text-ink-muted">to {r.destinationPhone}</span></span> },
-            { key: 'amount', header: 'Amount', cell: (r: Refund) => <b className="tabular">{etb(r.approvedAmount ?? r.requestedAmount)}</b> },
-            { key: 'origin', header: 'Reason', hideOnMobile: true, cell: (r: Refund) => <span className="line-clamp-2 text-xs text-ink-soft">{r.origin === 'AUCTION_CANCELLED' ? 'Auction cancelled' : r.reason}</span> },
-            { key: 'when', header: 'Opened', hideOnMobile: true, cell: (r: Refund) => <span className="text-xs">{timeAgo(r.createdAt)}</span> },
-            { key: 'status', header: 'Step', cell: (r: Refund) => <StatusBadge status={r.status} context="refund" /> },
+            { key: 'who', header: t('customer'), cell: (r: Refund) => <span><b>{r.user?.fullName}</b><span className="block text-xs text-ink-muted">{t('to', { phone: r.destinationPhone })}</span></span> },
+            { key: 'amount', header: t('amount'), cell: (r: Refund) => <b className="tabular">{etb(r.approvedAmount ?? r.requestedAmount)}</b> },
+            { key: 'origin', header: t('reason'), hideOnMobile: true, cell: (r: Refund) => <span className="line-clamp-2 text-xs text-ink-soft">{r.origin === 'AUCTION_CANCELLED' ? t('auctionCancelled') : r.reason}</span> },
+            { key: 'when', header: t('opened'), hideOnMobile: true, cell: (r: Refund) => <span className="text-xs">{fmt.timeAgo(r.createdAt)}</span> },
+            { key: 'status', header: t('step'), cell: (r: Refund) => <StatusBadge status={r.status} context="refund" /> },
           ]} />
         {data && <Pagination page={page} limit={25} total={data.total} onPage={setPage} />}
       </Card>
@@ -275,12 +300,16 @@ export function RefundQueue() {
 }
 
 export function RefundDetail({ id }: { id: string }) {
+  const t = useTranslations('admin.refunds');
+  const fmt = useDateFormat();
+  const enumLabel = useEnumLabel();
+  const toTimeline = useTimeline();
   const { can, me } = useAdmin();
   const { data: r, error, loading, reload } = useFetch(() => adminService.refund(id), [id]);
   const [dialog, setDialog] = useState<null | 'review' | 'approve' | 'reject' | 'transfer' | 'complete'>(null);
   const { busy, run } = useAction();
   if (loading && !r) return <Skeleton className="h-96" />;
-  if (error || !r) return <ErrorState message={error ?? 'Not found'} onRetry={reload} />;
+  if (error || !r) return <ErrorState message={error ?? t('notFound')} onRetry={reload} />;
   const uid = me?.user.id;
   const step = r.status === 'REJECTED' ? -1 : REFUND_FLOW.findIndex((s) => s.key === r.status) + (r.status === 'PROCESSING' && r.transferRecordedAt ? 0 : 0);
   const iWorked = (x?: { id: string } | null) => !!x && x.id === uid;
@@ -299,20 +328,20 @@ export function RefundDetail({ id }: { id: string }) {
 
   return (
     <Gate any={['refunds.read']}>
-      <Link href="/admin/refunds" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />Refunds</Link>
-      <AdminHeader eyebrow="Refund" title={`${etb(r.approvedAmount ?? r.requestedAmount)} to ${r.user?.fullName}`} description={r.reason} />
+      <Link href="/admin/refunds" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />{t('title')}</Link>
+      <AdminHeader eyebrow={t('refund')} title={t('heading', { amount: etb(r.approvedAmount ?? r.requestedAmount), name: r.user?.fullName ?? '' })} description={r.reason} />
 
       <Card className="mb-6 p-5">
-        {r.status === 'REJECTED' ? <p className="font-semibold text-coral-700">Rejected by {r.approver?.fullName}: {r.rejectionReason}</p> : (
+        {r.status === 'REJECTED' ? <p className="font-semibold text-coral-700">{t('rejectedBy', { name: r.approver?.fullName ?? '', reason: r.rejectionReason ?? '' })}</p> : (
           <ol className="grid gap-3 sm:grid-cols-5">
             {REFUND_FLOW.map((s, i) => {
               const done = i < step || r.status === 'COMPLETED' || (s.key === 'UNDER_REVIEW' && !!r.reviewedAt) || (s.key === 'PROCESSING' && !!r.transferRecordedAt);
               const who = [r.requestedBy, r.reviewer, r.approver, r.processor, r.completedBy][i];
               return (
                 <li key={s.key} className={cn('rounded-xl border p-3', done ? 'border-leaf-500/40 bg-leaf-50' : i === step ? 'border-blue-300 bg-blue-50' : 'border-line')}>
-                  <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Step {i + 1}</p>
-                  <p className="font-bold">{s.label}</p>
-                  <p className="text-xs text-ink-soft">{who?.fullName ?? (i === 0 && r.origin === 'CUSTOMER' ? 'Customer' : '—')}</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t('stepN', { n: i + 1 })}</p>
+                  <p className="font-bold">{t(`flow.${s.key}`)}</p>
+                  <p className="text-xs text-ink-soft">{who?.fullName ?? (i === 0 && r.origin === 'CUSTOMER' ? t('customer') : '—')}</p>
                 </li>
               );
             })}
@@ -320,57 +349,57 @@ export function RefundDetail({ id }: { id: string }) {
         )}
         {next && (
           <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5">
-            {next === 'start-review' && <Button onClick={() => run('sr', () => adminService.refundAction(id, 'start-review'), 'You are reviewing this refund.', reload)} loading={busy === 'sr'}>Start review</Button>}
-            {next === 'review' && <Button onClick={() => setDialog('review')}>Submit review</Button>}
-            {next === 'decide' && <><Button onClick={() => setDialog('approve')}>Approve refund</Button><Button variant="dangerOutline" onClick={() => setDialog('reject')}>Reject</Button></>}
-            {next === 'start-processing' && <Button onClick={() => run('sp', () => adminService.refundAction(id, 'start-processing'), 'You are processing this refund.', reload)} loading={busy === 'sp'}>I will transfer it</Button>}
-            {next === 'transfer' && <Button onClick={() => setDialog('transfer')}>Record Telebirr transfer</Button>}
-            {next === 'complete' && <Button onClick={() => setDialog('complete')} leadingIcon={<CheckCircle2 className="size-4" aria-hidden />}>Verify & complete</Button>}
+            {next === 'start-review' && <Button onClick={() => run('sr', () => adminService.refundAction(id, 'start-review'), t('reviewing'), reload)} loading={busy === 'sr'}>{t('startReview')}</Button>}
+            {next === 'review' && <Button onClick={() => setDialog('review')}>{t('submitReview')}</Button>}
+            {next === 'decide' && <><Button onClick={() => setDialog('approve')}>{t('approveRefund')}</Button><Button variant="dangerOutline" onClick={() => setDialog('reject')}>{t('reject')}</Button></>}
+            {next === 'start-processing' && <Button onClick={() => run('sp', () => adminService.refundAction(id, 'start-processing'), t('processing'), reload)} loading={busy === 'sp'}>{t('willTransfer')}</Button>}
+            {next === 'transfer' && <Button onClick={() => setDialog('transfer')}>{t('recordTransfer')}</Button>}
+            {next === 'complete' && <Button onClick={() => setDialog('complete')} leadingIcon={<CheckCircle2 className="size-4" aria-hidden />}>{t('verifyComplete')}</Button>}
           </div>
         )}
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <SectionCard title="Details" action={<StatusBadge status={r.status} context="refund" />}>
+        <SectionCard title={t('details')} action={<StatusBadge status={r.status} context="refund" />}>
           <dl className="grid grid-cols-2 gap-5 p-5 md:grid-cols-3">
-            <Detail label="Original reference" mono>{r.originalReference}</Detail>
-            <Detail label="Original amount">{etb(r.originalAmount)}</Detail>
-            <Detail label="Requested">{etb(r.requestedAmount)}</Detail>
-            <Detail label="Recommended">{etb(r.recommendedAmount)}</Detail>
-            <Detail label="Approved">{etb(r.approvedAmount)}</Detail>
-            <Detail label="Origin">{humanize(r.origin)}</Detail>
-            <Detail label="Customer Telebirr phone" mono>{r.customerPhone}</Detail>
-            <Detail label="Destination phone" mono>{r.destinationPhone}</Detail>
-            <Detail label="Transfer reference" mono>{r.transferReference}</Detail>
-            <Detail label="Transferred at">{r.transferredAt ? formatDate(r.transferredAt, true) : '—'}</Detail>
-            <Detail label="Completed">{r.completedAt ? formatDate(r.completedAt, true) : '—'}</Detail>
-            <Detail label="Payment">{r.payment && <Link href={`/admin/payments/${r.payment.id}`} className="text-blue-700 hover:underline">{CATEGORY_LABEL[r.payment.category]}</Link>}</Detail>
+            <Detail label={t('originalReference')} mono>{r.originalReference}</Detail>
+            <Detail label={t('originalAmount')}>{etb(r.originalAmount)}</Detail>
+            <Detail label={t('requested')}>{etb(r.requestedAmount)}</Detail>
+            <Detail label={t('recommended')}>{etb(r.recommendedAmount)}</Detail>
+            <Detail label={t('approved')}>{etb(r.approvedAmount)}</Detail>
+            <Detail label={t('origin')}>{t.has(`origins.${r.origin}` as never) ? t(`origins.${r.origin}` as never) : humanize(r.origin)}</Detail>
+            <Detail label={t('customerPhone')} mono>{r.customerPhone}</Detail>
+            <Detail label={t('destinationPhone')} mono>{r.destinationPhone}</Detail>
+            <Detail label={t('transferReference')} mono>{r.transferReference}</Detail>
+            <Detail label={t('transferredAt')}>{r.transferredAt ? fmt.dateTime(r.transferredAt) : '—'}</Detail>
+            <Detail label={t('completed')}>{r.completedAt ? fmt.dateTime(r.completedAt) : '—'}</Detail>
+            <Detail label={t('payment')}>{r.payment && <Link href={`/admin/payments/${r.payment.id}`} className="text-blue-700 hover:underline">{enumLabel('paymentCategory', r.payment.category)}</Link>}</Detail>
           </dl>
-          {r.reviewNote && <p className="mx-5 mb-3 rounded-lg bg-paper px-3 py-2 text-sm"><b>Review:</b> {r.reviewNote}</p>}
-          {r.approvalNote && <p className="mx-5 mb-5 rounded-lg bg-paper px-3 py-2 text-sm"><b>Approval:</b> {r.approvalNote}</p>}
+          {r.reviewNote && <p className="mx-5 mb-3 rounded-lg bg-paper px-3 py-2 text-sm"><b>{t('review')}</b> {r.reviewNote}</p>}
+          {r.approvalNote && <p className="mx-5 mb-5 rounded-lg bg-paper px-3 py-2 text-sm"><b>{t('approval')}</b> {r.approvalNote}</p>}
         </SectionCard>
-        <SectionCard title="History" description="Append-only audit of every step.">
+        <SectionCard title={t('history')} description={t('historyDescription')}>
           <div className="p-5"><Timeline items={toTimeline(r.events)} /></div>
         </SectionCard>
       </div>
 
-      <ActionDialog open={dialog === 'review'} onClose={() => setDialog(null)} title="Submit your review" description="Another person decides; your recommendation guides them."
-        fields={[{ name: 'recommendation', label: 'Recommendation', type: 'select', required: true, options: [{ value: 'APPROVE', label: 'Approve' }, { value: 'REJECT', label: 'Reject' }] }, { name: 'recommendedAmount', label: 'Recommended amount (ETB)', type: 'number', defaultValue: r.requestedAmount }, { name: 'note', label: 'Review notes', type: 'textarea', required: true }]}
-        submitLabel="Submit review" onSubmit={async (v) => { await adminService.refundAction(id, 'review', v); void reload(); }} />
-      <ActionDialog open={dialog === 'approve'} onClose={() => setDialog(null)} title="Approve refund" description={`At most ${etb(r.originalAmount)}. Finance will then transfer it by hand.`}
-        fields={[{ name: 'approvedAmount', label: 'Approved amount (ETB)', type: 'number', required: true, defaultValue: r.recommendedAmount ?? r.requestedAmount }, { name: 'note', label: 'Approval note', type: 'textarea', required: true }]}
-        submitLabel="Approve" onSubmit={async (v) => { await adminService.refundAction(id, 'approve', v); void reload(); }} />
-      <ActionDialog open={dialog === 'reject'} onClose={() => setDialog(null)} title="Reject refund" fields={[{ name: 'reason', label: 'Reason (shown to the customer)', type: 'textarea', required: true }]} submitLabel="Reject" variant="danger" onSubmit={async (v) => { await adminService.refundAction(id, 'reject', v); void reload(); }} />
-      <ActionDialog open={dialog === 'transfer'} onClose={() => setDialog(null)} title="Record the Telebirr transfer" description="Send the money in Telebirr first. Recording it does not complete the refund — a colleague must verify it."
+      <ActionDialog open={dialog === 'review'} onClose={() => setDialog(null)} title={t('reviewTitle')} description={t('reviewDescription')}
+        fields={[{ name: 'recommendation', label: t('recommendation'), type: 'select', required: true, options: [{ value: 'APPROVE', label: t('approve') }, { value: 'REJECT', label: t('reject') }] }, { name: 'recommendedAmount', label: t('recommendedAmount'), type: 'number', defaultValue: r.requestedAmount }, { name: 'note', label: t('reviewNotes'), type: 'textarea', required: true }]}
+        submitLabel={t('submitReview')} onSubmit={async (v) => { await adminService.refundAction(id, 'review', v); void reload(); }} />
+      <ActionDialog open={dialog === 'approve'} onClose={() => setDialog(null)} title={t('approveRefund')} description={t('approveDescription', { amount: etb(r.originalAmount) })}
+        fields={[{ name: 'approvedAmount', label: t('approvedAmount'), type: 'number', required: true, defaultValue: r.recommendedAmount ?? r.requestedAmount }, { name: 'note', label: t('approvalNote'), type: 'textarea', required: true }]}
+        submitLabel={t('approve')} onSubmit={async (v) => { await adminService.refundAction(id, 'approve', v); void reload(); }} />
+      <ActionDialog open={dialog === 'reject'} onClose={() => setDialog(null)} title={t('rejectTitle')} fields={[{ name: 'reason', label: t('reasonShown'), type: 'textarea', required: true }]} submitLabel={t('reject')} variant="danger" onSubmit={async (v) => { await adminService.refundAction(id, 'reject', v); void reload(); }} />
+      <ActionDialog open={dialog === 'transfer'} onClose={() => setDialog(null)} title={t('transferTitle')} description={t('transferDescription')}
         fields={[
-          { name: 'transferReference', label: 'Telebirr transaction number of your transfer', type: 'text', required: true, mono: true },
-          { name: 'destinationPhone', label: 'Phone you sent it to', type: 'text', required: true, defaultValue: r.destinationPhone },
-          { name: 'transferredAt', label: 'When you sent it', type: 'datetime-local', required: true },
-          { name: 'note', label: 'Note (required if the phone differs)', type: 'textarea' },
-        ]} submitLabel="Record transfer" onSubmit={async (v) => { await adminService.refundAction(id, 'record-transfer', v); void reload(); }} />
-      <ActionDialog open={dialog === 'complete'} onClose={() => setDialog(null)} title="Verify and complete" description={`Check Mella’s Telebirr statement for outgoing transfer ${r.transferReference} to ${r.destinationPhone}.`}
-        fields={[{ name: 'transferConfirmed', label: 'I saw this transfer leave Mella’s Telebirr account', type: 'checkbox', required: true }, { name: 'note', label: 'Note', type: 'textarea', required: true }]}
-        submitLabel="Mark completed" onSubmit={async (v) => { await adminService.refundAction(id, 'complete', v); void reload(); }} />
+          { name: 'transferReference', label: t('transferRefField'), type: 'text', required: true, mono: true },
+          { name: 'destinationPhone', label: t('sentTo'), type: 'text', required: true, defaultValue: r.destinationPhone },
+          { name: 'transferredAt', label: t('sentWhen'), type: 'datetime-local', required: true },
+          { name: 'note', label: t('transferNote'), type: 'textarea' },
+        ]} submitLabel={t('recordTransferSubmit')} onSubmit={async (v) => { await adminService.refundAction(id, 'record-transfer', v); void reload(); }} />
+      <ActionDialog open={dialog === 'complete'} onClose={() => setDialog(null)} title={t('completeTitle')} description={t('completeDescription', { reference: r.transferReference ?? '', phone: r.destinationPhone })}
+        fields={[{ name: 'transferConfirmed', label: t('sawTransfer'), type: 'checkbox', required: true }, { name: 'note', label: t('note'), type: 'textarea', required: true }]}
+        submitLabel={t('markCompleted')} onSubmit={async (v) => { await adminService.refundAction(id, 'complete', v); void reload(); }} />
     </Gate>
   );
 }

@@ -11,6 +11,9 @@ import { Actor } from '../common/decorators';
 import { conflict, invalid, notFound, page } from '../common/errors';
 import { safeJoin, storeImage, UploadedImage } from '../common/images';
 import { AuctionInputDto, AuctionListQuery, CategoryDto, REQUIRED_ON_CREATE } from './dto';
+import { notice } from '../notifications/messages';
+import { localize } from '../common/content-i18n';
+import type { Language } from '../common/validators';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -130,6 +133,7 @@ export class AuctionsService implements OnModuleInit {
           startingBid: dto.startingBid!, minIncrement: dto.minIncrement!, registrationFee: dto.registrationFee!, registrationGoal: dto.registrationGoal!,
           registrationClosesAt: dto.registrationClosesAt ?? null, startsAt: dto.startsAt!, endsAt: dto.endsAt!, createdById: actor.id,
           requireEligibilityReview: dto.requireEligibilityReview ?? false,
+          translations: (dto.translations ?? {}) as Prisma.InputJsonValue,
         },
       });
       await this.audit.record(actor, { action: 'auction.created', entityType: 'Auction', entityId: a.id, departmentKey: 'AUCTIONS', after: a }, tx);
@@ -153,12 +157,15 @@ export class AuctionsService implements OnModuleInit {
       }
     }
     if (dto.categoryId !== undefined) await this.assertCategory(dto.categoryId);
-    const next = { ...a, ...dto, registrationClosesAt: dto.registrationClosesAt === undefined ? a.registrationClosesAt : dto.registrationClosesAt } as any;
+    // Only fields actually sent override the stored ones: the validated DTO carries absent fields as
+    // `undefined`, which would otherwise wipe the dates (e.g. editing the text of a live auction).
+    const sent = Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined));
+    const next = { ...a, ...sent, registrationClosesAt: dto.registrationClosesAt === undefined ? a.registrationClosesAt : dto.registrationClosesAt } as any;
     this.validateSchedule(next);
 
     return this.prisma.$transaction(async (tx) => {
       const data: Prisma.AuctionUncheckedUpdateInput = { version: { increment: 1 } };
-      for (const k of touched) (data as any)[k] = k === 'specifications' ? (dto.specifications as unknown as Prisma.InputJsonValue) : (dto as any)[k];
+      for (const k of touched) (data as any)[k] = k === 'specifications' || k === 'translations' ? ((dto as any)[k] as Prisma.InputJsonValue) : (dto as any)[k];
       const updated = await tx.auction.update({ where: { id }, data });
       const before = Object.fromEntries(touched.map((k) => [k, (a as any)[k]]));
       const after = Object.fromEntries(touched.map((k) => [k, (updated as any)[k]]));
@@ -282,9 +289,9 @@ export class AuctionsService implements OnModuleInit {
       if (top) {
         await tx.auctionRegistration.update({ where: { id: top.registrationId }, data: { outcome: 'WON' } });
         await tx.auctionRegistration.updateMany({ where: { auctionId: id, status: 'APPROVED', id: { not: top.registrationId } }, data: { outcome: 'LOST' } });
-        await tx.notification.create({ data: { userId: top.userId, type: 'AUCTION', title: `You won “${a.title}”`, body: `Your bid of ${top.amount.toString()} ETB is the winning bid. Open the auction in your dashboard for the payment steps.` } });
+        await tx.notification.create({ data: { userId: top.userId, type: 'AUCTION', ...notice('auction.won', { title: a.title, amount: top.amount.toString() }) } });
         const losers = await tx.auctionRegistration.findMany({ where: { auctionId: id, status: 'APPROVED', id: { not: top.registrationId } }, select: { userId: true } });
-        if (losers.length) await tx.notification.createMany({ data: losers.map((l) => ({ userId: l.userId, type: 'AUCTION' as const, title: `“${a.title}” has ended`, body: 'Thank you for bidding. Another bidder won this auction.' })) });
+        if (losers.length) await tx.notification.createMany({ data: losers.map((l) => ({ userId: l.userId, type: 'AUCTION' as const, ...notice('auction.lost', { title: a.title }) })) });
       }
       await this.audit.record(actor, { action: 'auction.finalized', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', before: { status: a.status }, after: { status: 'COMPLETED', winnerId: top?.userId ?? null, winningBidId: top?.id ?? null, winningAmount: top?.amount ?? null } }, tx);
       return updated;
@@ -323,22 +330,25 @@ export class AuctionsService implements OnModuleInit {
     }
     const regs = await tx.auctionRegistration.findMany({ where: { auctionId: id, status: { notIn: ['WITHDRAWN', 'REJECTED', 'REFUNDED'] } }, select: { userId: true } });
     if (regs.length) {
-      await tx.notification.createMany({ data: regs.map((r) => ({ userId: r.userId, type: 'AUCTION' as const, title: `“${a.title}” was cancelled`, body: 'This auction will not go ahead. Any verified registration fee will be refunded to you through Telebirr; you can follow it under Refunds.' })) });
+      await tx.notification.createMany({ data: regs.map((r) => ({ userId: r.userId, type: 'AUCTION' as const, ...notice('auction.cancelled', { title: a.title }) })) });
     }
     await this.audit.record(actor, { action: 'auction.cancelled', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', before: { status: a.status }, after: { status: 'CANCELLED' }, metadata: { reason, refundsOpened: refunds, requestedById } }, tx);
   }
 
   // ---------------------------------------------------------------- categories
 
-  listCategories() {
-    return this.prisma.auctionCategory.findMany({ orderBy: { name: 'asc' }, include: { _count: { select: { auctions: true } } } });
+  /** With a language, names and descriptions come back translated (public site); without one, as stored (admin). */
+  async listCategories(lang?: Language) {
+    const rows = await this.prisma.auctionCategory.findMany({ orderBy: { name: 'asc' }, include: { _count: { select: { auctions: true } } } });
+    if (!lang) return rows;
+    return rows.map(({ translations, ...c }) => ({ ...c, ...localize({ ...c, translations }, lang, ['name', 'description'] as const) }));
   }
 
   async createCategory(actor: Actor, dto: CategoryDto) {
     const slug = slugify(dto.name);
     if (await this.prisma.auctionCategory.findFirst({ where: { OR: [{ name: dto.name }, { slug }] } })) throw conflict('That category already exists.', 'DUPLICATE', { name: ['That category already exists.'] });
     return this.prisma.$transaction(async (tx) => {
-      const c = await tx.auctionCategory.create({ data: { name: dto.name, slug, description: dto.description ?? null } });
+      const c = await tx.auctionCategory.create({ data: { name: dto.name, slug, description: dto.description ?? null, translations: (dto.translations ?? {}) as Prisma.InputJsonValue } });
       await this.audit.record(actor, { action: 'category.created', entityType: 'AuctionCategory', entityId: c.id, departmentKey: 'AUCTIONS', after: c }, tx);
       return c;
     });
@@ -352,7 +362,7 @@ export class AuctionsService implements OnModuleInit {
       throw conflict('That category already exists.', 'DUPLICATE', { name: ['That category already exists.'] });
     }
     return this.prisma.$transaction(async (tx) => {
-      const u = await tx.auctionCategory.update({ where: { id }, data: { name: dto.name, slug: slugify(dto.name), description: dto.description ?? null } });
+      const u = await tx.auctionCategory.update({ where: { id }, data: { name: dto.name, slug: slugify(dto.name), description: dto.description ?? null, ...(dto.translations ? { translations: dto.translations as Prisma.InputJsonValue } : {}) } });
       await this.audit.record(actor, { action: 'category.updated', entityType: 'AuctionCategory', entityId: id, departmentKey: 'AUCTIONS', before: c, after: u }, tx);
       return u;
     });

@@ -11,5 +11,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
     css: false,
+    // next-intl ships ESM that imports 'next/server' without an extension; let Vite resolve it.
+    server: { deps: { inline: ['next-intl'] } },
   },
 });

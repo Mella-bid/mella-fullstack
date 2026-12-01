@@ -31,19 +31,19 @@ describe('registerSchema', () => {
   });
   it('rejects bad email, phone and short names', () => {
     const e = issues(registerSchema.safeParse({ ...valid, email: 'nope', phone: '123', fullName: 'A' }));
-    expect(e.email).toMatch(/valid email/i);
-    expect(e.phone).toMatch(/valid phone/i);
-    expect(e.fullName).toMatch(/full name/i);
+    expect(e.email).toBe('validation.emailInvalid');
+    expect(e.phone).toBe('validation.phoneInvalid');
+    expect(e.fullName).toMatch(/^validation.fullName/);
   });
   it('enforces password rules', () => {
-    expect(issues(registerSchema.safeParse({ ...valid, password: 'short1', confirmPassword: 'short1' })).password).toMatch(/10 characters/);
-    expect(issues(registerSchema.safeParse({ ...valid, password: 'onlyletterspassword', confirmPassword: 'onlyletterspassword' })).password).toMatch(/number/);
-    expect(issues(registerSchema.safeParse({ ...valid, password: '12345678901234', confirmPassword: '12345678901234' })).password).toMatch(/letter/);
+    expect(issues(registerSchema.safeParse({ ...valid, password: 'short1', confirmPassword: 'short1' })).password).toBe('validation.passwordMin');
+    expect(issues(registerSchema.safeParse({ ...valid, password: 'onlyletterspassword', confirmPassword: 'onlyletterspassword' })).password).toBe('validation.passwordNumber');
+    expect(issues(registerSchema.safeParse({ ...valid, password: '12345678901234', confirmPassword: '12345678901234' })).password).toBe('validation.passwordLetter');
   });
   it('requires matching passwords and accepted terms', () => {
     const e = issues(registerSchema.safeParse({ ...valid, confirmPassword: 'different-pass-1', acceptTerms: false }));
-    expect(e.confirmPassword).toMatch(/do not match/i);
-    expect(e.acceptTerms).toMatch(/accept the terms/i);
+    expect(e.confirmPassword).toBe('validation.passwordsMismatch');
+    expect(e.acceptTerms).toBe('validation.acceptTerms');
   });
   it('rejects malformed telegram usernames', () => {
     expect(issues(registerSchema.safeParse({ ...valid, telegramUsername: 'ab' })).telegramUsername).toBeTruthy();
@@ -61,13 +61,13 @@ describe('loginSchema', () => {
 describe('passwordChangeSchema', () => {
   it('rejects reusing the current password', () => {
     const e = issues(passwordChangeSchema.safeParse({ currentPassword: 'same-pass-123', newPassword: 'same-pass-123', confirmPassword: 'same-pass-123' }));
-    expect(e.newPassword).toMatch(/different/);
+    expect(e.newPassword).toBe('validation.passwordSameAsCurrent');
   });
 });
 
 describe('passwordStrength', () => {
   it('grows with length and variety', () => {
-    expect(passwordStrength('').label).toBe('Too short');
+    expect(passwordStrength('').level).toBe(0);
     expect(passwordStrength('Abcdefghij1!xyz').score).toBe(4);
   });
 });

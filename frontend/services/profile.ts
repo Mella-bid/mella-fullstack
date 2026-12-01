@@ -6,8 +6,15 @@ type UserResponse = { user: User };
 
 export const profileService = {
   get: () => api<UserResponse>('/profile').then((r) => r.user),
-  update: (v: { fullName: string; telegramUsername: string }) =>
-    api<UserResponse>('/profile', { method: 'PATCH', body: { fullName: v.fullName.trim(), telegramUsername: normalizeTelegram(v.telegramUsername) } }).then((r) => r.user),
+  update: (v: { fullName?: string; telegramUsername?: string; preferredLanguage?: string }) =>
+    api<UserResponse>('/profile', {
+      method: 'PATCH',
+      body: {
+        ...(v.fullName !== undefined ? { fullName: v.fullName.trim() } : {}),
+        ...(v.telegramUsername !== undefined ? { telegramUsername: normalizeTelegram(v.telegramUsername) } : {}),
+        ...(v.preferredLanguage ? { preferredLanguage: v.preferredLanguage } : {}),
+      },
+    }).then((r) => r.user),
   changeEmail: (v: { newEmail: string; currentPassword: string }) =>
     api<UserResponse>('/profile/email', { method: 'PATCH', body: v }).then((r) => r.user),
   changePhone: (v: { newPhone: string; currentPassword: string }) =>

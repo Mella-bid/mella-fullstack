@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { NotificationsView } from '@/components/dashboard/notifications-view';
 
-export const metadata: Metadata = { title: 'Notifications' };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('dash.meta');
+  return { title: t('notifications') };
+}
 
 export default function NotificationsPage() {
   return <NotificationsView />;

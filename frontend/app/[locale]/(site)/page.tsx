@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Categories } from '@/components/landing/categories';
 import { Featured } from '@/components/landing/featured';
 import { FinalCta } from '@/components/landing/final-cta';
@@ -9,16 +10,16 @@ import { Promo } from '@/components/landing/promo';
 import { WhyMella } from '@/components/landing/why-mella';
 import { landingData } from '@/lib/landing-data';
 
-export const metadata: Metadata = {
-  title: { absolute: 'Mella – Bid. Win. Enjoy. | Online auctions in Ethiopia' },
-  description: 'Mella is Ethiopia’s online auction house. Browse real lots, register with a Telebirr payment that our team verifies by hand, and bid live to win.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('meta');
+  return { title: { absolute: t('homeTitle') }, description: t('homeDescription') };
+}
 
 // Rendered on request with briefly cached public data, so lots, bids and countdowns are current.
 export const dynamic = 'force-dynamic';
 
 export default async function LandingPage() {
-  const d = await landingData();
+  const d = await landingData(await getLocale());
   const active = [...d.live, ...d.upcoming];
   const nextUp = d.upcoming.find((a) => new Date(a.startsAt).getTime() > Date.now()) ?? null;
   return (

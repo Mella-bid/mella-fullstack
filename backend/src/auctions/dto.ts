@@ -5,6 +5,7 @@ import {
 import { ItemCondition } from '@prisma/client';
 import { IsBirr, Note, ToDate } from '../common/admin-dto';
 import { PaginationDto } from '../common/pagination.dto';
+import { CleanTranslations, IsTranslations, type ContentTranslations } from '../common/content-i18n';
 import { TrimString } from '../common/validators';
 
 class SpecDto {
@@ -29,6 +30,9 @@ export class AuctionInputDto {
   @IsOptional() @IsBoolean() requireEligibilityReview?: boolean;
   @IsOptional() @ToDate() @IsDate() startsAt?: Date;
   @IsOptional() @ToDate() @IsDate() endsAt?: Date;
+  /** Title, summary and description in other languages. */
+  @IsOptional() @CleanTranslations(['title', 'summary', 'description']) @IsTranslations({ title: 120, summary: 300, description: 10_000 })
+  translations?: ContentTranslations;
 }
 
 export const REQUIRED_ON_CREATE: (keyof AuctionInputDto)[] = [
@@ -53,6 +57,9 @@ export class ReasonInputDto {
 
 export class ResumeDto {
   @IsOptional() @ToDate() @IsDate() endsAt?: Date;
+  /** Title, summary and description in other languages. */
+  @IsOptional() @CleanTranslations(['title', 'summary', 'description']) @IsTranslations({ title: 120, summary: 300, description: 10_000 })
+  translations?: ContentTranslations;
 }
 
 export class ImageOrderDto {
@@ -62,6 +69,8 @@ export class ImageOrderDto {
 export class CategoryDto {
   @TrimString() @IsString() @Length(2, 60) name: string;
   @IsOptional() @TrimString() @IsString() @MaxLength(300) description?: string;
+  @IsOptional() @CleanTranslations(['name', 'description']) @IsTranslations({ name: 60, description: 300 })
+  translations?: ContentTranslations;
 }
 
 export class PlaceBidDto {

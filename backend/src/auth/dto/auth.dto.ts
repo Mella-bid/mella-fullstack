@@ -1,8 +1,9 @@
-import { Equals, IsBoolean, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Equals, IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import {
   IsEmailAddress, IsPhoneNumber, IsStrongPassword, IsTelegramUsername,
-  MatchesField, NormalizeEmail, NormalizePhone, NormalizeTelegram, TrimString,
+  MatchesField, NormalizeEmail, NormalizePhone, NormalizeTelegram, SUPPORTED_LANGUAGES, TrimString,
 } from '../../common/validators';
+import type { Language } from '../../common/validators';
 
 export class RegisterDto {
   @TrimString() @IsString() @Length(2, 80, { message: 'Enter your full name (2–80 characters).' })
@@ -15,6 +16,9 @@ export class RegisterDto {
   @IsStrongPassword() password: string;
   @MatchesField('password') confirmPassword: string;
   @IsBoolean() @Equals(true, { message: 'You need to accept the terms to create an account.' }) acceptTerms: boolean;
+
+  /** The language the person signed up in. */
+  @IsOptional() @IsIn(SUPPORTED_LANGUAGES, { message: 'Choose a supported language.' }) preferredLanguage?: Language;
 }
 
 export class LoginDto {

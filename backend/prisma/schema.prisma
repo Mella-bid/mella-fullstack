@@ -72,6 +72,8 @@ model User {
   failedLoginAttempts Int        @default(0)
   lockedUntil         DateTime?
   lastLoginAt         DateTime?
+  /// UI and message language chosen by the person: en, am, ti or om. Null until they pick one.
+  preferredLanguage   String?    @db.VarChar(5)
   createdAt           DateTime   @default(now())
   updatedAt           DateTime   @updatedAt
   deletedAt           DateTime?
@@ -323,6 +325,9 @@ model Notification {
   type      NotificationType @default(SYSTEM)
   title     String
   body      String
+  /// Translation key and values (see backend/src/notifications/messages.ts); title/body hold the English text.
+  messageKey    String?
+  messageParams Json?
   readAt    DateTime?
   createdAt DateTime         @default(now())
 
@@ -506,6 +511,8 @@ model AuctionCategory {
   name        String   @unique
   slug        String   @unique
   description String?
+  /// { am: { name, description }, ti: {…}, om: {…} } – see src/common/content-i18n.ts
+  translations Json     @default("{}")
   createdAt   DateTime @default(now())
 
   auctions Auction[]
@@ -516,6 +523,8 @@ model Auction {
   title                    String
   summary                  String
   description              String
+  /// { am: { title, summary, description }, ti: {…}, om: {…} } – see src/common/content-i18n.ts
+  translations             Json          @default("{}")
   categoryId               String?       @db.Uuid
   condition                ItemCondition @default(USED_GOOD)
   // [{ label, value }] shown as a specification table.

@@ -57,14 +57,36 @@ describe('LoginForm', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/dashboard'));
   });
 
-  it('shows the API error without leaking which part was wrong', async () => {
+  it('drops a language prefix from a dashboard or admin ?next= (those pages have none)', async () => {
+    login.mockResolvedValue(makeUser());
+    query = new URLSearchParams('next=/am/admin/payments');
+    render(<LoginForm />);
+    await userEvent.type(screen.getByLabelText(/Email, phone or Telegram/), 'a@b.co');
+    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin/payments'));
+  });
+
+  it('shows the API error, in the reader’s language, without leaking which part was wrong', async () => {
     login.mockRejectedValue(new ApiError('The details you entered don’t match an account.', 401, 'INVALID_CREDENTIALS'));
     render(<LoginForm />);
     await userEvent.type(screen.getByLabelText(/Email, phone or Telegram/), 'a@b.co');
     await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'wrong');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText(/don’t match an account/)).toBeInTheDocument();
+    // Known error codes are translated in the browser rather than shown in the API's English.
+    expect(await screen.findByText('The details you entered are not correct.')).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('switches to the language saved on the account', async () => {
+    login.mockResolvedValue(makeUser({ preferredLanguage: 'am' }));
+    query = new URLSearchParams('next=/auctions/42');
+    render(<LoginForm />);
+    await userEvent.type(screen.getByLabelText(/Email, phone or Telegram/), 'a@b.co');
+    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/am/auctions/42'));
+    expect(document.cookie).toContain('NEXT_LOCALE=am');
   });
 
   it('toggles password visibility', async () => {

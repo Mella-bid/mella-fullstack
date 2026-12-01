@@ -12,7 +12,7 @@ interface AuthContextValue {
   status: Status;
   user: User | null;
   login: (v: LoginValues) => Promise<User>;
-  register: (v: RegisterValues) => Promise<User>;
+  register: (v: RegisterValues & { preferredLanguage?: string }) => Promise<User>;
   logout: () => Promise<void>;
   setUser: (u: User) => void;
 }
@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clear]);
 
   const login = useCallback(async (v: LoginValues) => { const u = await authService.login(v); setUser(u); return u; }, [setUser]);
-  const register = useCallback(async (v: RegisterValues) => { const u = await authService.register(v); setUser(u); return u; }, [setUser]);
+  const register = useCallback(async (v: RegisterValues & { preferredLanguage?: string }) => { const u = await authService.register(v); setUser(u); return u; }, [setUser]);
   const logout = useCallback(async () => {
     try { await authService.logout(); } finally { clear(); }
   }, [clear]);

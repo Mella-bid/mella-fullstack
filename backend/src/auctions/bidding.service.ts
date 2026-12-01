@@ -12,6 +12,9 @@ import { conflict, forbid, invalid, notFound, page } from '../common/errors';
 import { has, seesWholeQueue } from '../access/access.types';
 import { AuctionsService, CONFIRMED_REGISTRATION } from './auctions.service';
 import { DisputeInputDto, PublicAuctionQuery } from './dto';
+import { notice } from '../notifications/messages';
+import { localize } from '../common/content-i18n';
+import type { Language } from '../common/validators';
 
 const PUBLIC_STATUSES = ['PUBLISHED', 'LIVE', 'PAUSED', 'CLOSED', 'COMPLETED', 'CANCELLED'] as const;
 
@@ -42,10 +45,11 @@ export class BiddingService implements OnModuleInit {
 
   // ---------------------------------------------------------------- public catalogue
 
-  private publicCard(a: any, confirmed: number) {
+  private publicCard(a: any, confirmed: number, lang: Language = 'en') {
+    const text = localize(a, lang, ['title', 'summary'] as const);
     return {
-      id: a.id, title: a.title, summary: a.summary, status: a.status, condition: a.condition, location: a.location,
-      category: a.category ? { id: a.category.id, name: a.category.name } : null,
+      id: a.id, title: text.title, summary: text.summary, status: a.status, condition: a.condition, location: a.location,
+      category: a.category ? { id: a.category.id, name: localize(a.category, lang, ['name'] as const).name } : null,
       startingBid: a.startingBid, minIncrement: a.minIncrement, registrationFee: a.registrationFee, registrationGoal: a.registrationGoal,
       registrationClosesAt: a.registrationClosesAt, startsAt: a.startsAt, endsAt: a.endsAt, requireEligibilityReview: a.requireEligibilityReview,
       currentBidAmount: a.currentBidAmount, bidCount: a.bidCount, confirmedRegistrations: confirmed,
@@ -54,7 +58,7 @@ export class BiddingService implements OnModuleInit {
     };
   }
 
-  async listPublic(q: PublicAuctionQuery) {
+  async listPublic(q: PublicAuctionQuery, lang: Language = 'en') {
     const phase = q.phase ?? 'all';
     const statuses = phase === 'upcoming' ? ['PUBLISHED'] : phase === 'live' ? ['LIVE', 'PAUSED'] : phase === 'ended' ? ['CLOSED', 'COMPLETED'] : PUBLIC_STATUSES.filter((s) => s !== 'CANCELLED');
     const where: Prisma.AuctionWhereInput = {
@@ -70,10 +74,10 @@ export class BiddingService implements OnModuleInit {
       this.prisma.auction.count({ where }),
     ]);
     const confirmed = await this.auctions.confirmedCounts(items.map((a) => a.id));
-    return page(items.map((a) => this.publicCard(a, confirmed.get(a.id) ?? 0)), total, q.page, q.limit);
+    return page(items.map((a) => this.publicCard(a, confirmed.get(a.id) ?? 0, lang)), total, q.page, q.limit);
   }
 
-  async getPublic(id: string) {
+  async getPublic(id: string, lang: Language = 'en') {
     const a = await this.prisma.auction.findFirst({
       where: { id, status: { in: [...PUBLIC_STATUSES] } },
       include: { category: true, images: { orderBy: { sortOrder: 'asc' }, select: { id: true } } },
@@ -81,8 +85,8 @@ export class BiddingService implements OnModuleInit {
     if (!a) throw notFound('Auction');
     const confirmed = (await this.auctions.confirmedCounts([id])).get(id) ?? 0;
     return {
-      ...this.publicCard(a, confirmed),
-      description: a.description, specifications: a.specifications, cancelReason: a.status === 'CANCELLED' ? a.cancelReason : null,
+      ...this.publicCard(a, confirmed, lang),
+      description: localize(a, lang, ['description'] as const).description, specifications: a.specifications, cancelReason: a.status === 'CANCELLED' ? a.cancelReason : null,
       images: a.images.map((i) => `/api/v1/auctions/${id}/images/${i.id}`),
     };
   }
@@ -124,7 +128,7 @@ export class BiddingService implements OnModuleInit {
       });
       await this.activity.log(userId, 'AUCTION_REGISTERED', ctx, { auctionId });
       await tx.notification.create({
-        data: { userId, type: 'AUCTION', title: `Registered for “${a.title}”`, body: freeEntry ? (initial === 'APPROVED' ? 'Entry is free. You can bid as soon as bidding opens.' : 'Entry is free. We will confirm your bidding eligibility shortly.') : `Pay the ${a.registrationFee.toString()} ETB registration fee through Telebirr and submit the transaction number to complete your registration.` },
+        data: { userId, type: 'AUCTION', ...(freeEntry ? notice(initial === 'APPROVED' ? 'auction.registeredFree' : 'auction.registeredFreeReview', { title: a.title }) : notice('auction.registeredPay', { title: a.title, fee: a.registrationFee.toString() })) },
       });
       return r;
     });
@@ -139,16 +143,16 @@ export class BiddingService implements OnModuleInit {
     return { ok: true };
   }
 
-  myRegistrations(userId: string) {
+  myRegistrations(userId: string, lang: Language = 'en') {
     return this.prisma.auctionRegistration.findMany({
       where: { userId }, orderBy: { createdAt: 'desc' },
       include: {
-        auction: { select: { id: true, title: true, status: true, startsAt: true, endsAt: true, registrationFee: true, currentBidAmount: true, currentBidId: true, winnerId: true, winningAmount: true, images: { orderBy: { sortOrder: 'asc' }, take: 1, select: { id: true } } } },
+        auction: { select: { id: true, title: true, translations: true, status: true, startsAt: true, endsAt: true, registrationFee: true, currentBidAmount: true, currentBidId: true, winnerId: true, winningAmount: true, images: { orderBy: { sortOrder: 'asc' }, take: 1, select: { id: true } } } },
         payments: { orderBy: { createdAt: 'desc' }, select: { id: true, status: true, category: true, submittedAmount: true, reference: true, createdAt: true } },
       },
-    }).then((rows) => rows.map(({ auction, ...r }) => ({
+    }).then((rows) => rows.map(({ auction: { translations, ...auction }, ...r }) => ({
       ...r,
-      auction: { ...auction, images: undefined, coverImageUrl: auction.images[0] ? `/api/v1/auctions/${auction.id}/images/${auction.images[0].id}` : null },
+      auction: { ...auction, title: localize({ title: auction.title, translations }, lang, ['title'] as const).title, images: undefined, coverImageUrl: auction.images[0] ? `/api/v1/auctions/${auction.id}/images/${auction.images[0].id}` : null },
     })));
   }
 
@@ -197,7 +201,7 @@ export class BiddingService implements OnModuleInit {
       });
       await tx.auction.update({ where: { id: auctionId }, data: { currentBidAmount: bid, currentBidId: created.id, bidCount: { increment: 1 }, bidSequence: sequence } });
       if (previousLeader) {
-        await tx.notification.create({ data: { userId: previousLeader, type: 'AUCTION', title: `You were outbid on “${a.title}”`, body: `The highest bid is now ${bid.toString()} ETB.` } });
+        await tx.notification.create({ data: { userId: previousLeader, type: 'AUCTION', ...notice('auction.outbid', { title: a.title, amount: bid.toString() }) } });
       }
       return created;
     });
@@ -278,8 +282,8 @@ export class BiddingService implements OnModuleInit {
       await this.audit.record(actor, { action: approve ? 'registration.approved' : r.status === 'APPROVED' ? 'registration.revoked' : 'registration.rejected', entityType: 'AuctionRegistration', entityId: id, departmentKey: 'REGISTRATION', before: { status: r.status }, after: { status: updated.status }, metadata: { note, auctionId: r.auctionId, userId: r.userId } }, tx);
       await tx.notification.create({
         data: approve
-          ? { userId: r.userId, type: 'AUCTION', title: 'You can bid now', body: `Your registration for “${r.auction.title}” is approved. You can bid as soon as bidding opens.` }
-          : { userId: r.userId, type: 'AUCTION', title: 'Registration not approved', body: `Your registration for “${r.auction.title}” was not approved: ${note}. Your verified fee will be refunded.` },
+          ? { userId: r.userId, type: 'AUCTION', ...notice('auction.eligible', { title: r.auction.title }) }
+          : { userId: r.userId, type: 'AUCTION', ...notice('auction.notEligible', { title: r.auction.title, note }) },
       });
       return updated;
     });
@@ -324,7 +328,7 @@ export class BiddingService implements OnModuleInit {
     const top = await tx.bid.findFirst({ where: { auctionId: a.id, void: null }, orderBy: [{ amount: 'desc' }, { sequence: 'asc' }] });
     await tx.auction.update({ where: { id: a.id }, data: { currentBidId: top?.id ?? null, currentBidAmount: top?.amount ?? null } });
     await this.audit.record(decider, { action: 'bid.voided', entityType: 'Bid', entityId: bidId, departmentKey: 'AUCTIONS', metadata: { reason, approvalId, auctionId: a.id, newLeadingBidId: top?.id ?? null } }, tx);
-    await tx.notification.create({ data: { userId: bid.userId, type: 'AUCTION', title: 'A bid of yours was voided', body: `Your bid of ${bid.amount.toString()} ETB on “${a.title}” was voided after review: ${reason}` } });
+    await tx.notification.create({ data: { userId: bid.userId, type: 'AUCTION', ...notice('auction.bidVoided', { title: a.title, amount: bid.amount.toString(), reason }) } });
   }
 
   // ---------------------------------------------------------------- admin: disputes
@@ -368,7 +372,7 @@ export class BiddingService implements OnModuleInit {
       if (d.assignedToId !== actor.id && !(seesWholeQueue(actor) && has(actor, 'disputes.manage'))) throw forbid('Claim this dispute before closing it.', 'NOT_ASSIGNED');
       const u = await tx.bidDispute.update({ where: { id }, data: { status: resolved ? 'RESOLVED' : 'DISMISSED', resolution, resolvedById: actor.id, resolvedAt: new Date() } });
       await this.audit.record(actor, { action: resolved ? 'dispute.resolved' : 'dispute.dismissed', entityType: 'BidDispute', entityId: id, departmentKey: 'SUPPORT', before: { status: d.status }, after: { status: u.status }, metadata: { resolution } }, tx);
-      await tx.notification.create({ data: { userId: d.raisedById, type: 'AUCTION', title: `Your dispute about “${d.auction.title}” was ${resolved ? 'resolved' : 'closed'}`, body: resolution } });
+      await tx.notification.create({ data: { userId: d.raisedById, type: 'AUCTION', ...notice(resolved ? 'auction.disputeResolved' : 'auction.disputeClosed', { title: d.auction.title, resolution }) } });
       return u;
     });
   }

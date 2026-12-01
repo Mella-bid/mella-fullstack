@@ -1,13 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { NotificationType } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import type { notice } from './messages';
 
 @Injectable()
 export class NotificationsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(userId: string, type: NotificationType, title: string, body: string) {
-    return this.prisma.notification.create({ data: { userId, type, title, body } });
+  /** `message` comes from notice(key, values) so the app can show it in the reader's language. */
+  create(userId: string, type: NotificationType, message: ReturnType<typeof notice>) {
+    return this.prisma.notification.create({ data: { userId, type, ...message } });
   }
 
   async list(userId: string, page: number, limit: number) {

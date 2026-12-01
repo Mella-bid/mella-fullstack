@@ -6,7 +6,7 @@ import { normalizePhone, normalizeTelegram } from '@/lib/validation';
 export const authService = {
   me: () => api<{ user: User }>('/auth/me').then((r) => r.user),
   login: (v: LoginValues) => api<{ user: User }>('/auth/login', { method: 'POST', body: v }).then((r) => r.user),
-  register: (v: RegisterValues) =>
+  register: (v: RegisterValues & { preferredLanguage?: string }) =>
     api<{ user: User }>('/auth/register', {
       method: 'POST',
       body: { ...v, phone: normalizePhone(v.phone), telegramUsername: normalizeTelegram(v.telegramUsername) },

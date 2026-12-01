@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 function parts(ms: number) {
@@ -13,7 +14,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * Live countdown to an ISO time. Ticks every second in the last day, every minute before that.
  * Server and client clocks differ by a moment, so the text is allowed to differ on hydration.
  */
-export function Countdown({ to, className, endedLabel = 'Ended' }: { to: string; className?: string; endedLabel?: string }) {
+export function Countdown({ to, className, endedLabel }: { to: string; className?: string; endedLabel?: string }) {
+  const t = useTranslations('countdown');
   const target = new Date(to).getTime();
   const [now, setNow] = useState(() => Date.now());
   const left = target - now;
@@ -25,7 +27,7 @@ export function Countdown({ to, className, endedLabel = 'Ended' }: { to: string;
   }, [left]);
 
   const { d, h, m, s } = parts(left);
-  const text = left <= 0 ? endedLabel : d > 0 ? `${d}d ${pad(h)}h ${pad(m)}m` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  const text = left <= 0 ? (endedLabel ?? t('ended')) : d > 0 ? t('days', { d, h: pad(h), m: pad(m) }) : `${pad(h)}:${pad(m)}:${pad(s)}`;
   return (
     <time dateTime={to} className={className} suppressHydrationWarning aria-live="off">
       {text}

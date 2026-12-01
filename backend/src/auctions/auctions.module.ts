@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Delete, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, UploadedFiles, UseInterceptors,
+  Body, Controller, Delete, Get, Headers, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, UploadedFiles, UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
@@ -17,6 +17,7 @@ import {
   AuctionInputDto, AuctionListQuery, CategoryDto, DisputeInputDto, EligibilityDto, ImageOrderDto, PlaceBidDto, PublicAuctionQuery,
   ReasonInputDto, ResolveDisputeDto, ResumeDto,
 } from './dto';
+import { requestLanguage } from '../common/content-i18n';
 
 class RegistrationQuery extends PaginationDto {
   @IsOptional() @IsString() @MaxLength(40) status?: string;
@@ -42,19 +43,20 @@ function sendImage(res: Response, img: { file: string; mime: string }, cache: st
 export class PublicAuctionsController {
   constructor(private readonly bidding: BiddingService, private readonly auctions: AuctionsService) {}
 
+  // Titles, summaries and category names come back in the language the site is shown in (X-Mella-Lang).
   @Get()
-  list(@Query() q: PublicAuctionQuery) {
-    return this.bidding.listPublic(q);
+  list(@Query() q: PublicAuctionQuery, @Headers('x-mella-lang') lang?: string) {
+    return this.bidding.listPublic(q, requestLanguage(lang));
   }
 
   @Get('categories')
-  categories() {
-    return this.auctions.listCategories();
+  categories(@Headers('x-mella-lang') lang?: string) {
+    return this.auctions.listCategories(requestLanguage(lang));
   }
 
   @Get(':id')
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.bidding.getPublic(id);
+  get(@Param('id', ParseUUIDPipe) id: string, @Headers('x-mella-lang') lang?: string) {
+    return this.bidding.getPublic(id, requestLanguage(lang));
   }
 
   @Get(':id/bids')
@@ -75,8 +77,8 @@ export class CustomerAuctionsController {
   constructor(private readonly bidding: BiddingService) {}
 
   @Get('me/registrations')
-  registrations(@CurrentUser() user: AuthUser) {
-    return this.bidding.myRegistrations(user.id);
+  registrations(@CurrentUser() user: AuthUser, @Headers('x-mella-lang') lang?: string) {
+    return this.bidding.myRegistrations(user.id, requestLanguage(lang));
   }
 
   @Get('me/auctions/:id')

@@ -22,7 +22,7 @@ export function configureApp(app: INestApplication, config: AppConfig) {
     origin: config.corsOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-Request-Id'],
+    allowedHeaders: ['Content-Type', 'X-Request-Id', 'X-Mella-Lang'],
     maxAge: 600,
   });
   app.setGlobalPrefix('api');

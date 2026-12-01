@@ -11,6 +11,7 @@ import { TrimString } from '../common/validators';
 import { forbid, invalid, notFound, page } from '../common/errors';
 import { has } from '../access/access.types';
 import { PERMISSION_BY_KEY } from '../access/catalog';
+import { notice } from '../notifications/messages';
 
 export class CreateTaskDto {
   @TrimString() @IsString() @Length(3, 140) title: string;
@@ -157,7 +158,7 @@ export class TasksService {
       if (d) await tx.taskEvent.create({ data: { taskId: t.id, actorId: actor.id, type: 'DEPARTMENT_ASSIGNED', toValue: d.name } });
       if (t.assigneeId) {
         await tx.taskEvent.create({ data: { taskId: t.id, actorId: actor.id, type: 'ASSIGNED', toValue: t.assignee?.fullName ?? t.assigneeId } });
-        if (t.assigneeId !== actor.id) await tx.notification.create({ data: { userId: t.assigneeId, type: 'SYSTEM', title: 'New task for you', body: `${t.title} (${t.priority.toLowerCase()} priority${t.dueAt ? `, due ${t.dueAt.toISOString().slice(0, 10)}` : ''})` } });
+        if (t.assigneeId !== actor.id) await tx.notification.create({ data: { userId: t.assigneeId, type: 'SYSTEM', ...notice('staff.taskNew', { task: t.title, priority: t.priority, due: t.dueAt ? t.dueAt.toISOString().slice(0, 10) : 'none' }) } });
       }
       await this.audit.record(actor, { action: 'task.created', entityType: 'Task', entityId: t.id, departmentKey: d?.key ?? null, after: { title: t.title, departmentId: t.departmentId, assigneeId: t.assigneeId, priority: t.priority, dueAt: t.dueAt, requiredPermission: t.requiredPermission } }, tx);
       return t;
@@ -211,7 +212,7 @@ export class TasksService {
       if (Object.keys(data).length) await tx.task.update({ where: { id }, data });
       if (dto.note) events.push({ taskId: id, actorId: actor.id, type: 'COMMENT', note: dto.note });
       await tx.taskEvent.createMany({ data: events });
-      if (dto.assigneeId && dto.assigneeId !== t.assigneeId && dto.assigneeId !== actor.id) await tx.notification.create({ data: { userId: dto.assigneeId, type: 'SYSTEM', title: 'A task was assigned to you', body: t.title } });
+      if (dto.assigneeId && dto.assigneeId !== t.assigneeId && dto.assigneeId !== actor.id) await tx.notification.create({ data: { userId: dto.assigneeId, type: 'SYSTEM', ...notice('staff.taskAssigned', { task: t.title }) } });
       await this.audit.record(actor, {
         action: 'task.updated', entityType: 'Task', entityId: id, departmentKey: newDept?.key ?? t.department?.key ?? null,
         before: { status: t.status, departmentId: t.departmentId, assigneeId: t.assigneeId, priority: t.priority, dueAt: t.dueAt, requiredPermission: t.requiredPermission },

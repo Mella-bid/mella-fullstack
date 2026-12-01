@@ -13,6 +13,7 @@ import {
   AddMemberDto, CreateDepartmentDto, CreateRoleDto, CreateStaffDto, DepartmentPermissionsDto, GrantPermissionDto,
   StaffDepartmentsDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
 } from './dto';
+import { notice } from '../notifications/messages';
 
 const STAFF_SELECT = {
   id: true, fullName: true, email: true, phone: true, status: true, mustChangePassword: true, lastLoginAt: true, createdAt: true,
@@ -186,7 +187,7 @@ export class GovernanceService {
       });
       await this.access.assertNoConflicts([user.id], tx);
       await this.audit.record(actor, { action: 'staff.created', entityType: 'User', entityId: user.id, after: { fullName: user.fullName, email: user.email, role: role.name, departments: dto.departments ?? [], permissions: direct } }, tx);
-      await tx.notification.create({ data: { userId: user.id, type: 'ACCOUNT', title: 'Welcome to the Mella team', body: 'Your staff account is ready. Set a new password the first time you sign in.' } });
+      await tx.notification.create({ data: { userId: user.id, type: 'ACCOUNT', ...notice('staff.welcome') } });
       return user;
     });
   }
@@ -231,7 +232,7 @@ export class GovernanceService {
       }
       await this.access.assertNoConflicts([userId], tx);
       await this.audit.record(actor, { action: 'staff.role_assigned', entityType: 'User', entityId: userId, after: { role: role.name, level: role.level } }, tx);
-      await tx.notification.create({ data: { userId, type: 'SECURITY', title: 'Your access changed', body: `You were given the ${role.name} role.` } });
+      await tx.notification.create({ data: { userId, type: 'SECURITY', ...notice('staff.roleGranted', { role: role.name }) } });
       return { ok: true };
     });
   }
@@ -289,8 +290,8 @@ export class GovernanceService {
         metadata: { reason: dto.reason, overridden: existing.filter((e) => e.permission.key !== dto.permission).map((e) => ({ permission: e.permission.key, effect: e.effect })) },
       }, tx);
       const what = PERMISSION_BY_KEY.get(dto.permission)?.description;
-      const body = effect === 'DENY' ? `This was removed from your access: ${what}.` : `You were granted: ${what}${linked.length ? ` (together with ${linked.join(', ')})` : ''}.`;
-      await tx.notification.create({ data: { userId, type: 'SECURITY', title: 'Your access changed', body } });
+      const message = effect === 'DENY' ? notice('staff.permissionRemoved', { permission: what }) : notice('staff.permissionGranted', { permission: what, linked: linked.join(', ') });
+      await tx.notification.create({ data: { userId, type: 'SECURITY', ...message } });
       return { ...grant!, alsoGranted: linked };
     });
   }
@@ -350,8 +351,10 @@ export class GovernanceService {
         after: dto.departments.map((d) => ({ department: depts.find((x) => x.id === d.departmentId)!.key, position: d.position })),
       }, tx);
       if (added.length || removed.length) {
-        const parts = [added.length ? `joined ${added.map((d) => d.name).join(', ')}` : '', removed.length ? `left ${removed.map((r) => names.get(r.departmentId)).join(', ')}` : ''].filter(Boolean);
-        await tx.notification.create({ data: { userId, type: 'ACCOUNT', title: 'Your departments changed', body: `You ${parts.join(' and ')}. Your individual permissions are unchanged.` } });
+        const joined = added.map((d) => d.name).join(', ');
+        const left = removed.map((r) => names.get(r.departmentId)).join(', ');
+        const message = joined && left ? notice('staff.departmentsJoinedLeft', { joined, left }) : joined ? notice('staff.departmentsJoined', { joined }) : notice('staff.departmentsLeft', { left });
+        await tx.notification.create({ data: { userId, type: 'ACCOUNT', ...message } });
       }
       return { ok: true };
     });
@@ -499,7 +502,7 @@ export class GovernanceService {
         before: { key: d.key, name: d.name, description: d.description, permissions: keys.sort(), members: d.members },
       }, tx);
       if (d.members.length) {
-        await tx.notification.createMany({ data: d.members.map((m) => ({ userId: m.userId, type: 'ACCOUNT' as const, title: 'A department was removed', body: `${d.name} was deleted. Your individual permissions are unchanged.` })) });
+        await tx.notification.createMany({ data: d.members.map((m) => ({ userId: m.userId, type: 'ACCOUNT' as const, ...notice('staff.departmentRemoved', { department: d.name }) })) });
       }
       return { ok: true };
     });
@@ -540,7 +543,7 @@ export class GovernanceService {
       const m = await tx.departmentMember.create({ data: { departmentId, userId: dto.userId, position: dto.position, addedById: actor.id } });
       await this.access.assertNoConflicts([dto.userId], tx);
       await this.audit.record(actor, { action: 'department.member_added', entityType: 'Department', entityId: departmentId, departmentKey: d.key, after: { userId: dto.userId, position: dto.position } }, tx);
-      await tx.notification.create({ data: { userId: dto.userId, type: 'ACCOUNT', title: `You joined ${d.name}`, body: `You were added to ${d.name} as ${dto.position === 'HEAD' ? 'department head' : 'a member'}.` } });
+      await tx.notification.create({ data: { userId: dto.userId, type: 'ACCOUNT', ...notice('staff.departmentAdded', { department: d.name, position: dto.position }) } });
       return m;
     });
   }

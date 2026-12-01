@@ -41,7 +41,8 @@ async function parse(res: Response) {
 }
 
 export async function api<T>(path: string, opts: Options = {}, isRetry = false): Promise<T> {
-  const headers: Record<string, string> = {};
+  // The API returns auction titles, descriptions and category names in this language when they are translated.
+  const headers: Record<string, string> = typeof document !== 'undefined' && document.documentElement.lang ? { 'X-Mella-Lang': document.documentElement.lang } : {};
   let body: BodyInit | undefined;
   if (opts.form) body = opts.form;
   else if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.body); }

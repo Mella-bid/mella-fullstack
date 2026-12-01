@@ -1,0 +1,1068 @@
+{
+  "meta": {
+    "siteTitle": "Mella – Caalchisi. Injifadhu. Gammadi.",
+    "siteDescription": "Mella mana caalbaasii toora interneetii Itoophiyaati. Meeshaa barbaaddeef galmaa'i, kaffaltii seensaa Telebirr'n kaffali, gareen keenya kaffaltii kee erga mirkaneessee booda gatii dhiyeessi.",
+    "homeTitle": "Mella – Caalchisi. Injifadhu. Gammadi. | Caalbaasii toora interneetii Itoophiyaa keessatti",
+    "homeDescription": "Mella mana caalbaasii toora interneetii Itoophiyaati. Meeshaalee dhugaa ilaali, kaffaltii Telebirr gareen keenya harkaan mirkaneessuun galmaa'i, kallattiin gatii dhiyeessiitii injifadhu.",
+    "auctionsTitle": "Caalbaasiiwwan",
+    "auctionsDescription": "Caalbaasiiwwan Mella ilaali: meeshaan hundi kaffaltii galmee, galma, gatii jalqabaa fi guyyaawwan isaa ni agarsiisa.",
+    "auctionTitle": "Caalbaasii",
+    "signInTitle": "Seeni",
+    "registerTitle": "Herrega bani",
+    "privacyTitle": "Imaammata dhuunfaa",
+    "termsTitle": "Haala itti fayyadamaa"
+  },
+  "common": {
+    "skipToContent": "Gara qabiyyeetti darbi",
+    "logoLabel": "Fuula jalqabaa Mella",
+    "tagline": "Caalchisi. Injifadhu. Gammadi.",
+    "loading": "Fe'aa jira",
+    "close": "Cufi",
+    "optional": "Filannoo",
+    "showPassword": "Jecha icciitii agarsiisi",
+    "hidePassword": "Jecha icciitii dhoksi",
+    "pagination": "Fuulota",
+    "pageOf": "Fuula {page} kan {pages} keessaa",
+    "previous": "Kan duraa",
+    "next": "Kan itti aanu",
+    "tryAgain": "Irra deebi'ii yaali",
+    "loadFailed": "Kana fe'uu hin dandeenye.",
+    "notFoundTitle": "Fuula kana argachuu hin dandeenye",
+    "notFoundBody": "Liinkiin sun dulloomaa ta'uu danda'a, ykn fuulichi bakka biraatti jijjiiramee jiraachuu danda'a.",
+    "backHome": "Gara Mella'tti deebi'i"
+  },
+  "language": {
+    "label": "Afaan",
+    "choose": "Afaan filadhu",
+    "current": "Afaan ammaa: {language}"
+  },
+  "nav": {
+    "main": "Baafata guddaa",
+    "home": "Jalqaba",
+    "auctions": "Caalbaasiiwwan",
+    "categories": "Ramaddiiwwan",
+    "how": "Akkamitti hojjeta",
+    "about": "Waa'ee keenya",
+    "logIn": "Seeni",
+    "register": "Galmaa'i",
+    "openMenu": "Baafata bani",
+    "closeMenu": "Baafata cufi"
+  },
+  "footer": {
+    "blurb": "Mana caalbaasii toora interneetii Itoophiyaa. Caalbaasii ifa ta'e, kaffaltiiwwan Telebirr namootaan mirkanaa'an, fi xumura haqa qabeessa meeshaa hundaaf.",
+    "explore": "Qoradhu",
+    "account": "Herrega",
+    "legal": "Seeraa",
+    "auctions": "Caalbaasiiwwan",
+    "categories": "Ramaddiiwwan",
+    "liveNow": "Amma kallattiin",
+    "howItWorks": "Akkamitti hojjeta",
+    "aboutMella": "Waa'ee Mella",
+    "register": "Galmaa'i",
+    "logIn": "Seeni",
+    "myDashboard": "Fuula koo",
+    "terms": "Haalawwan fi dambiiwwan",
+    "privacy": "Imaammata dhuunfaa",
+    "rights": "© {year} Mella. Mirgi hundi seeraan eegamaadha.",
+    "prices": "Gatiiwwan qarshii Itoophiyaatiin (ETB) agarsiifamu."
+  },
+  "countdown": {
+    "ended": "Xumurameera",
+    "days": "{d}g {h}s {m}d"
+  },
+  "home": {
+    "hero": {
+      "eyebrow": "Mana caalbaasii toora interneetii Itoophiyaa",
+      "bid": "Caalchisi.",
+      "win": "Injifadhu.",
+      "enjoy": "Gammadi.",
+      "lead": "Meeshaalee dhugaa, caalbaasii ifa ta'e fi xumura ifaa. Meeshaa barbaaddeef galmaa'i, kaffaltii Telebirr'n kaffali; gareen keenya kaffaltii kee erga mirkaneessee booda caalbaasii keessa jirta.",
+      "explore": "Caalbaasiiwwan ilaali",
+      "getStarted": "Jalqabi",
+      "liveNow": "Amma kallattiin",
+      "openForRegistration": "Galmeef banaa",
+      "checkedByPerson": "Kaffaltiin Telebirr hundi<br></br>namaan mirkanaa'a",
+      "nextLots": "Meeshaalee itti aanan",
+      "preparing": "Kaatalogiin qophaa'aa jira",
+      "preparingBody": "Caalbaasiiwwan haaraan akkuma galmeef banamaniin as ni mul'atu.",
+      "phoneIllustration": "Fakkii bilbila ismaartii"
+    },
+    "lot": {
+      "number": "Meeshaa {n}",
+      "closesIn": "Kan cufamu",
+      "opensIn": "Caalbaasiin kan banamu",
+      "paused": "Caalbaasiin yeroof dhaabateera",
+      "live": "Kallattiin",
+      "currentBid": "Gatii ammaa",
+      "startingBid": "Gatii jalqabaa",
+      "bids": "Gatiiwwan dhiyaatan",
+      "entryFee": "Kaffaltii seensaa",
+      "bidCount": "{count, plural, one {gatii # dhiyaate} other {gatiiwwan # dhiyaatan}}",
+      "viewAuction": "Caalbaasii ilaali"
+    },
+    "promo": {
+      "startsAt": "Argannoon kee itti aanu <price></price> irraa jalqabuu danda'a",
+      "fallback": "Argannoon kee guddaan itti aanu gatii tokko qofa si hafa",
+      "point1": "Gatiin hundi gadi aanaa irraa jalqabee ifatti dabala",
+      "point2": "Bakka jirtu irraa bilbila keetiin gatii dhiyeessi",
+      "point3": "Yeroo cufamu gatiin sirrii olaanaan ni injifata",
+      "seeOpen": "Kan amma banaa ta'an ilaali"
+    },
+    "featured": {
+      "eyebrow": "Kaatalogii",
+      "title": "Meeshaalee filatamoo",
+      "all": "Caalbaasiiwwan hunda",
+      "emptyTitle": "Meeshaaleen itti aanan qophaa'aa jiru.",
+      "emptyBody": "Caalbaasiin hundi akkuma galmeef banameen kaffaltii, gatii jalqabaa fi guyyaawwan isaa wajjin as ni tarreeffama.",
+      "createAccount": "Dursa herrega kee bani",
+      "moreTitle": "Meeshaaleen dabalataa karaa irra jiru.",
+      "moreBody": "Caalbaasiiwwan haaraan akkuma galmeef banamaniin kaatalogiitti ni dabalamu.",
+      "recentlySold": "Dhiyeenya kana kan gurguraman"
+    },
+    "categories": {
+      "eyebrow": "Kanaan qoradhu",
+      "title": "Ramaddiiwwan",
+      "lead": "Waan barbaaddu beektaa? Kallattiin gara meeshaalee ramaddii tokko keessa jiraniitti deemi.",
+      "seeAll": "Ykn hunda ilaali",
+      "allAuctions": "Caalbaasiiwwan hunda",
+      "lots": "{count, plural, one {meeshaa} other {meeshaalee}}",
+      "emptyLead": "Meeshaaleen jalqabaa yeroo tarreeffaman ramaddiiwwan as ni mul'atu. Gosoota meeshaalee caalbaasiif dhiyaatu jennee eegnu kanneen kanaa:",
+      "examplesLabel": "Fakkeenyota ramaddii caalbaasii",
+      "examples": {
+        "phones": "Bilbilaa fi taablet",
+        "appliances": "Meeshaalee manaa",
+        "furniture": "Miidhagina manaa (fernicharii)",
+        "vehicles": "Konkolaattota",
+        "electronics": "Elektirooniksii",
+        "fashion": "Faashinii"
+      }
+    },
+    "live": {
+      "eyebrow": "Caalbaasiiwwan kallattii",
+      "title": "Caalbaasii irra",
+      "lead": "Gatiiwwan yeroo dhugaatti galmaa'u, gatiin dhiyaate hundi ummataaf ifaadha. Yeroon yommuu dhumu namni gatii sirrii olaanaa dhiyeesse meeshaa sana fudhata.",
+      "link": "Kan kallattii fi kan dhufan"
+    },
+    "how": {
+      "eyebrow": "Akkamitti hojjeta",
+      "title": "Ilaaluu irraa hanga injifachuutti tarkaanfii afuriin",
+      "steps": {
+        "choose": {
+          "title": "Meeshaa filadhu",
+          "body": "Kaatalogii qoradhuu caalbaasii tokko bani. Caalbaasiin hundi osoo hin murteessin dura suuraawwan, gatii jalqabaa, kaffaltii seensaa fi guyyaawwan isaa siif agarsiisa."
+        },
+        "pay": {
+          "title": "Galmaa'i fi kaffali",
+          "body": "Caalbaasichaaf galmaa'iitii kaffaltii seensaa Telebirr'n kaffali. Achiis lakkoofsa daldalaa nagahee SMS kee irra jiru galchi."
+        },
+        "verify": {
+          "title": "Mirkanaa'i",
+          "body": "Miseensi garee keenyaa tokko dabarsa kee ibsa Telebirr Mella wajjin wal bira qaba. Erga mirkanaa'ee booda gatii dhiyeessuuf hayyamamtaa. Meeshaaleen addaa muraasni madaallii ga'umsaa dabalataa qabu."
+        },
+        "win": {
+          "title": "Caalchisi fi injifadhu",
+          "body": "Caalbaasiin yommuu banamu, hammam akka barbaadde gatii kee ol kaasi. Yeroon yommuu dhumu gatiin sirrii olaanaan meeshaa sana injifata."
+        }
+      },
+      "note": "<b>Kaffaltiiwwan harkaan mirkanaa'u.</b> Mella ofumaan Telebirr wajjin hin walqunnamu: namni tokko lakkoofsa daldalaa hunda ibsa keenya wajjin wal bira qaba, kanaaf mirkaneessuun yeroo xiqqoo fudhachuu danda'a. Kan kee akkuma xumurameen beeksisni siif ni dhufa."
+    },
+    "why": {
+      "eyebrow": "Maaliif Mella",
+      "title": "Mana caalbaasii ati qorachuu dandeessu",
+      "lead": "Mella waltajjii caalbaasii toora interneetii Itoophiyaaf ijaarameedha: caalbaasii ifa ta'e, mirkaneessa dhugaa namoota dhugaatiin taasifamu, fi dambiiwwan nama hundaaf walqixa ta'an.",
+      "reasons": {
+        "transparent": {
+          "title": "Caalbaasii ifa ta'e",
+          "body": "Gatiin dhiyaate hundi ni galmaa'a, sirreeffamuus hin danda'u. Seenaan gatii meeshaa hundaa ummataaf banaadha; dorgomtoonni maqaan osoo hin taane lakkoofsaan agarsiifamu."
+        },
+        "secure": {
+          "title": "Herregoota nageenya qaban",
+          "body": "Jechoota icciitii cimsanii eegaman, yeroowwan seensaa ati arguu fi meeshaa kamirraayyuu baasuu dandeessu, akkasumas jijjiirama miira qabeessaaf tarkaanfii mirkaneessaa."
+        },
+        "fair": {
+          "title": "Hirmaannaa haqa qabeessa",
+          "body": "Namni hundi kaffaltii seensaa walfakkaataa kaffala, dambii walfakkaataas hordofa. Herregoonni hojjettoota Mella galmaa'uus ta'e gatii dhiyeessuu hin danda'an."
+        },
+        "convenient": {
+          "title": "Tajaajila mijataa",
+          "body": "Bakka jirtu irraa bilbila ykn kompiitara keetiin qoradhu, galmaa'i, gatii dhiyeessi. Telebirr ati duraanuu itti fayyadamtuun kaffali."
+        },
+        "clear": {
+          "title": "Mirkaneessa kaffaltii ifaa",
+          "body": "Kaffaltii kee yeroo dhiyaate irraa hanga mirkanaa'utti herrega kee keessatti hordofi. Namni tokko dabarsa hunda mirkaneessa, wanti hir'ate yoo jiraates sitti hima."
+        }
+      }
+    },
+    "cta": {
+      "title": "Gatii kee dhiyeessi!",
+      "lead": "Daqiiqaa tokko keessatti herrega bilisaa bani, achiis meeshaalee barbaaddeef galmaa'i. Kaffaltii seensaa kan kaffaltu caalbaasiiwwan itti makamtuuf qofa.",
+      "create": "Herrega kee bani",
+      "explore": "Caalbaasiiwwan ilaali"
+    }
+  },
+  "liveBoard": {
+    "emptyTitle": "Amma meeshaan caalbaasii irra jiru hin jiru.",
+    "nextUp": "Kan itti aanu: <link>{title}</link>. Caalbaasiin <countdown></countdown> keessatti banama. Gatii dhiyeessuuf osoo hin jalqabin dura galmaa'i.",
+    "emptyBody": "Caalbaasiiwwan kallattii akkuma caalbaasiin banameen as ni mul'atu. Yeroo banamu qophaa'aa akka taatuuf amma herrega bani.",
+    "live": "Kallattiin",
+    "paused": "Dhaabateera",
+    "closesIn": "Kan cufamu",
+    "bidOn": "{title} irratti gatii dhiyeessi"
+  },
+  "auctions": {
+    "title": "Caalbaasiiwwan",
+    "lead": "Meeshaan hundi kaffaltii seensaa, gatii jalqabaa fi guyyaawwan isaa ni agarsiisa. Galmaa'i, kaffaltii Telebirr'n kaffali, gareen keenya kaffaltii kee erga mirkaneessee booda gatii dhiyeessi.",
+    "phaseLabel": "Sadarkaa caalbaasii",
+    "phases": {
+      "upcoming": "Galmeef banaa",
+      "live": "Amma kallattiin",
+      "ended": "Kan xumuraman"
+    },
+    "search": "Caalbaasiiwwan barbaadi",
+    "filterByCategory": "Ramaddiin calali",
+    "allCategories": "Ramaddiiwwan hunda",
+    "emptyLive": "Amma caalbaasiin kallattii hin jiru",
+    "emptyEnded": "Hanga ammaatti caalbaasiin xumurame hin jiru",
+    "emptyUpcoming": "Hanga ammaatti caalbaasiin banaa ta'e hin jiru",
+    "emptyBody": "Caalbaasiiwwan haaraan dursanii as beeksifamu. Tokkoon tokkoon isaanii osoo hin galmaa'in dura kaffaltii, galma fi guyyaawwan isaa ni agarsiisa.",
+    "currentBid": "Gatii ammaa",
+    "startingBid": "Gatii jalqabaa",
+    "registrationFee": "Kaffaltii galmee",
+    "bidCount": "{count, plural, one {gatii # dhiyaate} other {gatiiwwan # dhiyaatan}}",
+    "goalProgress": "Galmee {goal} keessaa {confirmed}",
+    "goalLabel": "Galmeewwan gara galmaatti taasifaman",
+    "timing": {
+      "opens": "Caalbaasiin {when} banama",
+      "closes": "{when} cufama",
+      "paused": "Caalbaasiin yeroof dhaabateera",
+      "closed": "Caalbaasiin cufameera · bu'aan eegamaa jira",
+      "ended": "{when} xumurame",
+      "cancelled": "Haqameera"
+    },
+    "relative": {
+      "futureDays": "{n, plural, one {guyyaa #} other {guyyoota #}} keessatti",
+      "futureHours": "{n, plural, one {sa'aatii #} other {sa'aatiiwwan #}} keessatti",
+      "futureMinutes": "{n, plural, one {daqiiqaa #} other {daqiiqaawwan #}} keessatti",
+      "pastDays": "{n, plural, one {guyyaa #} other {guyyoota #}} dura",
+      "pastHours": "{n, plural, one {sa'aatii #} other {sa'aatiiwwan #}} dura",
+      "pastMinutes": "{n, plural, one {daqiiqaa #} other {daqiiqaawwan #}} dura",
+      "soon": "daqiiqaa tokko gadi keessatti",
+      "justNow": "amma"
+    },
+    "detail": {
+      "back": "Caalbaasiiwwan hunda",
+      "notFound": "Caalbaasiin hin argamne.",
+      "join": "Caalbaasii kana irratti hirmaadhu",
+      "registrationClosed": "Galmeen cufameera",
+      "step1": "Herrega Mella bilisaa bani (ykn seeni).",
+      "step2": "Kaffaltii {fee} Telebirr'n kaffaliitii lakkoofsa daldalaa galchi. Kanaan galmaa'ta.",
+      "step3Review": "Gareen keenya dabarsa kee mirkaneessa, meeshaa kanaaf ga'umsa qabaachuu kees ni mirkaneessa.",
+      "step3": "Gareen faayinaansii keenyaa dabarsa kee erga mirkaneessee booda gatii dhiyeessuu dandeessa.",
+      "step4": "Caalbaasiin yommuu banamu gatii dhiyeessi. Galmi yoo hin milkoofne kaffaltiin kee siif deebi'a.",
+      "registerToBid": "Gatii dhiyeessuuf galmaa'i",
+      "pinWarning": "Mella gonkumaa PIN Telebirr kee si hin gaafatu. Erga galmoofteen booda lakkoofsa seera qabeessa siif mul'atu qofatti kaffali.",
+      "history": "Seenaa gatii",
+      "historyHint": "Dorgomtoonni lakkoofsaan malee maqaan hin agarsiifaman."
+    },
+    "showcase": {
+      "photoAlt": "{title}, suuraa {n} kan {total} keessaa",
+      "photos": "Suuraawwan",
+      "showPhoto": "Suuraa {n} agarsiisi",
+      "cancelledTitle": "Caalbaasiin kun haqameera.",
+      "cancelledBody": "{reason} Kaffaltiin galmee mirkanaa'e hundi ni deebi'a.",
+      "winningBid": "Gatii injifate",
+      "nextBidFrom": "Gatiin itti aanu irraa",
+      "bids": "Gatiiwwan dhiyaatan",
+      "opens": "Kan banamu {date}",
+      "closes": "Kan cufamu {date}",
+      "registrationCloses": "Galmeen kan cufamu {date}",
+      "about": "Waa'ee meeshaa kanaa"
+    },
+    "bids": {
+      "empty": "Hanga ammaatti gatiin hin dhiyaanne. Gatiin sirriin jalqabaa gatii jalqabaa irraa jalqaba.",
+      "label": "Seenaa gatii, haaraan dura",
+      "you": "(ati)",
+      "voided": "madaallii booda haqame"
+    },
+    "conditions": {
+      "NEW": "Haaraa",
+      "LIKE_NEW": "Akka haaraa",
+      "USED_GOOD": "Kan itti fayyadame · gaarii",
+      "USED_FAIR": "Kan itti fayyadame · giddugaleessa",
+      "FOR_PARTS": "Kutaa jijjiiraaf"
+    },
+    "bidder": "Dorgomaa {number}"
+  },
+  "status": {
+    "DRAFT": "Wixinee",
+    "PUBLISHED": "Galmeen banaadha",
+    "LIVE": "Kallattiin",
+    "PAUSED": "Dhaabateera",
+    "CLOSED": "Cufameera · bu'aan eegamaa jira",
+    "COMPLETED": "Xumurameera",
+    "CANCELLED": "Haqameera",
+    "PENDING_PAYMENT": "Kaffaltii eegaa jira",
+    "PAYMENT_VERIFIED": "Kaffaltiin mirkanaa'eera · madaallii ga'umsaa",
+    "APPROVED": "Raggaasifameera",
+    "REJECTED": "Didameera",
+    "WITHDRAWN": "Kaafameera",
+    "REFUNDED": "Deebi'eera",
+    "PENDING_VERIFICATION": "Mirkaneessa eegaa jira",
+    "UNDER_REVIEW": "Madaallii irra jira",
+    "INFO_REQUIRED": "Odeeffannoon barbaachisa",
+    "REQUESTED": "Gaafatameera",
+    "PROCESSING": "Adeemsa irra jira",
+    "OPEN": "Banaa",
+    "IN_PROGRESS": "Adeemsa irra jira",
+    "BLOCKED": "Dhorkameera",
+    "DONE": "Xumurameera",
+    "PENDING": "Eegaa jira",
+    "RESOLVED": "Furameera",
+    "DISMISSED": "Didameera",
+    "ACTIVE": "Hojii irra",
+    "SUSPENDED": "Yeroof dhorkameera",
+    "DEACTIVATED": "Hojii ala taasifameera",
+    "context": {
+      "payment": {
+        "APPROVED": "Mirkanaa'eera"
+      },
+      "refund": {
+        "APPROVED": "Raggaasifameera · dabarsa eegaa jira",
+        "COMPLETED": "Xumurameera"
+      },
+      "approval": {
+        "APPROVED": "Raggaasifameera",
+        "CANCELLED": "Kaafameera"
+      },
+      "task": {
+        "CANCELLED": "Haqameera"
+      }
+    },
+    "paymentCategory": {
+      "REGISTRATION_FEE": "Kaffaltii galmee",
+      "AUCTION_PAYMENT": "Kaffaltii caalbaasii",
+      "OTHER": "Kan biraa"
+    },
+    "priority": {
+      "LOW": "Gadi aanaa",
+      "MEDIUM": "Giddugaleessa",
+      "HIGH": "Olaanaa",
+      "URGENT": "Ariifachiisaa"
+    },
+    "level": {
+      "SUPER_ADMIN": "Bulchaa olaanaa",
+      "ADMIN": "Bulchaa",
+      "STAFF": "Hojjetaa",
+      "CUSTOMER": "Maamila"
+    },
+    "outcome": {
+      "WON": "Injifate",
+      "LOST": "Hin injifanne"
+    }
+  },
+  "auth": {
+    "aside": {
+      "title": "Caalbaasii irratti hirmaadhu. Galma isaa yoo hin geenye kaffaltiin kee siif deebi'a.",
+      "body": "Caalbaasiiwwan Mella haqa qabeessa kan ta'aniif dambii tokko kanaani."
+    },
+    "login": {
+      "title": "Baga nagaan dhufte",
+      "subtitle": "Imeelii, lakkoofsa bilbilaa ykn maqaa fayyadamaa Telegram keetiin seeni.",
+      "newHere": "Mella'f haaraa dhaa? <link>Herrega bani</link>",
+      "registered": "Herregni kee qophaa'eera. Itti fufuuf seeni.",
+      "identifier": "Imeelii, bilbila ykn maqaa fayyadamaa Telegram",
+      "password": "Jecha icciitii",
+      "remember": "Meeshaa kana irratti seenaa akkan turu na godhi",
+      "submit": "Seeni",
+      "trouble": "Rakkoon si mudateeraa? Yaaliiwwan hin milkoofne seensa daqiiqaa muraasaaf ni dhaabu. <link>Gaaffiiwwan yeroo baay'ee gaafataman dubbisi</link>"
+    },
+    "register": {
+      "title": "Herrega kee bani",
+      "subtitle": "Bilisa, daqiiqaa tokko qofa fudhata.",
+      "haveAccount": "Herrega qabdaa? <link>Seeni</link>",
+      "fullName": "Maqaa guutuu",
+      "email": "Teessoo imeelii",
+      "phone": "Lakkoofsa bilbilaa",
+      "phoneHint": "Lakkoofsonni Itoophiyaa 09 ykn +251 n jalqabuu danda'u.",
+      "telegram": "Maqaa fayyadamaa Telegram",
+      "password": "Jecha icciitii",
+      "passwordHint": "Yoo xiqqaate qubee 10, qubee tokkoo fi lakkoofsa tokko kan qabu.",
+      "confirmPassword": "Jecha icciitii mirkaneessi",
+      "acceptTerms": "<terms>Haala itti fayyadamaa</terms> fi <privacy>imaammata dhuunfaa</privacy> nan fudhadha.",
+      "submit": "Herrega bani"
+    },
+    "strength": {
+      "0": "Baay'ee gabaabaa",
+      "1": "Laafaa",
+      "2": "Giddugaleessa",
+      "3": "Gaarii",
+      "4": "Cimaa"
+    }
+  },
+  "validation": {
+    "fullNameRequired": "Maqaa kee guutuu galchi.",
+    "fullNameTooLong": "Maqaan kee qubee 80 gadi haa ta'u.",
+    "emailRequired": "Teessoo imeelii kee galchi.",
+    "emailInvalid": "Teessoo imeelii sirrii galchi.",
+    "phoneRequired": "Lakkoofsa bilbilaa kee galchi.",
+    "phoneInvalid": "Lakkoofsa bilbilaa sirrii galchi, fakkeenyaaf 0912 345 678.",
+    "telegramInvalid": "Maqaan fayyadamaa Telegram qubee 5–32 dha: qubee, lakkoofsa fi sarara gadii (_).",
+    "passwordMin": "Yoo xiqqaate qubee 10 fayyadami.",
+    "passwordMax": "Qubee 128 ykn isaa gadi fayyadami.",
+    "passwordLetter": "Yoo xiqqaate qubee tokko of keessaa qabaachuu qaba.",
+    "passwordNumber": "Yoo xiqqaate lakkoofsa tokko of keessaa qabaachuu qaba.",
+    "confirmPassword": "Jecha icciitii kee mirkaneessi.",
+    "passwordsMismatch": "Jechoonni icciitii wal hin simne.",
+    "acceptTerms": "Herrega banuuf haalawwan fudhachuu qabda.",
+    "identifierRequired": "Imeelii, lakkoofsa bilbilaa ykn maqaa fayyadamaa Telegram kee galchi.",
+    "passwordRequired": "Jecha icciitii kee galchi.",
+    "currentPasswordConfirm": "Mirkaneessuuf jecha icciitii kee ammaa galchi.",
+    "currentPasswordRequired": "Jecha icciitii kee ammaa galchi.",
+    "confirmNewPassword": "Jecha icciitii haaraa kee mirkaneessi.",
+    "passwordSameAsCurrent": "Jecha icciitii kan ammaa irraa adda ta'e filadhu.",
+    "referenceRequired": "Lakkoofsa daldalaa SMS Telebirr kee irra jiru galchi.",
+    "referenceFormat": "Qubee fi lakkoofsota akkuma SMS Telebirr kee irratti jiranitti sirritti fayyadami.",
+    "senderPhoneRequired": "Lakkoofsa bilbilaa ati irraa kaffalte galchi.",
+    "amountRequired": "Hanga ati ergite galchi.",
+    "transferDateRequired": "Yeroo dabarsa raawwatte galchi.",
+    "transferDateFuture": "Guyyaan dabarsaa gara fuulduraa ta'uu hin danda'u."
+  },
+  "legal": {
+    "lastUpdated": "Yeroo dhumaaf kan fooyya'e {date}",
+    "draft": "<b>Wixinee tajaajila jalqabaa.</b> Barreeffamni kun osoo nuti caalbaasiiwwan jalqabuuf qophoofnu Mella akkamitti akka hojjetu yaadame ibsa. Caalbaasiin jalqabaa osoo hin banamin dura gorsaa seeraatiin ilaalamee ni xumurama.",
+    "translationNote": "Hiikkaan fuula kanaa kan Ingiliffaa irraa yoo adda ta'e, kan Ingiliffaatu hojii irra oola.",
+    "privacy": {
+      "collect": {
+        "title": "Odeeffannoo nuti sassaabnu",
+        "account": "<b>Odeeffannoo herregaa:</b> maqaa kee guutuu, teessoo imeelii, lakkoofsa bilbilaa fi, yoo dabaluu filatte, maqaa fayyadamaa Telegram kee.",
+        "picture": "<b>Suuraa piroofaayilii:</b> yoo fe'ite qofa. Dhuunfaan kuufama, siif qofa mul'ata.",
+        "security": "<b>Galmeewwan nageenyaa:</b> yeroo seentu ykn odeeffannoo herregaa jijjiirtu, yeroo, teessoo IP fi ibsa gabaabaa barbaadduu ykn meeshaa keetii ni galmeessina. Kun tarree sochii keetii fi tarree meeshaalee itti seente ni agarsiisa.",
+        "terms": "<b>Haalawwan fudhachuu:</b> yeroo ati haalawwan keenya fudhatte."
+      },
+      "use": {
+        "title": "Akkamitti itti fayyadamna",
+        "account": "Herrega kee banuu fi eeguu, akkasumas akka seentu siif dandeessisuuf.",
+        "activity": "Sochii, yeroowwan seensaa fi beeksisa kee mataa keetii siif agarsiisuuf.",
+        "abuse": "Itti fayyadama sirrii hin taane kan akka yaalii seensaa hin milkoofne irra deddeebi'ee adda baasuu fi ittisuuf.",
+        "auctions": "Tajaajilli kun yommuu jalqabu caalbaasiiwwan geggeessuu fi kaffaltiiwwan mirkaneessuuf.",
+        "noSale": "Odeeffannoo dhuunfaa kee hin gurgurru."
+      },
+      "protect": {
+        "title": "Akkamitti eegna",
+        "body": "Jechoonni icciitii haashii kallattii tokkoo qofaan kuufamu. Kuukiiwwan seensaa HTTP-only dha, kanaaf iskiriptiiwwan fuula irra jiran dubbisuu hin danda'an. Tookanoonni haaromsaa haashiin kuufamu, yeroo itti fayyadaman hundas ni jijjiiramu. Kuusaa daataa argachuun tajaajila Mella kan isa barbaadan qofaaf daangeffameera."
+      },
+      "cookies": {
+        "title": "Kuukiiwwan",
+        "body": "Mella kuukiiwwan bu'uuraa seenaa akka turtuu fi afaan kee yaadachuuf barbaachisan qofa fayyadama. Kuukiiwwan beeksisaa ykn xiinxalaa hin fayyadamnu.",
+        "at": "<b>mella_at:</b> kuukii seensaa yeroo gabaabaaf turu.",
+        "rt": "<b>mella_rt:</b> kuukii seensa kee haaromsuuf qofa tajaajilu.",
+        "auth": "<b>mella_auth:</b> mallattoo marsariitiin gara fuula seensaatti si erguu qabaachuu isaa beeksisu.",
+        "locale": "<b>NEXT_LOCALE:</b> afaan ati filatte yaadata."
+      },
+      "retention": {
+        "title": "Hammam turuuf kuufna",
+        "body": "Odeeffannoo herrega keetii hamma herregni kee jirutti kuufna. Yeroowwan seensaa ofumaan dhumu. Seenaa herrega keetii akka ilaaltuuf galmeewwan sochii ni kuufamu. Yeroon kuusaa osoo hin jalqabin dura ni murteeffama."
+      },
+      "choices": {
+        "title": "Filannoowwan kee",
+        "body": "Maqaa, imeelii, lakkoofsa bilbilaa, maqaa fayyadamaa Telegram fi suuraa piroofaayilii kee yeroo kamiyyuu qindaa'ina herrega keetii keessatti haaromsuu dandeessa, meeshaa kamirraayyuu ba'uus dandeessa. Garagalcha odeeffannoo keetii gaafachuuf ykn herrega kee cufuuf nu qunnami."
+      },
+      "contact": {
+        "title": "Nu qunnami",
+        "body": "Gaaffiiwwan dhuunfaa: <email></email>."
+      }
+    },
+    "terms": {
+      "who": {
+        "title": "1. Mella eenyutu fayyadamuu danda'a",
+        "body": "Yoo xiqqaate umriin kee waggaa 18 ta'uu fi waliigaltee hidhaa qabu seenuuf ga'umsa qabaachuu qabda. Sirrii ta'uu odeeffannoo yeroo herrega bantu kenniteef itti gaafatamaan atidha."
+      },
+      "account": {
+        "title": "2. Herrega kee",
+        "private": "Jecha icciitii kee icciitiin qabadhu. Sochii herrega kee keessaan raawwatamuuf itti gaafatamaan atidha.",
+        "one": "Namni tokko herrega tokko qofa qabaachuu danda'a. Teessoon imeelii, lakkoofsi bilbilaa fi maqaan fayyadamaa Telegram kee tokkoon tokkoon isaanii herrega tokko qofa wajjin walqabachuu danda'u.",
+        "change": "Odeeffannoo kee qindaa'ina herrega keetii keessatti jijjiiruu dandeessa. Imeelii ykn lakkoofsa bilbilaa jijjiiruuf jecha icciitii kee ammaa barbaachisa.",
+        "close": "Herregoota haalawwan kana cabsuuf itti fayyadaman, ykn fayyadamtoota biroo ykn Mella balaaf saaxilan ni dhaabuu ykn ni cufuu dandeenya."
+      },
+      "auctions": {
+        "title": "3. Caalbaasiiwwan fi kaffaltii galmee",
+        "body": "Caalbaasii tokko irratti hirmaachuuf kaffaltii galmee dhaabbataa caalbaasii sanaa kaffalta. Caalbaasiin hundi osoo hin galmaa'in dura gatii jalqabaa, kaffaltii galmee, baay'ina galmee xiqqaa fi guyyaawwan isaa ibsa.",
+        "cancel": "Caalbaasiin tokko baay'ina galmee mirkanaa'e xiqqaa yoo hin geenye ni haqama, kaffaltiin galmee caalbaasii sanaaf kaffalame hundis ni deebi'a.",
+        "open": "Baay'ina xiqqaa yoo ga'e, hirmaattota galmaa'aniif caalbaasiin ni banama. Gatiin sirrii olaanaan ni injifata, injifataan gatii ittiin injifate ni kaffala.",
+        "rules": "Dambiiwwan addaa caalbaasii tokkoon tokkoon isaa fuula caalbaasii sanaa irratti mul'atu, caalbaasii sanaaf kutaa haalawwan kanaa ta'u."
+      },
+      "payments": {
+        "title": "4. Kaffaltiiwwan",
+        "body": "Gatiiwwan hundi qarshii Itoophiyaatiin (ETB) ti. Jalqaba irratti kaffaltiiwwan gareen keenya harkaan mirkaneessa. Galmeen kan mirkanaa'u erga kaffaltiin kee mirkanaa'ee booda qofa. Yommuu mirkanaa'u beeksisa Mella keetiin sitti himna."
+      },
+      "use": {
+        "title": "5. Itti fayyadama fudhatama qabu",
+        "body": "Mella gowwoomsaaf, gatii fayyadamtoota biroo jeequuf, dhorkaa jalaa ba'uuf herrega banuuf, herrega namoota biroo argachuuf yaaluuf ykn tajaajila jeequuf hin fayyadamin."
+      },
+      "availability": {
+        "title": "6. Argamuu tajaajilaa",
+        "body": "Mella tajaajila jalqabaa irra jira. Tajaajilli marsariitii keenya irratti ibsaman tokko tokko ammallee ijaaramaa jiru, \"Dhiyeenyatti\" jedhamanii mallatteeffamaniiru. Tajaajilli yeroo hunda akka argamuuf ni hojjenna, garuu osoo hin addaan citin akka hojjetu waadaa seenuu hin dandeenyu."
+      },
+      "liability": {
+        "title": "7. Itti gaafatamummaa",
+        "body": "Hamma seerri hayyamutti, Mella miidhaa kallattii hin taaneef ykn miidhaa itti aanee dhufuuf itti gaafatamaa miti. Wanti haalawwan kana keessa jiru kamiyyuu mirga ati seera eegumsa fayyadamtootaa hojii irra jiru jalatti qabdu hin daangessu."
+      },
+      "changes": {
+        "title": "8. Jijjiiramoota",
+        "body": "Mella yommuu guddatu haalawwan kana fooyyessuu dandeenya. Jijjiiramni sun guddaa yoo ta'e, osoo hojii irra hin oolin dura appilikeeshinii keessatti sitti beeksifna."
+      },
+      "law": {
+        "title": "9. Seera bulchu",
+        "body": "Haalawwan kun seerota Itoophiyaa keessatti hojii irra jiraniin bulu. Kutaan kun osoo hin jalqabin dura gorsaa seeraatiin ni mirkanaa'a."
+      },
+      "contact": {
+        "title": "10. Nu qunnami",
+        "body": "Gaaffiiwwan waa'ee haalawwan kanaa: <email></email>."
+      }
+    }
+  },
+  "dash": {
+    "meta": {
+      "dashboard": "Fuula koo",
+      "overview": "Ilaalcha waliigalaa",
+      "activity": "Sochii",
+      "auctions": "Caalbaasiiwwan",
+      "auction": "Caalbaasii",
+      "notifications": "Beeksisota",
+      "payments": "Kaffaltiiwwan",
+      "refunds": "Deebiiwwan",
+      "profile": "Qindaa'ina piroofaayilii",
+      "security": "Qindaa'ina nageenyaa",
+      "sessions": "Meeshaalee itti seente"
+    },
+    "common": {
+      "cancel": "Haqi"
+    },
+    "shell": {
+      "label": "Fuula koo",
+      "loading": "Fuulli kee fe'aa jira",
+      "nav": {
+        "overview": "Ilaalcha waliigalaa",
+        "auctions": "Caalbaasiiwwan",
+        "payments": "Kaffaltiiwwan",
+        "refunds": "Deebiiwwan",
+        "notifications": "Beeksisota",
+        "activity": "Sochii",
+        "settings": "Qindaa'ina"
+      },
+      "unread": "{count} hin dubbifamne",
+      "notificationsUnread": "Beeksisota, {count} hin dubbifamne",
+      "adminWorkspace": "Kutaa bulchiinsaa",
+      "signOut": "Ba'i",
+      "openMenu": "Baafata bani",
+      "closeMenu": "Baafata cufi",
+      "menu": "Baafata"
+    },
+    "overview": {
+      "welcome": "Baga nagaan dhufte, {name}",
+      "lastSignIn": "Kana dura yeroo dhumaaf kan seente {date} ture.",
+      "ready": "Herregni kee qophaa'eera.",
+      "browse": "Caalbaasiiwwan banaa ta'an ilaali ykn kanneen itti makamte hordofi.",
+      "profileSummary": "Cuunfaa piroofaayilii",
+      "editProfile": "Piroofaayilii sirreessi",
+      "accountActive": "Herregni hojii irra jira",
+      "memberSince": "Miseensa erga {date}",
+      "email": "Imeelii",
+      "phone": "Bilbila",
+      "notLinked": "Hin walqabsiifamne",
+      "passwordChanged": "Jechi icciitii yeroo dhumaaf kan jijjiirame",
+      "getSetUp": "Qophii kee xumuri",
+      "doneOf": "{total} keessaa {done} xumurameera",
+      "checkPicture": "Suuraa piroofaayilii dabali",
+      "checkTelegram": "Maqaa fayyadamaa Telegram kee walqabsiisi",
+      "checkPassword": "Jecha icciitii cimaa uumi",
+      "yourAuctions": "Caalbaasiiwwan kee",
+      "viewAll": "Hunda ilaali",
+      "browseAuctions": "Caalbaasiiwwan ilaali",
+      "noAuctions": "Hanga ammaatti caalbaasiin hin jiru",
+      "noAuctionsBody": "Meeshaa tokkoof galmaa'i, kaffaltii isaa Telebirr'n kaffali, erga raggaasifamtee booda gatii dhiyeessi.",
+      "recentActivity": "Sochii dhiyoo",
+      "nothingYet": "Hanga ammaatti homtuu hin jiru",
+      "nothingYetBody": "Seensonni kee fi jijjiiramni herregaa as ni mul'atu.",
+      "notifications": "Beeksisota",
+      "unread": "{count} hin dubbifamne",
+      "unreadOne": "Hin dubbifamne",
+      "openInbox": "Hunda bani",
+      "caughtUp": "Hunda dubbifteetta",
+      "caughtUpBody": "Ergaawwan haaraan Mella irraa dhufan as ni mul'atu."
+    },
+    "activity": {
+      "title": "Sochii herregaa",
+      "description": "Galmee seensaa fi jijjiirama herrega keetii. Waan hin beekne yoo argite jecha icciitii kee jijjiiri, meeshaalee biroo irraas ba'i.",
+      "empty": "Hanga ammaatti sochiin hin jiru",
+      "emptyBody": "Seensonni fi jijjiiramni herregaa as ni tarreeffamu.",
+      "security": "Nageenya"
+    },
+    "notifications": {
+      "title": "Beeksisota",
+      "description": "Odeeffannoo waa'ee herrega kee, caalbaasiiwwan, kaffaltiiwwan fi deebiiwwan.",
+      "markAll": "Hunda akka dubbifametti mallatteessi",
+      "allRead": "Beeksisonni hundi akka dubbifamanitti mallatteeffamaniiru.",
+      "caughtUp": "Hunda dubbifteetta",
+      "caughtUpBody": "Wanti xiyyeeffannoo kee barbaadu yommuu jiraatu as ni mul'ata.",
+      "unreadLabel": "{title}, hin dubbifamne, akka dubbifametti mallatteessi"
+    },
+    "settings": {
+      "title": "Qindaa'ina",
+      "description": "Piroofaayilii, afaan, nageenya seensaa fi meeshaalee itti seente bulchi.",
+      "label": "Qindaa'ina",
+      "profile": "Piroofaayilii",
+      "security": "Nageenya",
+      "devices": "Meeshaalee"
+    },
+    "security": {
+      "title": "Jecha icciitii jijjiiri",
+      "description": "Jecha icciitii jijjiiruun meeshaalee biroo hunda irraa si baasa.",
+      "current": "Jecha icciitii ammaa",
+      "new": "Jecha icciitii haaraa",
+      "hint": "Yoo xiqqaate qubee 10, qubee tokkoo fi lakkoofsa tokko kan qabu.",
+      "confirm": "Jecha icciitii haaraa mirkaneessi",
+      "submit": "Jecha icciitii haaromsi",
+      "changed": "Jechi icciitii jijjiirameera.",
+      "changedOthers": "Jechi icciitii jijjiirameera. {count, plural, one {Meeshaan biroo # ba'eera} other {Meeshaaleen biroo # ba'aniiru}}.",
+      "protectedTitle": "Herregni kee akkamitti eegama",
+      "passwordChanged": "Jechi icciitii yeroo dhumaaf kan jijjiirame",
+      "lastSignIn": "Seensa dhumaa",
+      "thisSession": "Yeroo seensaa kana",
+      "tip": "Yaalii seensaa hin milkoofne hedduu booda seensi daqiiqaa muraasaaf ni dhaabata. Waan herrega kee irratti raawwatame <activity>sochii</activity> keessatti ilaali, yeroowwan seensaa hin beekne immoo <devices>meeshaalee</devices> jalatti dhaabi."
+    },
+    "sessions": {
+      "title": "Bakkeewwan itti seente",
+      "description": "Meeshaa hin beekne yoo jiraate baasi, jecha icciitii kees jijjiiri.",
+      "signOutAll": "Meeshaalee biroo hunda irraa ba'i",
+      "empty": "Yeroon seensaa hojii irra jiru hin jiru",
+      "emptyBody": "Meeshaalee as ilaaluuf irra deebi'ii seeni.",
+      "unknownDevice": "Meeshaa hin beekamne",
+      "thisDevice": "Meeshaa kana",
+      "thisDeviceLower": "Meeshaan kun",
+      "activeSince": "Kan hojii irra ture {active}, kan seene {signedIn}",
+      "signOut": "Baasi",
+      "signedOutOne": "Meeshaan ba'eera.",
+      "signedOutMany": "{count, plural, one {Meeshaan # ba'eera} other {Meeshaaleen # ba'aniiru}}.",
+      "confirmOneTitle": "Meeshaa kana baasta?",
+      "confirmOneBody": "{device} yeroo kanatti ni ba'a, irra deebi'ee seenuu qaba.",
+      "signOutDevice": "Meeshaa baasi",
+      "confirmAllTitle": "Meeshaalee biroo hunda irraa baata?",
+      "confirmAllBody": "{count, plural, one {Meeshaan biroo # ni ba'a} other {Meeshaaleen biroo # ni ba'u}}. As seentee ni turta.",
+      "signOutOthers": "Meeshaalee biroo irraa ba'i"
+    },
+    "profile": {
+      "avatarTitle": "Suuraa piroofaayilii",
+      "avatarDescription": "Suuraa kee kan argu ati qofa. JPEG, PNG ykn WebP, hanga 2 MB.",
+      "avatarChoose": "Suuraa piroofaayilii filadhu",
+      "avatarChange": "Suuraa jijjiiri",
+      "avatarUpload": "Suuraa fe'i",
+      "avatarType": "Suuraa JPEG, PNG ykn WebP fayyadami.",
+      "avatarSize": "Suuraa 2 MB gadi ta'e filadhu.",
+      "avatarUpdated": "Suuraan piroofaayilii haaromfameera.",
+      "avatarRemoved": "Suuraan piroofaayilii haqameera.",
+      "remove": "Haqi",
+      "personalTitle": "Odeeffannoo dhuunfaa",
+      "fullName": "Maqaa guutuu",
+      "telegram": "Maqaa fayyadamaa Telegram",
+      "telegramHint": "Seenuufis itti fayyadamuu dandeessa.",
+      "saveChanges": "Jijjiirama olkaa'i",
+      "saved": "Piroofaayiliin olkaa'ameera.",
+      "languageTitle": "Afaan",
+      "languageDescription": "Marsariitiif, fuula keetiif fi beeksisota keetiif tajaajila; meeshaa itti seentu kamiyyuu irratti.",
+      "languageSaved": "Afaan gara {language}tti jijjiirameera.",
+      "emailTitle": "Teessoo imeelii",
+      "emailDescription": "Seenuuf fi waa'ee herrega keetii si quunnamuuf tajaajila.",
+      "change": "Jijjiiri",
+      "notVerified": "Hin mirkanoofne",
+      "newEmail": "Teessoo imeelii haaraa",
+      "currentPassword": "Jecha icciitii ammaa",
+      "confirmHint": "Ati ta'uu kee mirkaneessuuf gaafanna.",
+      "updateEmail": "Imeelii haaromsi",
+      "emailUpdated": "Teessoon imeelii haaromfameera.",
+      "phoneTitle": "Lakkoofsa bilbilaa",
+      "phoneDescription": "Seenuuf fi gara fuulduraatti kaffaltiiwwan kee mirkaneessuuf tajaajila.",
+      "newPhone": "Lakkoofsa bilbilaa haaraa",
+      "updatePhone": "Lakkoofsa bilbilaa haaromsi",
+      "phoneUpdated": "Lakkoofsi bilbilaa haaromfameera.",
+      "accountTitle": "Herrega",
+      "status": "Haala",
+      "active": "Hojii irra",
+      "memberSince": "Miseensa erga",
+      "accountType": "Gosa herregaa",
+      "customer": "Maamila"
+    },
+    "auctions": {
+      "title": "Caalbaasiiwwan",
+      "description": "Caalbaasiiwwan itti galmoofte fi tokkoon tokkoon isaanii keessatti wanta itti aanee gootu.",
+      "showMine": "Caalbaasiiwwan koo agarsiisi",
+      "browse": "Caalbaasiiwwan ilaali",
+      "empty": "Hanga ammaatti caalbaasii tokkotti hin makamne",
+      "emptyBody": "Meeshaa filadhu, kaffaltii galmee Telebirr'n kaffali, erga raggaasifamtee booda gatii dhiyeessi.",
+      "nextPayment": "Kaffaltii: {status}",
+      "nextPay": "Kaffaltii galmee kaffali",
+      "nextLive": "Caalbaasiin kallattiin jira",
+      "nextWon": "Injifatteetta — meeshaa keef kaffali",
+      "nextEnded": "Caalbaasiin xumurameera",
+      "nextReady": "Gatii dhiyeessuuf qophaa'aa"
+    },
+    "payments": {
+      "title": "Kaffaltiiwwan",
+      "description": "Dabarsoota Telebirr ati galchite fi tokkoon tokkoon isaanii mirkaneessa keessatti sadarkaa irra jiran.",
+      "empty": "Hanga ammaatti kaffaltiin hin jiru",
+      "emptyBody": "Kaffaltii galmee Telebirr'n kaffaltee lakkoofsa daldalaa yommuu galchitu as ni mul'ata.",
+      "fromPhone": "{amount} {phone} irraa",
+      "infoNeeded": "Odeeffannoo barbaachisu:",
+      "reply": "Deebisi",
+      "notVerified": "Hin mirkanoofne: {note}",
+      "refundStatus": "Deebii: {status}",
+      "replyTitle": "Garee faayinaansiif deebii kenni",
+      "theirQuestion": "Gaaffii isaanii",
+      "yourAnswer": "Deebii kee",
+      "correctDetails": "Bal'ina kamiyyuu armaan gadii sirreessi (akkuma jirutti turuuf duwwaa dhiisi)",
+      "transactionNumber": "Lakkoofsa daldalaa",
+      "senderPhone": "Bilbila ergaa",
+      "amount": "Hanga (ETB)",
+      "sendReply": "Deebii ergi",
+      "replySent": "Galatoomi. Kaffaltiin kee gara toora mirkaneessaatti deebi'eera."
+    },
+    "refunds": {
+      "title": "Deebiiwwan",
+      "description": "Deebiiwwan erga namoota lamaan raggaasifamanii booda Telebirr'n harkaan siif ergamu.",
+      "requestTitle": "Deebii gaafadhu",
+      "requestDescription": "Nageenya keetiif, bal'ina kaffaltii Telebirr jalqabaa irra deebi'ii galchi.",
+      "empty": "Deebiin hin jiru",
+      "emptyBody": "Caalbaasiin tokko galma isaa yoo hin geenye kaffaltiin kee ofumaan deebi'a; as hordofuu dandeessa.",
+      "summary": "Kaffaltii jalqabaa <mono>{reference}</mono> · gara {phone} · kan gaafatame {date}",
+      "sent": "Kan ergame {date} · wabii Telebirr <mono>{reference}</mono>",
+      "whichPayment": "Kaffaltii kami?",
+      "choosePayment": "Kaffaltii mirkanaa'e filadhu",
+      "originalReference": "Lakkoofsa daldalaa jalqabaa",
+      "paidFrom": "Bilbila ati irraa kaffalte",
+      "sendTo": "Deebiin kan ergamu (lakkoofsa Telebirr)",
+      "reason": "Sababa",
+      "reasonHint": "Yoo xiqqaate qubee 10.",
+      "process": "Deebiiwwan namoota adda addaatiin ilaalamanii raggaasifamu, achiis Telebirr'n harkaan ergamu. Sadarkaa hundatti beeksisni siif dhufa.",
+      "submit": "Deebii gaafadhu",
+      "requested": "Deebiin gaafatameera. Ni ilaalla, haala isaas sitti himna."
+    }
+  },
+  "room": {
+    "notFound": "Caalbaasiin hin argamne.",
+    "back": "Caalbaasiiwwan koo",
+    "participation": "Hirmaannaa kee",
+    "youAre": "Caalbaasii kana keessatti dorgomaa {number} dha",
+    "history": "Seenaa gatii",
+    "updates": "Sekondii muraasa hundaan haaromfama",
+    "report": "Rakkoo caalbaasii gabaasi",
+    "infoTitle": "Gareen faayinaansii keenyaa odeeffannoo dabalataa barbaada",
+    "infoReply": "Fuula kaffaltiiwwanii irratti deebii kenni",
+    "verified": "Garee faayinaansii keenyaatiin mirkanaa'eera.",
+    "checking": "Ogeessi faayinaansii dabarsa kana ibsa Telebirr Mella wajjin wal bira qabaa jira; yeroo baay'ee sa'aatii hojii muraasa keessatti. Akkuma mirkanaa'eef beeksisni siif dhufa.",
+    "registered": "Galmoofteetta.",
+    "registeredBid": "Galmoofteetta; caalbaasiin yommuu banamu gatii dhiyeessuu dandeessa.",
+    "withdrawn": "Galmeen kaafameera.",
+    "staff": "Herregoonni hojjettootaa caalbaasii irratti hirmaachuu hin danda'an.",
+    "free": "Seensi caalbaasii kanaa bilisa.",
+    "freeReview": "Gareen keenya ga'umsa kee ni mirkaneessa.",
+    "freeBid": "Caalbaasiin akkuma banameen gatii dhiyeessuu dandeessa.",
+    "join": "Caalbaasii kana irratti hirmaadhu",
+    "payIntro": "Kaffaltii galmee {fee} Telebirr'n kaffali, achiis lakkoofsa daldalaa armaan gaditti galchi. Kanaan galmaa'ta —",
+    "payIntroReview": "achiis gareen keenya ga'umsa kee mirkaneessa.",
+    "payIntroBid": "erga gareen faayinaansii keenyaa dabarsa sana mirkaneessee booda gatii dhiyeessuu dandeessa.",
+    "registerAndPay": "Galmaa'iitii kaffaltii galchi",
+    "closed": "Galmeen caalbaasii kanaa cufameera.",
+    "rejectedPayment": "Daldala {reference} mirkaneessuu hin dandeenye: {note}. Dabarsa biraa galchuu dandeessa.",
+    "checkDetails": "maaloo bal'ina isaa mirkaneeffadhu",
+    "withdraw": "Galmee koo kaasi",
+    "feeVerified": "Kaffaltiin kee mirkanaa'eera. Gareen galmee keenyaa ga'umsa gatii dhiyeessuu kee mirkaneessaa jira.",
+    "notApproved": "Galmeen kee hin raggaasifamne. Kaffaltiin kee mirkanaa'e siif ni deebi'a.",
+    "notApprovedNote": "Galmeen kee hin raggaasifamne: {note}. Kaffaltiin kee mirkanaa'e siif ni deebi'a.",
+    "refunded": "Kaffaltiin galmee keetii deebi'eera.",
+    "won": "{amount}'n injifatteetta",
+    "ended": "Caalbaasiin kun xumurameera.",
+    "lost": "Dorgomaan biraa injifateera. Waan hirmaatteef galatoomi.",
+    "approved": "Raggaasifamteetta. Yommuu galmi galmee milkaa'u caalbaasiin {when} banama.",
+    "paused": "Caalbaasiin yeroof dhaabateera. Dhiyeenyatti itti fufa.",
+    "closing": "Caalbaasiin cufameera. Bu'aan mirkanaa'aa jira.",
+    "cancelled": "Caalbaasiin kun haqameera. Kaffaltiin kee siif ni deebi'a.",
+    "steps": {
+      "label": "Adeemsa kee",
+      "pay": "Galmee fi kaffaltii",
+      "verification": "Mirkaneessa",
+      "eligibility": "Ga'umsa",
+      "bid": "Gatii dhiyeessuu"
+    },
+    "bid": {
+      "atLeast": "Yoo xiqqaate {amount} dhiyeessi.",
+      "placed": "Gatiin {amount} dhiyaateera.",
+      "leading": "Gatiin olaanaan kan kee ti ({amount})",
+      "outbid": "Dorgomaan biraa si caaleera. Gatii kee olaanaa: {amount}",
+      "yourBid": "Gatii kee (ETB)",
+      "hint": "Xiqqaate {min} · dabalata {inc}",
+      "review": "Gatii ilaali",
+      "confirmTitle": "Gatii kee mirkaneessi",
+      "youAreBidding": "Kan ati dhiyeessaa jirtu",
+      "binding": "«{title}» irratti. Gatiin dhiyaate ni hidha, deebi'ee kaafamuu hin danda'u. Yoo injifatte hanga kana Telebirr'n kaffalta.",
+      "place": "Gatii dhiyeessi"
+    },
+    "dispute": {
+      "title": "Rakkoo caalbaasii gabaasi",
+      "description": "Waan uumame nutti himi. Ogeessi deeggarsaa qoratee deebii siif kenna.",
+      "subject": "Mata duree",
+      "what": "Maaltu uumame?",
+      "hint": "Yoo xiqqaate qubee 20. Yoo dandeesse yeroo fi hanga galchi.",
+      "send": "Gabaasa ergi",
+      "sent": "Galatoomi. Gareen deeggarsaa keenyaa ni ilaala."
+    },
+    "telebirr": {
+      "title": "Telebirr'n kaffali",
+      "amount": "Hanga ergamu",
+      "number": "Lakkoofsa seeraa Mella",
+      "copy": "Lakkoofsa Telebirr garagalchi",
+      "copied": "Garagalfameera.",
+      "accountName": "Maqaa herregaa",
+      "notConfigured": "Lakkoofsi kaffaltii seeraa ammallee hin beeksifamne. Maaloo osoo hin kaffaltin dura eegi.",
+      "pin": "Hojjettoonni Mella gonkumaa PIN kee hin gaafatan. Gaaffii qabdaa? {phone} bilbili."
+    },
+    "paymentForm": {
+      "reference": "Lakkoofsa daldalaa Telebirr",
+      "referencePlaceholder": "fkn. CHK1A2B3C4",
+      "senderPhone": "Lakkoofsa bilbilaa ati irraa kaffalte",
+      "amount": "Hanga ergame (ETB)",
+      "date": "Guyyaa fi sa'aatii dabarsaa",
+      "note": "Yaadannoo garee faayinaansii keenyaaf",
+      "disclaimer": "Unka kana galchuun kaffaltii kee hin mirkaneessu. Namni tokko dabarsa hunda ibsa Telebirr Mella wajjin wal bira qaba. Lakkoofsi daldalaa tokkoon tokkoon isaa al tokko qofa tajaajila.",
+      "submit": "Mirkaneessaaf galchi",
+      "submitted": "Kaffaltiin galmeera. Gareen faayinaansii keenyaa ni mirkaneessa."
+    }
+  },
+  "activity": {
+    "REGISTERED": "Herregni baname",
+    "LOGIN_SUCCEEDED": "Seenteetta",
+    "LOGIN_FAILED": "Yaalii seensaa hin milkoofne",
+    "LOGOUT": "Baateetta",
+    "TOKEN_REUSE_DETECTED": "Nageenyaaf meeshaan tokko akka ba'u taasifame",
+    "PASSWORD_CHANGED": "Jechi icciitii jijjiirame",
+    "EMAIL_CHANGED": "Teessoon imeelii jijjiirame",
+    "PHONE_CHANGED": "Lakkoofsi bilbilaa jijjiirame",
+    "TELEGRAM_CHANGED": "Maqaan fayyadamaa Telegram haaromfame",
+    "PROFILE_UPDATED": "Piroofaayiliin haaromfame",
+    "AVATAR_UPDATED": "Suuraan piroofaayilii haaromfame",
+    "AVATAR_REMOVED": "Suuraan piroofaayilii haqame",
+    "SESSION_REVOKED": "Meeshaan tokko ba'e",
+    "OTHER_SESSIONS_REVOKED": "Meeshaaleen biroo ba'an",
+    "ACCOUNT_LOCKED": "Yaalii hin milkoofne booda seensi dhaabate",
+    "AUCTION_REGISTERED": "Caalbaasiif galmoofte",
+    "AUCTION_REGISTRATION_WITHDRAWN": "Caalbaasii irraa baate",
+    "PAYMENT_SUBMITTED": "Kaffaltii Telebirr galchite",
+    "PAYMENT_UPDATED": "Bal'ina kaffaltii haaromsite",
+    "BID_PLACED": "Gatii dhiyeessite",
+    "REFUND_REQUESTED": "Deebii gaafatte",
+    "DISPUTE_OPENED": "Rakkoo caalbaasii gabaasite"
+  },
+  "notifications": {
+    "account": {
+      "welcome": {
+        "title": "Baga gara Mella dhufte",
+        "body": "Herregni kee qophaa'eera. Akka si beeknuuf piroofaayilii kee xumuri, suuraas dabali."
+      },
+      "locked": {
+        "title": "Seensi yeroof dhorkameera",
+        "body": "Yaaliiwwan seensaa hin milkoofne {attempts} taasifamaniiru. Seensi daqiiqaa {minutes}f dhaabateera."
+      },
+      "tokenReuse": {
+        "title": "Meeshaan seene tokko haqame",
+        "body": "Tookanni seensaa moofaan irra deebi'amee fayyadamuu isaa waan argineef, nageenya keetiif meeshaa sana baasneerra. Yoo ati hin taane jecha icciitii kee jijjiiri."
+      },
+      "emailChanged": {
+        "title": "Teessoon imeelii jijjiirameera",
+        "body": "Imeeliin seensa keetii amma {email} dha. Yoo kana ati hin goone, battaluma jecha icciitii kee jijjiiri."
+      },
+      "phoneChanged": {
+        "title": "Lakkoofsi bilbilaa jijjiirameera",
+        "body": "Lakkoofsi bilbila keetii amma {phone} dha. Yoo kana ati hin goone, battaluma jecha icciitii kee jijjiiri."
+      },
+      "passwordChanged": {
+        "title": "Jechi icciitii jijjiirameera",
+        "body": "Jechi icciitii kee jijjiirameera."
+      },
+      "passwordChangedOthers": {
+        "title": "Jechi icciitii jijjiirameera",
+        "body": "Jechi icciitii kee jijjiirameera, {count, plural, one {meeshaan biroo # ba'eera} other {meeshaaleen biroo # ba'aniiru}}."
+      },
+      "reactivated": {
+        "title": "Herregni kee irra deebi'ee hojii irra oole",
+        "body": "{reason}"
+      },
+      "suspended": {
+        "title": "Herregni kee dhorkameera",
+        "body": "{reason}"
+      }
+    },
+    "staff": {
+      "welcome": {
+        "title": "Baga gara garee Mella dhufte",
+        "body": "Herregni hojjetaa kee qophaa'eera. Yeroo jalqabaaf yommuu seentu jecha icciitii haaraa qopheessi."
+      },
+      "roleGranted": {
+        "title": "Hayyamni kee jijjiirameera",
+        "body": "Gaheen {role} siif kennameera."
+      },
+      "permissionGranted": {
+        "title": "Hayyamni kee jijjiirameera",
+        "body": "Kun siif kennameera: {permission}."
+      },
+      "permissionRemoved": {
+        "title": "Hayyamni kee jijjiirameera",
+        "body": "Kun hayyama kee irraa haqameera: {permission}."
+      },
+      "departmentsJoined": {
+        "title": "Kutaaleen kee jijjiiramaniiru",
+        "body": "{joined}tti makamteetta. Hayyamni kee dhuunfaa hin jijjiiramne."
+      },
+      "departmentsLeft": {
+        "title": "Kutaaleen kee jijjiiramaniiru",
+        "body": "{left} irraa baateetta. Hayyamni kee dhuunfaa hin jijjiiramne."
+      },
+      "departmentsJoinedLeft": {
+        "title": "Kutaaleen kee jijjiiramaniiru",
+        "body": "{joined}tti makamteetta, {left} irraa immoo baateetta. Hayyamni kee dhuunfaa hin jijjiiramne."
+      },
+      "departmentRemoved": {
+        "title": "Kutaan tokko haqameera",
+        "body": "{department} haqameera. Hayyamni kee dhuunfaa hin jijjiiramne."
+      },
+      "departmentAdded": {
+        "title": "{department}tti makamteetta",
+        "body": "{department}tti {position, select, HEAD {akka itti gaafatamaa kutaatti} other {akka miseensaatti}} dabalamteetta."
+      },
+      "requestApproved": {
+        "title": "Gaaffiin raggaasifameera",
+        "body": "Gaaffiin {type, select, AUCTION_CANCEL {haqiinsa caalbaasii} BID_VOID {haqiinsa gatii} PAYMENT_REOPEN {kaffaltii irra deebi'anii banuu} other {raggaasisaa}} kee raggaasifamee raawwatameera. {note}"
+      },
+      "requestRejected": {
+        "title": "Gaaffiin didameera",
+        "body": "Gaaffiin {type, select, AUCTION_CANCEL {haqiinsa caalbaasii} BID_VOID {haqiinsa gatii} PAYMENT_REOPEN {kaffaltii irra deebi'anii banuu} other {raggaasisaa}} kee didameera. {note}"
+      },
+      "taskNew": {
+        "title": "Hojii haaraa siif kenname",
+        "body": "{task} (dursa {priority, select, LOW {gadi aanaa} MEDIUM {giddugaleessa} HIGH {olaanaa} URGENT {ariifachiisaa} other {idilee}}){due, select, none {} other { · guyyaa dhumaa {due}}}"
+      },
+      "taskAssigned": {
+        "title": "Hojiin tokko siif ramadameera",
+        "body": "{task}"
+      },
+      "paymentAssigned": {
+        "title": "Kaffaltiin siif ramadameera",
+        "body": "Maaloo daldala Telebirr {reference} mirkaneessi."
+      }
+    },
+    "auction": {
+      "registeredFree": {
+        "title": "«{title}»f galmoofteetta",
+        "body": "Seensi bilisa. Caalbaasiin akkuma banameen gatii dhiyeessuu dandeessa."
+      },
+      "registeredFreeReview": {
+        "title": "«{title}»f galmoofteetta",
+        "body": "Seensi bilisa. Ga'umsa gatii dhiyeessuu kee dhiyeenyatti ni mirkaneessina."
+      },
+      "registeredPay": {
+        "title": "«{title}»f galmoofteetta",
+        "body": "Galmee kee xumuruuf kaffaltii galmee ETB {fee} Telebirr'n kaffaliitii lakkoofsa daldalaa galchi."
+      },
+      "outbid": {
+        "title": "«{title}» irratti caalamteetta",
+        "body": "Gatiin olaanaan amma ETB {amount} dha."
+      },
+      "eligible": {
+        "title": "Amma gatii dhiyeessuu dandeessa",
+        "body": "Galmeen kee «{title}»f raggaasifameera. Caalbaasiin akkuma banameen gatii dhiyeessuu dandeessa."
+      },
+      "notEligible": {
+        "title": "Galmeen hin raggaasifamne",
+        "body": "Galmeen kee «{title}»f hin raggaasifamne: {note}. Kaffaltiin kee mirkanaa'e siif ni deebi'a."
+      },
+      "bidVoided": {
+        "title": "Gatiin kee tokko haqameera",
+        "body": "Gatiin ETB {amount} ati «{title}» irratti dhiyeessite madaallii booda haqameera: {reason}"
+      },
+      "won": {
+        "title": "«{title}» injifatteetta",
+        "body": "Gatiin kee ETB {amount} kan injifate dha. Tarkaanfii kaffaltiif caalbaasicha fuula kee keessatti bani."
+      },
+      "lost": {
+        "title": "«{title}» xumurameera",
+        "body": "Waan gatii dhiyeessiteef galatoomi. Dorgomaan biraa caalbaasii kana injifateera."
+      },
+      "cancelled": {
+        "title": "«{title}» haqameera",
+        "body": "Caalbaasiin kun hin geggeeffamu. Kaffaltiin galmee mirkanaa'e kamiyyuu Telebirr'n siif ni deebi'a; «Deebiiwwan» jalatti hordofuu dandeessa."
+      },
+      "disputeResolved": {
+        "title": "Komiin ati waa'ee «{title}» dhiyeessite furameera",
+        "body": "{resolution}"
+      },
+      "disputeClosed": {
+        "title": "Komiin ati waa'ee «{title}» dhiyeessite cufameera",
+        "body": "{resolution}"
+      }
+    },
+    "payment": {
+      "received": {
+        "title": "Kaffaltiin mirkaneessaaf nu ga'eera",
+        "body": "Daldalli {reference} nu ga'eera. Gareen faayinaansii keenyaa Telebirr wajjin wal bira qabee ni mirkaneessa — lakkoofsa galchuun qofti kaffaltii hin mirkaneessu."
+      },
+      "verified": {
+        "title": "Kaffaltiin mirkanaa'eera",
+        "body": "Kaffaltiin Telebirr kee {reference} mirkanaa'eera."
+      },
+      "verifiedCancelled": {
+        "title": "Kaffaltiin mirkanaa'eera",
+        "body": "Kaffaltiin Telebirr kee {reference} mirkanaa'eera. Caalbaasiin waan haqameef deebiin siif banameera."
+      },
+      "verifiedBid": {
+        "title": "Kaffaltiin mirkanaa'eera",
+        "body": "Kaffaltiin Telebirr kee {reference} mirkanaa'eera. Caalbaasiin akkuma banameen gatii dhiyeessuu dandeessa."
+      },
+      "verifiedReview": {
+        "title": "Kaffaltiin mirkanaa'eera",
+        "body": "Kaffaltiin Telebirr kee {reference} mirkanaa'eera. Ga'umsi kee amma madaalamaa jira."
+      },
+      "rejected": {
+        "title": "Kaffaltiin mirkanaa'uu hin dandeenye",
+        "body": "Daldala Telebirr {reference} mirkaneessuu hin dandeenye: {note}"
+      },
+      "infoRequested": {
+        "title": "Waa'ee kaffaltii keetii odeeffannoo dabalataa barbaanna",
+        "body": "{message}"
+      },
+      "reopened": {
+        "title": "Kaffaltiin kee irra deebi'amee qoratamaa jira",
+        "body": "Daldalli {reference} garee faayinaansii keenyaatiin irra deebi'amee mirkanaa'aa jira."
+      }
+    },
+    "refund": {
+      "openedSystem": {
+        "title": "Deebiin siif banameera",
+        "body": "{reason}. Erga raggaasifamee booda ETB {amount} Telebirr'n gara {phone}tti ni deebifna."
+      },
+      "openedStaff": {
+        "title": "Deebiin siif banameera",
+        "body": "Gareen keenya daldala {reference}f deebii baneera."
+      },
+      "approved": {
+        "title": "Deebiin raggaasifameera",
+        "body": "Deebiin ETB {amount} raggaasifameera. Gareen faayinaansii keenyaa Telebirr'n gara {phone}tti ni erga."
+      },
+      "rejected": {
+        "title": "Deebiin hin raggaasifamne",
+        "body": "{reason}"
+      },
+      "sent": {
+        "title": "Deebiin ergameera",
+        "body": "ETB {amount} Telebirr'n gara {phone}tti ergineerra (wabii {reference})."
+      }
+    }
+  }
+}

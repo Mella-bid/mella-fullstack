@@ -11,6 +11,7 @@ import { has } from '../access/access.types';
 import { AccessService } from '../access/access.service';
 import { DashboardService } from './dashboard.service';
 import { CreateTaskDto, TaskCommentDto, TaskListQuery, TasksService, UpdateTaskDto } from './tasks.service';
+import { notice } from '../notifications/messages';
 
 class RangeQuery {
   @IsOptional() @ToDate() @IsDate() from?: Date;
@@ -72,7 +73,7 @@ export class CustomersService {
       const u = await tx.user.update({ where: { id }, data: { status: dto.status }, select: { id: true, status: true } });
       if (dto.status !== 'ACTIVE') await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'account_status_changed' } });
       await this.audit.record(actor, { action: 'customer.status_changed', entityType: 'User', entityId: id, departmentKey: 'REGISTRATION', before: { status: target.status }, after: { status: dto.status }, metadata: { reason: dto.reason } }, tx);
-      await tx.notification.create({ data: { userId: id, type: 'ACCOUNT', title: dto.status === 'ACTIVE' ? 'Your account is active again' : 'Your account was suspended', body: dto.reason } });
+      await tx.notification.create({ data: { userId: id, type: 'ACCOUNT', ...notice(dto.status === 'ACTIVE' ? 'account.reactivated' : 'account.suspended', { reason: dto.reason }) } });
       return u;
     });
   }

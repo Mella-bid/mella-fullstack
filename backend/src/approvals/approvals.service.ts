@@ -6,6 +6,7 @@ import { Actor } from '../common/decorators';
 import { conflict, forbid, invalid, notFound, page } from '../common/errors';
 import { has } from '../access/access.types';
 import { AccessService } from '../access/access.service';
+import { notice } from '../notifications/messages';
 
 export type ApprovalExecutor = (tx: Prisma.TransactionClient, approval: ApprovalRequest, decider: Actor) => Promise<void>;
 
@@ -92,7 +93,7 @@ export class ApprovalsService {
       }
       await this.audit.record(actor, { action: approve ? 'approval.approved' : 'approval.rejected', entityType: approval.entityType, entityId: approval.entityId, metadata: { approvalId: id, type: approval.type, note } }, tx);
       await tx.notification.create({
-        data: { userId: approval.requestedById, type: 'SYSTEM', title: `Request ${approve ? 'approved' : 'rejected'}`, body: `Your ${approval.type.replace(/_/g, ' ').toLowerCase()} request was ${approve ? 'approved and carried out' : 'rejected'}${note ? `: ${note}` : '.'}` },
+        data: { userId: approval.requestedById, type: 'SYSTEM', ...notice(approve ? 'staff.requestApproved' : 'staff.requestRejected', { type: approval.type, note }) },
       });
       return decided;
     }, { timeout: 20_000 });

@@ -2,6 +2,7 @@ import { api } from '@/lib/api';
 import { adminApi } from '@/lib/reauth';
 import type { Page } from '@/types';
 import type {
+  ContentTranslations,
   AdminAuction, AdminBid, AdminMe, AdminPayment, Approval, AuditEntry, Category, DashboardData, DepartmentRow, Dispute,
   FinanceSummary, PermissionDef, PersonRef, Refund, RoleRow, SeparationSettings, StaffDetailData, StaffMember, Task, TelebirrInstructions,
 } from '@/types/admin';
@@ -38,8 +39,8 @@ export const adminService = {
   recentBids: () => api<(AdminBid & { auction: { id: string; title: string; status: string } })[]>('/admin/auctions/recent-bids'),
   voidBid: (bidId: string, reason: string) => post<Approval>(`/admin/bids/${bidId}/void-request`, { reason }),
   categories: () => api<Category[]>('/admin/categories'),
-  createCategory: (body: { name: string; description?: string }) => post<Category>('/admin/categories', body),
-  updateCategory: (id: string, body: { name: string; description?: string }) => patch<Category>(`/admin/categories/${id}`, body),
+  createCategory: (body: { name: string; description?: string; translations?: ContentTranslations }) => post<Category>('/admin/categories', body),
+  updateCategory: (id: string, body: { name: string; description?: string; translations?: ContentTranslations }) => patch<Category>(`/admin/categories/${id}`, body),
   deleteCategory: (id: string) => del(`/admin/categories/${id}`),
 
   // registrations

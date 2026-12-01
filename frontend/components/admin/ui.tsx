@@ -1,6 +1,7 @@
 'use client';
 
 import { Lock, Search } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { Button, type ButtonVariant } from '@/components/ui/button';
@@ -16,12 +17,13 @@ import { cn } from '@/lib/utils';
 
 /** Hides a page from people without the permission. The API refuses them regardless. */
 export function Gate({ any, children }: { any: string[]; children: ReactNode }) {
+  const t = useTranslations('admin.ui');
   const { can } = useAdmin();
   if (!can(...any)) {
     return (
       <Card>
-        <EmptyState icon={<Lock className="size-7" aria-hidden />} title="You do not have access to this area">
-          Access is granted per person or department by a super admin. Ask your department head if you need it.
+        <EmptyState icon={<Lock className="size-7" aria-hidden />} title={t('noAccess')}>
+          {t('noAccessBody')}
         </EmptyState>
       </Card>
     );
@@ -105,6 +107,8 @@ export function ActionDialog({ open, onClose, title, description, fields, submit
   open: boolean; onClose: () => void; title: string; description?: string; fields: FieldSpec[]; submitLabel: string; variant?: ButtonVariant;
   onSubmit: (values: Record<string, any>) => Promise<unknown>; children?: ReactNode; size?: 'md' | 'lg';
 }) {
+  const t = useTranslations('admin.ui');
+  const tc = useTranslations('admin.common');
   const toast = useToast();
   const initial = () => Object.fromEntries(fields.map((f) => [f.name, f.type === 'checkbox' ? false : ('defaultValue' in f && f.defaultValue) || '']));
   const [values, setValues] = useState<Record<string, any>>(initial);
@@ -115,7 +119,7 @@ export function ActionDialog({ open, onClose, title, description, fields, submit
   async function submit() {
     setErrors({}); setFormError(null);
     const missing = fields.filter((f) => f.required && (f.type === 'checkbox' ? !values[f.name] : !String(values[f.name] ?? '').trim()));
-    if (missing.length) { setErrors(Object.fromEntries(missing.map((f) => [f.name, f.type === 'checkbox' ? 'Please confirm.' : 'Required.']))); return; }
+    if (missing.length) { setErrors(Object.fromEntries(missing.map((f) => [f.name, f.type === 'checkbox' ? t('pleaseConfirm') : t('required')]))); return; }
     setBusy(true);
     try {
       const out: Record<string, any> = {};
@@ -136,7 +140,7 @@ export function ActionDialog({ open, onClose, title, description, fields, submit
         setErrors(fe);
         if (!fields.some((f) => fe[f.name])) setFormError(e.message);
       } else if (e instanceof ApiError && e.code === 'REAUTH_REQUIRED') {
-        setFormError('Password confirmation was cancelled.');
+        setFormError(t('reauthCancelled'));
       } else { setFormError(errorMessage(e)); toast.error(errorMessage(e)); }
     } finally { setBusy(false); }
   }
@@ -150,12 +154,12 @@ export function ActionDialog({ open, onClose, title, description, fields, submit
         {fields.map((f) => {
           const err = errors[f.name];
           if (f.type === 'textarea') return <TextareaField key={f.name} label={f.label} hint={f.hint} rows={f.rows ?? 3} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} error={err} optional={!f.required} />;
-          if (f.type === 'select') return <SelectField key={f.name} label={f.label} hint={f.hint} options={f.options} placeholder={f.placeholder ?? 'Choose…'} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} error={err} />;
+          if (f.type === 'select') return <SelectField key={f.name} label={f.label} hint={f.hint} options={f.options} placeholder={f.placeholder ?? t('choose')} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} error={err} />;
           if (f.type === 'checkbox') return <Checkbox key={f.name} label={f.label} checked={!!values[f.name]} onChange={(e) => set(f.name, e.target.checked)} error={err} />;
           return <Field key={f.name} label={f.label} type={f.type} hint={f.hint} placeholder={f.placeholder} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} error={err} optional={!f.required} className={f.mono ? 'font-mono uppercase' : undefined} step={f.type === 'number' ? '0.01' : undefined} />;
         })}
         <div className="flex justify-end gap-2 pt-1">
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="secondary" onClick={onClose}>{tc('cancel')}</Button>
           <Button variant={variant} onClick={submit} loading={busy}>{submitLabel}</Button>
         </div>
       </div>

@@ -14,6 +14,7 @@ import { toPublicUser } from '../users/user.mapper';
 import { hashPassword } from '../auth/auth.service';
 import { sniffImage } from './avatar';
 import { ChangeEmailDto, ChangePasswordDto, ChangePhoneDto, UpdateProfileDto } from './dto/profile.dto';
+import { notice } from '../notifications/messages';
 
 @Injectable()
 export class ProfileService {
@@ -46,8 +47,9 @@ export class ProfileService {
 
   async update(userId: string, dto: UpdateProfileDto, ctx: RequestContext, telegramProvided: boolean) {
     const user = await this.requireUser(userId);
-    const data: { fullName?: string; telegramUsername?: string | null } = {};
+    const data: { fullName?: string; telegramUsername?: string | null; preferredLanguage?: string } = {};
     if (dto.fullName !== undefined) data.fullName = dto.fullName;
+    if (dto.preferredLanguage !== undefined && dto.preferredLanguage !== user.preferredLanguage) data.preferredLanguage = dto.preferredLanguage;
     if (telegramProvided) {
       const next = dto.telegramUsername ?? null;
       if (next && next !== user.telegramUsername) {
@@ -77,7 +79,7 @@ export class ProfileService {
     }
     await this.prisma.user.update({ where: { id: userId }, data: { email: dto.newEmail, emailVerifiedAt: null } });
     await this.activity.log(userId, 'EMAIL_CHANGED', ctx);
-    await this.notifications.create(userId, 'SECURITY', 'Email address changed', `Your sign-in email is now ${dto.newEmail}. If you did not do this, change your password right away.`);
+    await this.notifications.create(userId, 'SECURITY', notice('account.emailChanged', { email: dto.newEmail }));
     return this.get(userId);
   }
 
@@ -92,7 +94,7 @@ export class ProfileService {
     }
     await this.prisma.user.update({ where: { id: userId }, data: { phone: dto.newPhone, phoneVerifiedAt: null } });
     await this.activity.log(userId, 'PHONE_CHANGED', ctx);
-    await this.notifications.create(userId, 'SECURITY', 'Phone number changed', `Your phone number is now ${dto.newPhone}. If you did not do this, change your password right away.`);
+    await this.notifications.create(userId, 'SECURITY', notice('account.phoneChanged', { phone: dto.newPhone }));
     return this.get(userId);
   }
 
@@ -105,7 +107,7 @@ export class ProfileService {
     await this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(dto.newPassword), passwordChangedAt: new Date(), mustChangePassword: false, failedLoginAttempts: 0, lockedUntil: null } });
     const { revoked } = await this.sessions.revokeOthers(userId, sessionId, ctx, 'password_changed');
     await this.activity.log(userId, 'PASSWORD_CHANGED', ctx, { otherSessionsSignedOut: revoked });
-    await this.notifications.create(userId, 'SECURITY', 'Password changed', revoked > 0 ? `Your password was changed and ${revoked} other device${revoked === 1 ? ' was' : 's were'} signed out.` : 'Your password was changed.');
+    await this.notifications.create(userId, 'SECURITY', revoked > 0 ? notice('account.passwordChangedOthers', { count: revoked }) : notice('account.passwordChanged'));
     return { ok: true, otherSessionsSignedOut: revoked };
   }
 

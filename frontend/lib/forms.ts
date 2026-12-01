@@ -17,4 +17,5 @@ export function applyApiErrors<T extends FieldValues>(
   return any;
 }
 
-export const errorMessage = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
+/** Error text for display, in the page's language (see lib/error-text.ts). */
+export { errorText as errorMessage } from './error-text';

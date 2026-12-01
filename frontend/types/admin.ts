@@ -12,7 +12,9 @@ export type TaskStatus = 'OPEN' | 'IN_PROGRESS' | 'BLOCKED' | 'DONE' | 'CANCELLE
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
 export interface PersonRef { id: string; fullName: string; email?: string; phone?: string }
-export interface Category { id: string; name: string; slug?: string; description?: string | null; _count?: { auctions: number } }
+/** Staff-written text in other languages: { am: { title: '…' }, ti: {…}, om: {…} }. Blank means "show the original". */
+export type ContentTranslations = Partial<Record<'am' | 'ti' | 'om', Record<string, string>>>;
+export interface Category { id: string; name: string; slug?: string; description?: string | null; translations?: ContentTranslations; _count?: { auctions: number } }
 export interface Spec { label: string; value: string }
 
 export interface PublicAuction {
@@ -77,6 +79,7 @@ export interface AdminAuction extends Omit<PublicAuction, 'images'> {
   openDisputes?: number; pendingApproval?: { id: string; type: string; reason: string; createdAt: string } | null;
   registrationCount?: number; publishedAt: string | null; closedAt: string | null; completedAt: string | null; cancelledAt: string | null; pausedAt: string | null;
   winnerId: string | null; winningBidId: string | null; currentBidId: string | null; updatedAt: string;
+  translations?: ContentTranslations;
 }
 
 export interface AdminBid { id: string; amount: Money; sequence: number; createdAt: string; ipAddress: string | null; user: PersonRef; registration: { bidderNumber: number }; void: { reason: string; createdAt: string; voidedBy: PersonRef } | null }

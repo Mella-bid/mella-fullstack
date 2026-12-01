@@ -12,6 +12,7 @@ import { provider } from './providers';
 import {
   CompleteRefundDto, RecordTransferDto, RefundApproveDto, RefundListQuery, RefundRequestDto, RefundReviewDto,
 } from './dto';
+import { notice } from '../notifications/messages';
 
 type Tx = Prisma.TransactionClient;
 
@@ -60,7 +61,7 @@ export class RefundsService {
       },
     });
     await this.event(tx, r.id, requestedById, 'REQUESTED', null, 'REQUESTED', reason, { origin });
-    await tx.notification.create({ data: { userId: payment.userId, type: 'REFUND', title: 'A refund was opened for you', body: `${reason}. We will transfer ${payment.submittedAmount.toString()} ETB back to ${payment.senderPhone} through Telebirr after it is approved.` } });
+    await tx.notification.create({ data: { userId: payment.userId, type: 'REFUND', ...notice('refund.openedSystem', { reason, amount: payment.submittedAmount.toString(), phone: payment.senderPhone }) } });
     return r;
   }
 
@@ -138,7 +139,7 @@ export class RefundsService {
       await this.assertRefundable(tx, p);
       const r = await this.create(tx, p, dto, 'STAFF', actor.id);
       await this.audit.record(actor, { action: 'refund.created', entityType: 'Refund', entityId: r.id, departmentKey: 'REFUNDS', after: r }, tx);
-      await tx.notification.create({ data: { userId: p.userId, type: 'REFUND', title: 'A refund was opened for you', body: `Our team opened a refund for transaction ${p.reference}.` } });
+      await tx.notification.create({ data: { userId: p.userId, type: 'REFUND', ...notice('refund.openedStaff', { reference: p.reference }) } });
       return r;
     });
   }
@@ -230,7 +231,7 @@ export class RefundsService {
       const u = await tx.refund.update({ where: { id }, data: { status: 'APPROVED', approverId: actor.id, approvedAt: new Date(), approvedAmount: amount, approvalNote: dto.note } });
       await this.event(tx, id, actor.id, 'APPROVED', 'UNDER_REVIEW', 'APPROVED', dto.note, { approvedAmount: amount.toString() });
       await this.audit.record(actor, { action: 'refund.approved', entityType: 'Refund', entityId: id, departmentKey: 'REFUNDS', before: { status: r.status }, after: { status: 'APPROVED', approvedAmount: amount }, metadata: { note: dto.note } }, tx);
-      await tx.notification.create({ data: { userId: r.userId, type: 'REFUND', title: 'Refund approved', body: `A refund of ${amount.toString()} ETB was approved. Our finance team will send it to ${r.destinationPhone} through Telebirr.` } });
+      await tx.notification.create({ data: { userId: r.userId, type: 'REFUND', ...notice('refund.approved', { amount: amount.toString(), phone: r.destinationPhone }) } });
       return u;
     });
   }
@@ -242,7 +243,7 @@ export class RefundsService {
       const u = await tx.refund.update({ where: { id }, data: { status: 'REJECTED', approverId: actor.id, approvedAt: new Date(), rejectionReason: reason } });
       await this.event(tx, id, actor.id, 'REJECTED', 'UNDER_REVIEW', 'REJECTED', reason);
       await this.audit.record(actor, { action: 'refund.rejected', entityType: 'Refund', entityId: id, departmentKey: 'REFUNDS', before: { status: r.status }, after: { status: 'REJECTED' }, metadata: { reason } }, tx);
-      await tx.notification.create({ data: { userId: r.userId, type: 'REFUND', title: 'Refund not approved', body: reason } });
+      await tx.notification.create({ data: { userId: r.userId, type: 'REFUND', ...notice('refund.rejected', { reason }) } });
       return u;
     });
   }
@@ -300,7 +301,7 @@ export class RefundsService {
       const payment = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId } });
       if (payment.registrationId) await tx.auctionRegistration.update({ where: { id: payment.registrationId }, data: { status: 'REFUNDED' } });
       await this.audit.record(actor, { action: 'refund.completed', entityType: 'Refund', entityId: id, departmentKey: 'REFUNDS', before: { status: r.status }, after: { status: 'COMPLETED' }, metadata: { note: dto.note, transferReference: r.transferReference } }, tx);
-      await tx.notification.create({ data: { userId: r.userId, type: 'REFUND', title: 'Refund sent', body: `We sent ${r.approvedAmount?.toString()} ETB to ${r.destinationPhone} through Telebirr (reference ${r.transferReference}).` } });
+      await tx.notification.create({ data: { userId: r.userId, type: 'REFUND', ...notice('refund.sent', { amount: r.approvedAmount?.toString(), phone: r.destinationPhone, reference: r.transferReference }) } });
       return u;
     });
   }

@@ -2,11 +2,14 @@
  * Original product illustrations, flat shapes in the brand palette.
  * They are drawn for the example lots on the landing page – no stock imagery, no third-party artwork.
  */
-type P = { className?: string };
+/** Pass a translated `label` when the drawing carries meaning; without one it is hidden from screen readers. */
+type P = { className?: string; label?: string };
 
-export function WashingMachine({ className }: P) {
+const a11y = (label?: string) => (label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true });
+
+export function WashingMachine({ className, label }: P) {
   return (
-    <svg viewBox="0 0 200 220" className={className} role="img" aria-label="Illustration of a front-load washing machine">
+    <svg viewBox="0 0 200 220" className={className} {...a11y(label)}>
       <ellipse cx="100" cy="208" rx="70" ry="7" fill="#171b4a" opacity=".14" />
       <rect x="32" y="14" width="136" height="188" rx="16" fill="#ffffff" stroke="#171b4a" strokeWidth="4" />
       <path d="M32 54h136" stroke="#171b4a" strokeWidth="4" />
@@ -23,9 +26,9 @@ export function WashingMachine({ className }: P) {
   );
 }
 
-export function Smartphone({ className }: P) {
+export function Smartphone({ className, label }: P) {
   return (
-    <svg viewBox="0 0 160 220" className={className} role="img" aria-label="Illustration of a smartphone">
+    <svg viewBox="0 0 160 220" className={className} {...a11y(label)}>
       <ellipse cx="80" cy="210" rx="48" ry="6" fill="#171b4a" opacity=".14" />
       <rect x="32" y="10" width="96" height="196" rx="18" fill="#171b4a" />
       <rect x="39" y="18" width="82" height="180" rx="12" fill="#ffc21a" />
@@ -41,9 +44,9 @@ export function Smartphone({ className }: P) {
   );
 }
 
-export function CoffeeMachine({ className }: P) {
+export function CoffeeMachine({ className, label }: P) {
   return (
-    <svg viewBox="0 0 200 220" className={className} role="img" aria-label="Illustration of an espresso machine">
+    <svg viewBox="0 0 200 220" className={className} {...a11y(label)}>
       <ellipse cx="100" cy="208" rx="70" ry="7" fill="#171b4a" opacity=".14" />
       <rect x="30" y="26" width="140" height="42" rx="12" fill="#3341e5" stroke="#171b4a" strokeWidth="4" />
       <rect x="44" y="68" width="112" height="124" rx="10" fill="#ffffff" stroke="#171b4a" strokeWidth="4" />
