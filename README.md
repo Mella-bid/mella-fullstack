@@ -84,7 +84,7 @@ The browser only ever talks to the Next.js origin. Next proxies `/api/v1/*` to t
 
 ## Environment variables
 
-Backend (`backend/.env.example`): `DATABASE_URL`, `JWT_ACCESS_SECRET` (≥ 32 chars, required – the app refuses to boot without it, and rejects placeholder values in production), `CORS_ORIGINS`, `PORT`, token/session lifetimes, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `THROTTLE_LIMIT`, `COOKIE_SECURE`, `COOKIE_SAMESITE`, `COOKIE_DOMAIN`, `TRUST_PROXY` (number of proxy hops), `UPLOAD_DIR`, `AVATAR_MAX_BYTES`, `ADMIN_SESSION_HOURS` (staff session cap, default 8), `ADMIN_IDLE_MINUTES` (staff idle sign-out, default 30), `REAUTH_WINDOW_MINUTES` (how long a password re-confirmation unlocks sensitive actions, default 10), `AUCTION_IMAGE_MAX_BYTES`, `PAYMENT_MAX_AGE_DAYS` (older transfers are flagged), and `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PHONE` / `SEED_ADMIN_PASSWORD` (only for the seed script).
+Backend (`backend/.env.example`): `DATABASE_URL`, `JWT_ACCESS_SECRET` (≥ 32 chars, required – the app refuses to boot without it, and rejects placeholder values in production), `CORS_ORIGINS`, `PORT`, token/session lifetimes, `LOGIN_MAX_ATTEMPTS`, `LOGIN_LOCK_MINUTES`, `THROTTLE_LIMIT`, `COOKIE_SECURE`, `COOKIE_SAMESITE`, `COOKIE_DOMAIN`, `TRUST_PROXY` (number of proxy hops), `UPLOAD_DIR`, `CLOUDINARY_URL` (store auction photos on Cloudinary instead of the local disk; see [docs/DEPLOYMENT_PLAN.md](docs/DEPLOYMENT_PLAN.md)), `AVATAR_MAX_BYTES`, `ADMIN_SESSION_HOURS` (staff session cap, default 8), `ADMIN_IDLE_MINUTES` (staff idle sign-out, default 30), `REAUTH_WINDOW_MINUTES` (how long a password re-confirmation unlocks sensitive actions, default 10), `AUCTION_IMAGE_MAX_BYTES`, `PAYMENT_MAX_AGE_DAYS` (older transfers are flagged), and `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PHONE` / `SEED_ADMIN_PASSWORD` (only for the seed script).
 Frontend (`frontend/.env.example`): `BACKEND_INTERNAL_URL`, `NEXT_PUBLIC_SUPPORT_EMAIL`.
 No real secrets are committed anywhere.
 
@@ -195,7 +195,7 @@ docker run --rm -v "$PWD/frontend:/src:ro" node:22-bookworm-slim sh -c "cp -r /s
 - **Payments are manual by design.** There is no gateway or Telebirr API. Nothing is approved and no money is sent automatically. The provider registry (`backend/src/payments/providers.ts`) is the extension point for Chapa or a Telebirr API later.
 - **Bidding updates by polling.** Live pages refresh every 5 seconds; there is no WebSocket push yet.
 - **Bid times.** A bid placed in the last moments does not extend the auction (no anti-sniping). The scheduler closes auctions within 30 seconds of their end time, and bids after the end time are refused.
-- **Uploads on local disk.** Auction photos and avatars are stored on the local disk volume. Use shared storage if you run several backend instances.
+- **Where uploads live.** Profile pictures are stored in the database. Auction photos go to the local disk volume by default, or to Cloudinary when `CLOUDINARY_URL` is set (needed on hosts without a persistent disk, and for running several backend instances). Cloudinary photos are private `authenticated` assets: the API checks access (draft photos are staff-only) and then redirects to a signed, resized address.
 - **Landing-page launch copy.** The hero and FAQ still say "first auctions soon". Update them when you go live.
 
 ## Troubleshooting

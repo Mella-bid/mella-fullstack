@@ -1,6 +1,6 @@
 # Free demo hosting plan: Vercel + Render + Neon + Cloudinary
 
-Status: **planned, not started** (agreed 2026-11-29). Goal: a free, always-on public link to show Mella before buying a domain, with no paid plans and no card.
+Status: **code ready (step 1 done, 2026-12-01); accounts and configuration next** (plan agreed 2026-11-29). Goal: a free, always-on public link to show Mella before buying a domain, with no paid plans and no card.
 
 | Part | Service | Notes |
 | --- | --- | --- |
@@ -9,15 +9,16 @@ Status: **planned, not started** (agreed 2026-11-29). Goal: a free, always-on pu
 | Database | **Neon** free Postgres | Pooled URL for the app, direct URL for migrations. |
 | Auction photos | **Cloudinary** free plan | CDN, resizing, WebP/AVIF. Replaces the local upload disk, which Render free does not keep. |
 
-## 1. Code changes (one session, new branch `feature/cloud-storage`)
+## 1. Code changes ✅ done (branch `feature/cloud-storage`)
 
-1. **Photo storage adapter.** A small interface (`put`, `delete`, `url`). Cloudinary is the first implementation; S3 or Cloudflare R2 can replace it later through configuration only.
-   - The backend still validates every upload (magic bytes, size limit) before sending it on.
-   - Auction image records store the provider's id and URL; the public API returns the CDN URL.
-2. **Avatars into Postgres.** They are private (authenticated reads) and small, so they stay off the public CDN and off the ephemeral disk. They are still served through the API.
-3. **Content-security policy:** add `https://res.cloudinary.com` to `img-src` in `frontend/next.config.ts`.
-4. **One-time migration script** that uploads existing auction photos from `UPLOAD_DIR` to Cloudinary and moves avatars into the database.
-5. **Tests** for the adapter (with a fake provider), avatar storage and the migration script; update docs and `.env.example` files.
+1. **Photo storage layer** (`backend/src/common/storage/image-storage.ts`): the local disk by default, **Cloudinary when `CLOUDINARY_URL` is set**. Each `AuctionImage` row records its store (`storage` column), so photos uploaded before a switch keep working.
+   - The backend still validates every upload (magic bytes, size limit) before storing it.
+   - **Draft photos stay private.** Photos are uploaded as Cloudinary `authenticated` assets, which cannot be opened by their plain address. The photo URLs the site uses do not change: the API checks access as before (drafts are staff-only), then redirects (302) to a signed address that is resized to 1600 px and served as WebP/AVIF.
+2. **Profile pictures are in Postgres** (`UserAvatar` table, kept apart from the profile row so normal reads never load the bytes). They are still served only to their owner.
+3. **CSP:** `https://res.cloudinary.com` added to `img-src`.
+4. **No migration script.** The public deployment starts with an empty database, so there are no old photos to move. The migration (`20261201120000_cloud_storage`) re-keys existing local photo rows. Profile pictures already on a local disk are not copied; people re-upload them.
+5. **Tests:** the storage stores, signed URLs and delivery (unit); photo access rules, storage keys and file deletion (e2e); the `CLOUDINARY_URL` format check.
+6. **Safety:** `seed-showcase` refuses to run when `CLOUDINARY_URL` is set (that means a hosted deployment).
 
 ## 2. Accounts (you)
 
@@ -35,7 +36,7 @@ Create free accounts on Vercel, Render, Neon and Cloudinary (GitHub sign-in is e
 - `APP_ORIGIN` and `CORS_ORIGINS` = the Vercel address, e.g. `https://mella.vercel.app`.
 - `COOKIE_SECURE=true`.
 - `TRUST_PROXY` = number of proxy hops (Vercel, then Render). **Verify after the first deploy** that the API sees real client IPs. Otherwise rate limiting and login lockout treat every visitor as one IP.
-- Cloudinary credentials (cloud name, API key, API secret).
+- `CLOUDINARY_URL` = the "API environment variable" from the Cloudinary dashboard (`cloudinary://KEY:SECRET@CLOUD`). Keep it secret.
 
 **Vercel (frontend)**
 - Import the repo, root `frontend`.
@@ -49,6 +50,9 @@ Create free accounts on Vercel, Render, Neon and Cloudinary (GitHub sign-in is e
 - **Do not run `seed-demo`** on the public deployment (its password is published in the repo).
 - Create the real super admin with `seed.js` and a private password, then the admin and staff accounts from the admin workspace.
 - Publish the Telebirr payment instructions in Settings.
+
+**Telegram Mini App**
+- @BotFather → @MellaBidsBot → Bot Settings → Configure Mini App → set the Vercel address (replaces the temporary tunnel address). See [TELEGRAM_MINI_APP.md](TELEGRAM_MINI_APP.md).
 
 ## 4. Known limits of the free setup
 
