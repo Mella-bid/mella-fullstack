@@ -1,13 +1,11 @@
 import type { Metadata } from 'next';
-import { Categories } from '@/components/landing/categories';
-import { Featured } from '@/components/landing/featured';
 import { FinalCta } from '@/components/landing/final-cta';
-import { Hero } from '@/components/landing/hero';
 import { HowItWorks } from '@/components/landing/how-it-works';
-import { Live } from '@/components/landing/live';
-import { Promo } from '@/components/landing/promo';
 import { WhyMella } from '@/components/landing/why-mella';
+import { HeroBanner } from '@/components/marketplace/hero-banner';
+import { Marketplace } from '@/components/marketplace/marketplace';
 import { landingData } from '@/lib/landing-data';
+import { parseMarketQuery } from '@/lib/marketplace';
 
 export const metadata: Metadata = {
   title: { absolute: 'Mella – Bid. Win. Enjoy. | Online auctions in Ethiopia' },
@@ -17,17 +15,13 @@ export const metadata: Metadata = {
 // Rendered on request with briefly cached public data, so lots, bids and countdowns are current.
 export const dynamic = 'force-dynamic';
 
-export default async function LandingPage() {
-  const d = await landingData();
-  const active = [...d.live, ...d.upcoming];
-  const nextUp = d.upcoming.find((a) => new Date(a.startsAt).getTime() > Date.now()) ?? null;
+export default async function LandingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const query = parseMarketQuery(await searchParams);
+  const d = await landingData(query);
   return (
     <>
-      <Hero lots={active} liveTotal={d.liveTotal} upcomingTotal={d.upcomingTotal} />
-      <Promo lots={active} />
-      <Featured lots={active} sold={d.ended} />
-      <Categories categories={d.categories} />
-      <Live lots={d.live} nextUp={nextUp} />
+      <HeroBanner lots={d.banner} liveTotal={d.liveTotal} openTotal={d.openTotal} />
+      <Marketplace initial={d.first} initialQuery={query} categories={d.categories} />
       <HowItWorks />
       <WhyMella />
       <FinalCta />

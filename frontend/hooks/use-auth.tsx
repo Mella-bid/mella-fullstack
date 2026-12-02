@@ -15,23 +15,34 @@ interface AuthContextValue {
   register: (v: RegisterValues) => Promise<User>;
   logout: () => Promise<void>;
   setUser: (u: User) => void;
+  /** Asks the API again who is signed in (e.g. after another tab signed in or out). */
+  refresh: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+/**
+ * `checkSession={false}` skips the first "who am I" call when the server already knows there is no session
+ * (no session marker cookie): visitors who never signed in make no auth requests at all.
+ */
+export function AuthProvider({ children, checkSession = true }: { children: ReactNode; checkSession?: boolean }) {
   const [user, setUserState] = useState<User | null>(null);
-  const [status, setStatus] = useState<Status>('loading');
+  const [status, setStatus] = useState<Status>(checkSession ? 'loading' : 'unauthenticated');
 
   const setUser = useCallback((u: User) => { setUserState(u); setStatus('authenticated'); }, []);
   const clear = useCallback(() => { setUserState(null); setStatus('unauthenticated'); }, []);
 
   useEffect(() => {
+    if (!checkSession) return;
     let cancelled = false;
     authService.me()
       .then((u) => { if (!cancelled) setUser(u); })
       .catch(() => { if (!cancelled) clear(); });
     return () => { cancelled = true; };
+  }, [setUser, clear, checkSession]);
+
+  const refresh = useCallback(async () => {
+    try { setUser(await authService.me()); } catch { clear(); }
   }, [setUser, clear]);
 
   // The API client fires this when a refresh fails (session expired or revoked elsewhere).
@@ -46,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { await authService.logout(); } finally { clear(); }
   }, [clear]);
 
-  const value = useMemo(() => ({ status, user, login, register, logout, setUser }), [status, user, login, register, logout, setUser]);
+  const value = useMemo(() => ({ status, user, login, register, logout, setUser, refresh }), [status, user, login, register, logout, setUser, refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -4,7 +4,7 @@ import { Logo } from '@/components/brand/logo';
 import { SUPPORT_EMAIL } from '@/lib/utils';
 
 const COLUMNS = [
-  { title: 'Explore', links: [{ href: '/auctions', label: 'Auctions' }, { href: '/#categories', label: 'Categories' }, { href: '/#live', label: 'Live now' }, { href: '/#how', label: 'How it works' }, { href: '/#about', label: 'About Mella' }] },
+  { title: 'Explore', links: [{ href: '/auctions', label: 'Auctions' }, { href: '/#marketplace', label: 'Browse auctions' }, { href: '/auctions?phase=live', label: 'Live now' }, { href: '/#how', label: 'How it works' }, { href: '/#about', label: 'About Mella' }] },
   { title: 'Account', links: [{ href: '/register', label: 'Register' }, { href: '/login', label: 'Log in' }, { href: '/dashboard', label: 'My dashboard' }] },
   { title: 'Legal', links: [{ href: '/terms', label: 'Terms and conditions' }, { href: '/privacy', label: 'Privacy policy' }] },
 ];

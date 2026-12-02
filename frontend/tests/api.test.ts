@@ -53,6 +53,15 @@ describe('api client', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('refreshes for "who am I" once the access token has lapsed, so a returning visitor stays signed in', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(401, { code: 'UNAUTHENTICATED', message: 'no access token' }))
+      .mockResolvedValueOnce(json(200, { ok: true }))
+      .mockResolvedValueOnce(json(200, { user: { id: 'u1' } }));
+    await expect(api('/auth/me')).resolves.toEqual({ user: { id: 'u1' } });
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/v1/auth/me', '/api/v1/auth/refresh', '/api/v1/auth/me']);
+  });
+
   it('turns network failures into a friendly ApiError', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('failed'));
     await expect(api('/x')).rejects.toMatchObject({ code: 'NETWORK', status: 0 });

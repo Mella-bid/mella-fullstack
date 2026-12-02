@@ -11,7 +11,7 @@ export function qs(params: Record<string, string | number | boolean | null | und
 }
 
 export const auctionsService = {
-  list: (q: { phase?: string; categoryId?: string; q?: string; page?: number; limit?: number } = {}) => api<Page<PublicAuction>>(`/auctions${qs(q)}`),
+  list: (q: { phase?: string; sort?: string; categoryId?: string; q?: string; page?: number; limit?: number } = {}) => api<Page<PublicAuction>>(`/auctions${qs(q)}`),
   get: (id: string) => api<PublicAuction>(`/auctions/${id}`),
   bids: (id: string) => api<PublicBid[]>(`/auctions/${id}/bids`),
   categories: () => api<Category[]>('/auctions/categories'),
