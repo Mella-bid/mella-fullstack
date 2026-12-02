@@ -1,7 +1,7 @@
 import { Equals, IsBoolean, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import {
-  IsEmailAddress, IsPhoneNumber, IsStrongPassword, IsTelegramUsername,
-  MatchesField, NormalizeEmail, NormalizePhone, NormalizeTelegram, TrimString,
+  IsEmailAddress, IsPhoneNumber, IsStrongPassword,
+  MatchesField, NormalizeEmail, NormalizePhone, TrimString,
 } from '../../common/validators';
 
 export class RegisterDto {
@@ -11,7 +11,8 @@ export class RegisterDto {
 
   @NormalizeEmail() @IsEmailAddress() email: string;
   @NormalizePhone() @IsPhoneNumber() phone: string;
-  @IsOptional() @NormalizeTelegram() @IsTelegramUsername() telegramUsername?: string;
+  /** Ignored: Telegram is linked only through the Mini App (signed by Telegram). Accepted so older clients keep working. */
+  @IsOptional() @IsString() @MaxLength(64) telegramUsername?: string;
   @IsStrongPassword() password: string;
   @MatchesField('password') confirmPassword: string;
   @IsBoolean() @Equals(true, { message: 'You need to accept the terms to create an account.' }) acceptTerms: boolean;
@@ -24,5 +25,11 @@ export class LoginDto {
   @IsString() @IsNotEmpty({ message: 'Enter your password.' }) @MaxLength(128)
   password: string;
 
+  @IsOptional() @IsBoolean() rememberMe?: boolean;
+}
+
+/** Signed Telegram Mini App data (window.Telegram.WebApp.initData). */
+export class TelegramInitDataDto {
+  @IsString() @IsNotEmpty() @MaxLength(4096) initData: string;
   @IsOptional() @IsBoolean() rememberMe?: boolean;
 }

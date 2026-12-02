@@ -6,6 +6,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Request, Response } from 'express';
 import { ProfileService } from './profile.service';
 import { ChangeEmailDto, ChangePasswordDto, ChangePhoneDto, UpdateProfileDto } from './dto/profile.dto';
+import { TelegramInitDataDto } from '../auth/dto/auth.dto';
 import { AuthUser, CurrentUser } from '../common/decorators';
 import { getRequestContext } from '../common/utils/request-context';
 import { AppConfig, CONFIG } from '../config/configuration';
@@ -23,7 +24,20 @@ export class ProfileController {
 
   @Patch()
   update(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto, @Req() req: Request) {
-    return this.profile.update(user.id, dto, getRequestContext(req), 'telegramUsername' in (req.body ?? {}));
+    return this.profile.update(user.id, dto, getRequestContext(req));
+  }
+
+  /** Links the Telegram account this Mini App runs in (proved by Telegram's signed init data). */
+  @Throttle(SENSITIVE)
+  @Post('telegram')
+  @HttpCode(200)
+  linkTelegram(@CurrentUser() user: AuthUser, @Body() dto: TelegramInitDataDto, @Req() req: Request) {
+    return this.profile.linkTelegram(user.id, dto.initData, getRequestContext(req));
+  }
+
+  @Delete('telegram')
+  unlinkTelegram(@CurrentUser() user: AuthUser, @Req() req: Request) {
+    return this.profile.unlinkTelegram(user.id, getRequestContext(req));
   }
 
   @Throttle(SENSITIVE)

@@ -33,9 +33,9 @@ const STAFF = [
 ] as const;
 
 const CUSTOMERS = [
-  { key: 'abel', fullName: 'Abel Mesfin', email: 'customer1@mella.test', phone: '0912000001', telegramUsername: 'abel_mesfin' },
-  { key: 'bethlehem', fullName: 'Bethlehem Alemu', email: 'customer2@mella.test', phone: '0912000002', telegramUsername: 'bethlehem_alemu' },
-  { key: 'chala', fullName: 'Chala Gemechu', email: 'customer3@mella.test', phone: '0912000003', telegramUsername: 'chala_gemechu' },
+  { key: 'abel', fullName: 'Abel Mesfin', email: 'customer1@mella.test', phone: '0912000001' },
+  { key: 'bethlehem', fullName: 'Bethlehem Alemu', email: 'customer2@mella.test', phone: '0912000002' },
+  { key: 'chala', fullName: 'Chala Gemechu', email: 'customer3@mella.test', phone: '0912000003' },
 ] as const;
 
 // ------------------------------------------------------------------ tiny HTTP client with cookies

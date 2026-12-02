@@ -1,7 +1,7 @@
 import { IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import {
-  IsEmailAddress, IsPhoneNumber, IsStrongPassword, IsTelegramUsername,
-  MatchesField, NormalizeEmail, NormalizePhone, NormalizeTelegram, TrimString,
+  IsEmailAddress, IsPhoneNumber, IsStrongPassword,
+  MatchesField, NormalizeEmail, NormalizePhone, TrimString,
 } from '../../common/validators';
 
 export class UpdateProfileDto {
@@ -9,8 +9,8 @@ export class UpdateProfileDto {
   @Matches(/^[^<>{}\\[\]\x00-\x1f]+$/, { message: 'Your name contains characters that are not allowed.' })
   fullName?: string;
 
-  /** Send an empty string to remove the linked Telegram username. */
-  @IsOptional() @NormalizeTelegram() @IsTelegramUsername() telegramUsername?: string;
+  /** Ignored: Telegram is linked only through the Mini App (signed by Telegram). Accepted so older clients keep working. */
+  @IsOptional() @IsString() @MaxLength(64) telegramUsername?: string;
 }
 
 export class ChangeEmailDto {

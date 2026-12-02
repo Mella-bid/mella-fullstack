@@ -19,6 +19,8 @@ export interface AppConfig {
    * Set (cloudinary://API_KEY:API_SECRET@CLOUD_NAME): Cloudinary, for hosts without a persistent disk.
    */
   cloudinaryUrl?: string;
+  /** Bot token from @BotFather. Needed to check Telegram Mini App sign-in and linking; unset turns them off. */
+  telegramBotToken?: string;
   avatarMaxBytes: number;
   loginMaxAttempts: number;
   loginLockMinutes: number;
@@ -55,6 +57,10 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
   if (cloudinaryUrl && !CLOUDINARY_URL_RE.test(cloudinaryUrl)) {
     problems.push('CLOUDINARY_URL must look like cloudinary://API_KEY:API_SECRET@CLOUD_NAME (copy it from the Cloudinary dashboard)');
   }
+  const telegramBotToken = env.TELEGRAM_BOT_TOKEN?.trim() || undefined;
+  if (telegramBotToken && !/^\d{5,15}:[A-Za-z0-9_-]{30,}$/.test(telegramBotToken)) {
+    problems.push('TELEGRAM_BOT_TOKEN does not look like a bot token from @BotFather (123456789:ABC…)');
+  }
   if (problems.length) {
     throw new Error(`Invalid environment configuration:\n - ${problems.join('\n - ')}`);
   }
@@ -80,6 +86,7 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     trustProxy: parseTrustProxy(env.TRUST_PROXY),
     uploadDir: env.UPLOAD_DIR ?? './uploads',
     cloudinaryUrl,
+    telegramBotToken,
     avatarMaxBytes: num(env.AVATAR_MAX_BYTES, 2 * 1024 * 1024),
     loginMaxAttempts: num(env.LOGIN_MAX_ATTEMPTS, 5),
     loginLockMinutes: num(env.LOGIN_LOCK_MINUTES, 15),

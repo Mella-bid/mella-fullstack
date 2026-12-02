@@ -14,7 +14,8 @@ describe('Authentication (e2e)', () => {
 
       expect(res.body.user).toMatchObject({
         fullName: payload.fullName, email: 'muluken@example.com', phone: '+251912345678',
-        telegramUsername: 'muluken_b', status: 'ACTIVE', roles: ['CUSTOMER'],
+        // A typed Telegram username is ignored: Telegram is only linked through the Mini App.
+        telegramUsername: null, telegramLinked: false, status: 'ACTIVE', roles: ['CUSTOMER'],
       });
       const raw = JSON.stringify(res.body);
       expect(raw).not.toMatch(/passwordHash|argon2|refresh|"password"/i);
@@ -53,7 +54,6 @@ describe('Authentication (e2e)', () => {
       ['terms not accepted', { acceptTerms: false }, 'acceptTerms'],
       ['invalid email', { email: 'not-an-email' }, 'email'],
       ['invalid phone', { phone: '12345' }, 'phone'],
-      ['invalid telegram', { telegramUsername: 'ab' }, 'telegramUsername'],
       ['name too short', { fullName: 'A' }, 'fullName'],
     ])('rejects %s with a field error', async (_label, override, field) => {
       const res = await t.agent().post('/api/v1/auth/register').send(newUserPayload(override)).expect(400);
@@ -66,20 +66,20 @@ describe('Authentication (e2e)', () => {
       expect(res.body.fieldErrors.roles).toBeDefined();
     });
 
-    it('makes Telegram optional', async () => {
-      await t.agent().post('/api/v1/auth/register').send(newUserPayload({ telegramUsername: '' })).expect(201);
+    it('ignores a typed Telegram username (it could be anyone’s), so two accounts may send the same one', async () => {
+      await t.agent().post('/api/v1/auth/register').send(newUserPayload({ telegramUsername: 'someone_else' })).expect(201);
+      await t.agent().post('/api/v1/auth/register').send(newUserPayload({ telegramUsername: 'someone_else' })).expect(201);
+      expect(await t.prisma.user.count({ where: { telegramUsername: { not: null } } })).toBe(0);
     });
 
-    it('prevents duplicate email (case-insensitive), phone (any format) and Telegram', async () => {
-      const first = newUserPayload({ email: 'dup@example.com', phone: '0911000111', telegramUsername: 'dup_handle' });
+    it('prevents duplicate email (case-insensitive) and phone (any format)', async () => {
+      const first = newUserPayload({ email: 'dup@example.com', phone: '0911000111' });
       await t.agent().post('/api/v1/auth/register').send(first).expect(201);
 
       let res = await t.agent().post('/api/v1/auth/register').send(newUserPayload({ email: 'DUP@Example.com' })).expect(409);
       expect(res.body.fieldErrors.email).toBeDefined();
       res = await t.agent().post('/api/v1/auth/register').send(newUserPayload({ phone: '+251 911 000 111' })).expect(409);
       expect(res.body.fieldErrors.phone).toBeDefined();
-      res = await t.agent().post('/api/v1/auth/register').send(newUserPayload({ telegramUsername: '@Dup_Handle' })).expect(409);
-      expect(res.body.fieldErrors.telegramUsername).toBeDefined();
     });
   });
 
@@ -88,8 +88,6 @@ describe('Authentication (e2e)', () => {
       ['email', (p: any) => p.email.toUpperCase()],
       ['local phone format', (p: any) => p.phone],
       ['international phone format', (p: any) => `+251${p.phone.slice(1)}`],
-      ['Telegram username with @', (p: any) => `@${p.telegramUsername}`],
-      ['Telegram username without @', (p: any) => p.telegramUsername],
     ])('signs in with %s', async (_label, pick) => {
       const { payload } = await registerAndSignIn(t);
       const res = await t.agent().post('/api/v1/auth/login').send({ identifier: pick(payload), password: payload.password }).expect(200);

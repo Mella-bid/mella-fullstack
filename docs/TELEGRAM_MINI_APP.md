@@ -28,6 +28,33 @@ Telegram adds `#tgWebAppData=…` to the address it opens; that is the signal. O
 
 The bot username comes from `NEXT_PUBLIC_TELEGRAM_BOT` (default `MellaBidsBot`).
 
+## Linking Telegram and one-tap sign-in
+
+People never type a Telegram username: anyone could type anyone else's. Instead:
+
+1. Inside the Mini App, a customer signs in once with their email or phone and password.
+2. The dashboard asks **"Link this Telegram account (@name)?"**. One tap sends Telegram's **signed launch data** (`initData`) to `POST /api/v1/profile/telegram`.
+3. From then on, the login page inside Telegram shows **"Continue as <name> with Telegram"** (`POST /api/v1/auth/telegram`): no password needed.
+4. **Settings → Telegram** shows the link and can **unlink** it (`DELETE /api/v1/profile/telegram`).
+
+**How it stays safe** (`backend/src/auth/telegram-init-data.ts`)
+- **Signature.** Telegram signs `initData` with a key derived from the bot token (HMAC-SHA256, "WebAppData"). The API recomputes it, so forged or edited data is refused (`TELEGRAM_INVALID`).
+- **Freshness.** Data older than 1 hour is refused (`TELEGRAM_EXPIRED`), so a copied note cannot be replayed later.
+- **Permanent key.** Accounts are keyed by the **numeric Telegram id**, never by the username (usernames change and can be taken by someone else). The username is only a display copy, refreshed on every sign-in.
+- **One account each.** One Telegram account links to one Mella account (`TELEGRAM_ALREADY_LINKED`).
+- **Link requires a password sign-in first.** Nobody can attach their Telegram to someone else's account.
+- **Customers only.** Staff and admins always sign in with their password (`TELEGRAM_SIGNIN_CUSTOMERS_ONLY`). Suspended accounts are refused.
+- **What we receive:** Telegram id, name, username and language. Never their password, messages, contacts or phone.
+- A notification and an activity entry record every link, unlink and Telegram sign-in.
+
+**Setup:** add the bot token from @BotFather as `TELEGRAM_BOT_TOKEN`:
+- in **Render** → mella-api → Environment;
+- locally, in the project's `.env`.
+
+Without it, the Telegram buttons answer "Telegram sign-in is not set up yet". **Keep the token secret**: whoever has it could forge sign-in data. If it leaks, revoke it in @BotFather (`/revoke`) and update Render.
+
+Typed usernames from before this change were cleared (migration `20261202120000_telegram_link`), because they were never verified.
+
 ## Bot profile (set in @BotFather, no code)
 
 `/mybots` → **@MellaBidsBot**, then:
