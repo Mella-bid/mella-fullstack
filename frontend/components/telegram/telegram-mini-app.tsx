@@ -3,9 +3,10 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
-  classifyLink, isRootPath, isTelegramLaunch, parentRoot, stripTelegramHash,
+  classifyLink, isRootPath, isTelegramLaunch, parentRoot, startParamPath, stripTelegramHash,
   TELEGRAM_SCRIPT, TELEGRAM_SESSION_KEY, type TelegramWebApp,
 } from '@/lib/telegram';
+import { TELEGRAM_READY_EVENT } from '@/lib/telegram-runtime';
 
 const BRAND_NAVY = '#0c0f2e';
 
@@ -62,8 +63,14 @@ export function TelegramMiniApp() {
       if (tg.isVersionAtLeast?.('6.1')) { tg.setHeaderColor?.(BRAND_NAVY); tg.setBackgroundColor?.('#ffffff'); }
       document.documentElement.dataset.telegram = 'true';
       setWebApp(tg);
+      window.dispatchEvent(new Event(TELEGRAM_READY_EVENT));
+      // Opened from a shared auction link (t.me/MellaBidsBot?startapp=auction_<id>): go straight to it.
+      // Only on the launch itself, so a reload does not jump back there.
+      const target = launched ? startParamPath(tg.initDataUnsafe?.start_param) : null;
+      if (target && window.location.pathname !== target) router.replace(target);
     });
     return () => { cancelled = true; };
+    // Runs once per page load; the router object is stable.
   }, []);
 
   // 2. Count pages so the back button knows whether there is somewhere to go back to.

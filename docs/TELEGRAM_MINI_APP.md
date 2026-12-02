@@ -20,6 +20,49 @@ Telegram adds `#tgWebAppData=…` to the address it opens; that is the signal. O
 - Shows **Telegram's back button** on every page except the home pages (`/`, `/login`, `/register`, `/dashboard`, `/admin`). It goes back, or to the area's home if there is no earlier page.
 - **Links:** other websites open in the phone's browser (`openLink`). Mella links that ask for a new tab stay in the Mini App.
 - Removes Telegram's launch data from the address, since nothing uses it.
+- **Share** (auction pages, `components/telegram/share-auction-button.tsx`):
+  - Inside Telegram it opens Telegram's share screen with `https://t.me/MellaBidsBot?startapp=auction_<id>`. Tapping that link opens the Mini App **on that auction**. Only well-formed `auction_<uuid>` start parameters are followed, and only at launch.
+  - In a browser it uses the phone's share menu, or copies the web link.
+- **Haptics:** a short vibration when a bid is placed (success), refused or too low (error), and on taps of the review and share buttons (`lib/telegram-runtime.ts`).
+- **Add to home screen:** a button in the dashboard sidebar. It shows only inside Telegram 8.0+, and only while the shortcut is missing.
+
+The bot username comes from `NEXT_PUBLIC_TELEGRAM_BOT` (default `MellaBidsBot`).
+
+## Bot profile (set in @BotFather, no code)
+
+`/mybots` → **@MellaBidsBot**, then:
+
+| Setting | Where | Value |
+|---|---|---|
+| Name | Edit Bot → Edit Name | `Mella Auctions` |
+| Profile picture | Edit Bot → Edit Botpic | The Mella logo, square (at least 512×512 PNG/JPG) |
+| About (max 120 characters, shown on the profile) | Edit Bot → Edit About | See below |
+| Description (max 512, shown in the empty chat before Start) | Edit Bot → Edit Description | See below |
+| Description picture (optional, 640×360) | Edit Bot → Edit Description Picture | A banner with a few lots |
+| Menu button | Bot Settings → Menu Button | Title `Open Mella`, URL = the live site |
+| Main Mini App | Bot Settings → Configure Mini App | URL = the live site; add screenshots or a short video if BotFather offers media previews |
+| Commands | — | Leave empty: nothing would answer them until bot features are built |
+
+**About**
+
+```
+Ethiopia’s online auction house. Bid on real items, pay the entry fee with Telebirr, and win.
+```
+
+**Description**
+
+```
+Welcome to Mella, Ethiopia’s online auction house.
+
+🔨 Browse live and upcoming auctions: phones, laptops, home appliances and more
+💳 Register for a lot and pay the entry fee with Telebirr
+✅ Our team checks every payment by hand, then you can bid
+🏆 Bid live, watch the countdown and win at a fair price
+
+Tap “Open Mella” below to start.
+```
+
+Shareable link to the app: `https://t.me/MellaBidsBot?startapp`.
 
 ## Test it on your phone (local stack)
 
