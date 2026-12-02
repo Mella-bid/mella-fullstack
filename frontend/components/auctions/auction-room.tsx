@@ -15,8 +15,10 @@ import { usePolling } from '@/hooks/use-polling';
 import { useToast } from '@/hooks/use-toast';
 import { applyApiErrors, errorMessage } from '@/lib/forms';
 import { etb, relative } from '@/lib/format';
+import { haptic } from '@/lib/telegram-runtime';
 import { cn } from '@/lib/utils';
 import { auctionsService, paymentsService } from '@/services/auctions';
+import { ShareAuctionButton } from '@/components/telegram/share-auction-button';
 import type { Payment, PublicAuction, Standing } from '@/types/admin';
 import { AuctionShowcase, BidHistory } from './auction-showcase';
 import { PaymentForm, TelebirrInstructions } from './payment-form';
@@ -78,7 +80,8 @@ function BidPanel({ a, standing, onBid }: { a: PublicAuction; standing: Standing
   function review() {
     setErr(null);
     const n = Number(amount || min);
-    if (!Number.isFinite(n) || n < min) { setErr(`Bid at least ${etb(min)}.`); return; }
+    if (!Number.isFinite(n) || n < min) { haptic.error(); setErr(`Bid at least ${etb(min)}.`); return; }
+    haptic.tap();
     setConfirm(n);
   }
 
@@ -87,11 +90,12 @@ function BidPanel({ a, standing, onBid }: { a: PublicAuction; standing: Standing
     setBusy(true);
     try {
       await auctionsService.bid(a.id, confirm);
+      haptic.success(); // a short vibration inside the Telegram Mini App; nothing elsewhere
       toast.success(`Bid of ${etb(confirm)} placed.`);
       setAmount('');
       setConfirm(null);
       onBid();
-    } catch (e) { setErr(errorMessage(e)); setConfirm(null); onBid(); } finally { setBusy(false); }
+    } catch (e) { haptic.error(); setErr(errorMessage(e)); setConfirm(null); onBid(); } finally { setBusy(false); }
   }
 
   return (
@@ -251,7 +255,10 @@ export function AuctionRoom({ id }: { id: string }) {
 
   return (
     <div>
-      <Link href="/dashboard/auctions" className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />My auctions</Link>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <Link href="/dashboard/auctions" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />My auctions</Link>
+        <ShareAuctionButton id={a.id} title={a.title} />
+      </div>
       <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <AuctionShowcase a={a} />
         <aside className="space-y-6 xl:sticky xl:top-6 xl:self-start">

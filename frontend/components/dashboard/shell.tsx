@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Logo } from '@/components/brand/logo';
+import { AddToHomeScreen } from '@/components/telegram/add-to-home-screen';
 import { Avatar, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
@@ -98,6 +99,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </ul>
       </nav>
       <div className="border-t border-line p-3">
+        <AddToHomeScreen className="mb-2" />
         {user.isStaff && (
           <Link href="/admin" className="mb-2 flex items-center gap-3 rounded-xl bg-indigo-ink px-3.5 py-2.5 text-[0.95rem] font-semibold text-white hover:bg-indigo-deep">
             <ShieldHalf className="size-5" aria-hidden />Admin workspace

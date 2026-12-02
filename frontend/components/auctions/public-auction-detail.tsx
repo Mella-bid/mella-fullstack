@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
+import { ShareAuctionButton } from '@/components/telegram/share-auction-button';
 import { buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader, ErrorState, Skeleton } from '@/components/ui/primitives';
 import { useFetch } from '@/hooks/use-fetch';
@@ -23,7 +24,10 @@ export function PublicAuctionDetail({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-12">
-      <Link href="/auctions" className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />All auctions</Link>
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <Link href="/auctions" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />All auctions</Link>
+        <ShareAuctionButton id={a.id} title={a.title} />
+      </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <AuctionShowcase a={a} />
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">

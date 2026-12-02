@@ -46,6 +46,33 @@ export function classifyLink(href: string, target: string | null, origin: string
   return { kind: 'default' };
 }
 
+// ------------------------------------------------------------------ sharing and deep links
+
+/** The bot that hosts the Mini App. */
+export const TELEGRAM_BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT || 'MellaBidsBot';
+
+/** Telegram start parameters allow only letters, digits, "_" and "-" (max 512), which a UUID fits. */
+export const auctionStartParam = (auctionId: string) => `auction_${auctionId}`;
+
+/** Where a Mini App launched with a start parameter should open, or null to stay on the home page. */
+export function startParamPath(param: string | null | undefined): string | null {
+  const m = /^auction_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(param ?? '');
+  return m ? `/auctions/${m[1].toLowerCase()}` : null;
+}
+
+/** A link that opens the Mini App inside Telegram, optionally straight on one page. */
+export const miniAppLink = (startParam?: string) =>
+  `https://t.me/${TELEGRAM_BOT}?startapp${startParam ? `=${encodeURIComponent(startParam)}` : ''}`;
+
+/** Telegram's share screen (pick a chat, add a message), prefilled with a link and text. */
+export const telegramShareUrl = (url: string, text: string) =>
+  `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+
+/** The home-screen shortcut states Telegram reports (Bot API 8.0+). */
+export type HomeScreenStatus = 'unsupported' | 'unknown' | 'added' | 'missed';
+/** Offer the shortcut only when Telegram supports it and it is not there yet. */
+export const shouldOfferHomeScreen = (status: HomeScreenStatus) => status === 'missed' || status === 'unknown';
+
 /** The small part of Telegram's WebApp object that Mella uses. */
 export interface TelegramWebApp {
   ready(): void;
@@ -54,8 +81,19 @@ export interface TelegramWebApp {
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
   openLink(url: string): void;
+  openTelegramLink?(url: string): void;
   isVersionAtLeast?(version: string): boolean;
+  initDataUnsafe?: { start_param?: string };
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
+  HapticFeedback?: {
+    impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
+    notificationOccurred(type: 'error' | 'success' | 'warning'): void;
+    selectionChanged(): void;
+  };
+  addToHomeScreen?(): void;
+  checkHomeScreenStatus?(cb: (status: HomeScreenStatus) => void): void;
+  onEvent?(event: string, cb: (...args: unknown[]) => void): void;
+  offEvent?(event: string, cb: (...args: unknown[]) => void): void;
 }
 
 declare global {
