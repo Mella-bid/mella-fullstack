@@ -1,5 +1,5 @@
 import { dataCheckString, signInitData } from '../src/auth/telegram-init-data';
-import { cookieValue, createStaff, createTestApp, registerAndSignIn, resetDb, TestApp } from './helpers';
+import { cookieValue, createStaff, createTestApp, newUserPayload, registerAndSignIn, resetDb, TestApp } from './helpers';
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 
@@ -11,6 +11,13 @@ function initData(tg: { id: number; username?: string; first_name?: string }, op
     auth_date: String(Math.floor(Date.now() / 1000) - (opts.ageSeconds ?? 30)),
   });
   params.set('hash', signInitData(dataCheckString(params), opts.token ?? TOKEN));
+  return params.toString();
+}
+
+/** The contact Telegram signs when a user shares their phone number from the Mini App. */
+function contactData(userId: number, phone: string, token = TOKEN) {
+  const params = new URLSearchParams({ contact: JSON.stringify({ user_id: userId, phone_number: phone, first_name: 'Abel' }), auth_date: String(Math.floor(Date.now() / 1000) - 10) });
+  params.set('hash', signInitData(dataCheckString(params), token));
   return params.toString();
 }
 
@@ -92,5 +99,46 @@ describe('Telegram linking and sign-in (e2e)', () => {
     await agent.post('/api/v1/profile/telegram').send({ initData: initData({ id: 5 }) }).expect(200);
     await t.prisma.user.update({ where: { id: user.id }, data: { status: 'SUSPENDED' } });
     expect((await t.agent().post('/api/v1/auth/telegram').send({ initData: initData({ id: 5 }) }).expect(403)).body.code).toBe('ACCOUNT_INACTIVE');
+  });
+
+  describe('signing up inside the Mini App', () => {
+    it('creates the account already linked, so the next visit is one tap', async () => {
+      const payload = newUserPayload();
+      const res = await t.agent().post('/api/v1/auth/register').send({ ...payload, telegramInitData: initData({ id: 6001, username: 'new_abel' }) }).expect(201);
+      expect(res.body.user).toMatchObject({ telegramLinked: true, telegramUsername: 'new_abel', phoneVerified: false });
+      const back = await t.agent().post('/api/v1/auth/telegram').send({ initData: initData({ id: 6001 }) }).expect(200);
+      expect(back.body.user.email).toBe(payload.email);
+    });
+
+    it('marks the phone verified only when Telegram signed that same number for that same user', async () => {
+      const shared = newUserPayload({ phone: '0912 777 001' });
+      const ok = await t.agent().post('/api/v1/auth/register')
+        .send({ ...shared, telegramInitData: initData({ id: 6002 }), telegramContact: contactData(6002, '251912777001') }).expect(201);
+      expect(ok.body.user.phoneVerified).toBe(true);
+
+      // They changed the number after sharing it: kept as typed, but not verified.
+      const edited = await t.agent().post('/api/v1/auth/register')
+        .send({ ...newUserPayload({ phone: '0912 777 002' }), telegramInitData: initData({ id: 6003 }), telegramContact: contactData(6003, '251912777999') }).expect(201);
+      expect(edited.body.user.phoneVerified).toBe(false);
+
+      // Someone else's shared contact never verifies this account's number.
+      const other = await t.agent().post('/api/v1/auth/register')
+        .send({ ...newUserPayload({ phone: '0912 777 003' }), telegramInitData: initData({ id: 6004 }), telegramContact: contactData(9999, '251912777003') }).expect(201);
+      expect(other.body.user.phoneVerified).toBe(false);
+    });
+
+    it('refuses forged Telegram data, a forged contact, and a second account for the same Telegram', async () => {
+      const forged = await t.agent().post('/api/v1/auth/register').send({ ...newUserPayload(), telegramInitData: initData({ id: 6005 }, { token: '999999:SomeOtherBotTokenSomeOtherBotToken12' }) }).expect(400);
+      expect(forged.body.code).toBe('TELEGRAM_INVALID');
+
+      const badContact = await t.agent().post('/api/v1/auth/register')
+        .send({ ...newUserPayload({ phone: '0912 777 010' }), telegramInitData: initData({ id: 6006 }), telegramContact: contactData(6006, '251912777010', '999999:SomeOtherBotTokenSomeOtherBotToken12') }).expect(400);
+      expect(badContact.body.fieldErrors.phone).toBeDefined();
+
+      await t.agent().post('/api/v1/auth/register').send({ ...newUserPayload(), telegramInitData: initData({ id: 6007 }) }).expect(201);
+      const twice = await t.agent().post('/api/v1/auth/register').send({ ...newUserPayload(), telegramInitData: initData({ id: 6007 }) }).expect(409);
+      expect(twice.body.code).toBe('TELEGRAM_ALREADY_LINKED');
+      expect(await t.prisma.user.count({ where: { telegramId: '6007' } })).toBe(1);
+    });
   });
 });

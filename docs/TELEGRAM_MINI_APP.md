@@ -37,6 +37,13 @@ People never type a Telegram username: anyone could type anyone else's. Instead:
 3. From then on, the login page inside Telegram shows **"Continue as <name> with Telegram"** (`POST /api/v1/auth/telegram`): no password needed.
 4. **Settings → Telegram** shows the link and can **unlink** it (`DELETE /api/v1/profile/telegram`).
 
+**New to Mella in Telegram?** When "Continue with Telegram" finds no account, it does not stop at an error. It offers **Create my Mella account**: the normal sign-up form, in Telegram mode.
+- **Name:** filled in from Telegram.
+- **Note:** says the account will be linked.
+- **"Use my Telegram phone number":** `WebApp.requestContact`, Bot API 6.9+. Telegram signs the shared contact like init data. When the number is submitted unchanged and the contact belongs to the same Telegram user, the API marks the phone **verified** (`phoneVerifiedAt`), with no SMS needed. A number that was typed or edited is accepted, but not verified.
+
+`POST /api/v1/auth/register` takes the optional `telegramInitData` and `telegramContact`, and links the new account in the same step. Email and password are still required: they are needed to sign in on the web and to recover the account.
+
 **How it stays safe** (`backend/src/auth/telegram-init-data.ts`)
 - **Signature.** Telegram signs `initData` with a key derived from the bot token (HMAC-SHA256, "WebAppData"). The API recomputes it, so forged or edited data is refused (`TELEGRAM_INVALID`).
 - **Freshness.** Data older than 1 hour is refused (`TELEGRAM_EXPIRED`), so a copied note cannot be replayed later.

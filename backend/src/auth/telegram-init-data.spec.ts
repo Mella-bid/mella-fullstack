@@ -1,4 +1,4 @@
-import { dataCheckString, signInitData, TelegramInitDataError, verifyTelegramInitData } from './telegram-init-data';
+import { dataCheckString, signInitData, TelegramInitDataError, verifyTelegramContact, verifyTelegramInitData } from './telegram-init-data';
 
 const TOKEN = '123456789:AAFakeTokenForTestsOnly_abcdefghijklmnop';
 const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
@@ -44,5 +44,22 @@ describe('Telegram init data', () => {
   it('handles users without a username', () => {
     const noName = initData({ ...fresh, user: JSON.stringify({ id: 7, first_name: 'Hana' }) });
     expect(verifyTelegramInitData(noName, TOKEN, 3600, NOW)).toMatchObject({ id: '7', username: null, lastName: null });
+  });
+});
+
+describe('Telegram shared contact', () => {
+  const contactData = (contact: Record<string, unknown>, token = TOKEN) => initData({ contact: JSON.stringify(contact), auth_date: fresh.auth_date }, token);
+
+  it('accepts the signed phone number Telegram shares, normalised to +digits', () => {
+    expect(verifyTelegramContact(contactData({ user_id: 512398771, phone_number: '251912345678', first_name: 'Abel' }), TOKEN, 3600, NOW))
+      .toEqual({ userId: '512398771', phone: '+251912345678' });
+    expect(verifyTelegramContact(contactData({ user_id: 7, phone_number: '+251 91 234 5678' }), TOKEN, 3600, NOW).phone).toBe('+251912345678');
+  });
+
+  it('rejects a contact signed by another bot, edited, or without a usable number', () => {
+    expect(problem(() => verifyTelegramContact(contactData({ user_id: 7, phone_number: '251912345678' }, '999:OtherBotTokenOtherBotTokenOtherBot'), TOKEN, 3600, NOW))).toBe('BAD_SIGNATURE');
+    const edited = contactData({ user_id: 7, phone_number: '251912345678' }).replace('251912345678', '251900000000');
+    expect(problem(() => verifyTelegramContact(edited, TOKEN, 3600, NOW))).toBe('BAD_SIGNATURE');
+    expect(problem(() => verifyTelegramContact(contactData({ user_id: 7, phone_number: '12' }), TOKEN, 3600, NOW))).toBe('NO_USER');
   });
 });
