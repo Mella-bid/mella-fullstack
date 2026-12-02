@@ -1,9 +1,10 @@
 'use client';
 
-import { Link2, Send, Unlink, X } from 'lucide-react';
+import { Link2, Send, Unlink, UserPlus, X } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonStyles } from '@/components/ui/button';
 import { Card, CardHeader, FormAlert } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -20,7 +21,7 @@ import type { User } from '@/types';
  * The Telegram Mini App session, if the site runs inside Telegram and Telegram gave us signed launch data.
  * The signed `initData` goes to the API, which checks it with the bot token; nothing here trusts it.
  */
-function useTelegramSession(): { tg: TelegramWebApp; initData: string; name: string; username: string | null; id: number | null } | null {
+export function useTelegramSession(): { tg: TelegramWebApp; initData: string; name: string; username: string | null; id: number | null } | null {
   const [tg, setTg] = useState<TelegramWebApp | null>(null);
   useEffect(() => onTelegramReady(setTg), []);
   if (!tg?.initData) return null;
@@ -38,6 +39,7 @@ export function ContinueWithTelegram() {
   const params = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [notLinked, setNotLinked] = useState(false);
   if (!session) return null;
 
   async function go() {
@@ -50,10 +52,23 @@ export function ContinueWithTelegram() {
       router.replace(safeNext(params.get('next')));
     } catch (e) {
       haptic.error();
-      setMessage(code(e) === 'TELEGRAM_NOT_LINKED'
-        ? 'No Mella account is linked to this Telegram account yet. Sign in below with your email or phone once, and we’ll offer to link Telegram so next time it’s one tap.'
-        : errorMessage(e));
+      if (code(e) === 'TELEGRAM_NOT_LINKED') setNotLinked(true);
+      else setMessage(errorMessage(e));
     } finally { setBusy(false); }
+  }
+
+  // No account for this Telegram yet: offer to create one (linked from the start) rather than a dead end.
+  if (notLinked) {
+    return (
+      <div className="mb-6 space-y-4 rounded-2xl border border-[#229ED9]/30 bg-[#229ED9]/[0.07] p-4">
+        <div>
+          <p className="font-bold">Welcome to Mella, {session.name}!</p>
+          <p className="mt-1 text-sm text-ink-soft">There’s no Mella account for this Telegram yet. Create one in about a minute: your name is filled in from Telegram, and you’ll sign in here with one tap from then on.</p>
+        </div>
+        <Link href="/register" className={buttonStyles('primary', 'lg', 'w-full !bg-[#229ED9] hover:!bg-[#1c8cc2]')}><UserPlus className="size-4" aria-hidden />Create my Mella account</Link>
+        <p className="text-sm text-ink-soft"><strong>Already have an account?</strong> Sign in below with your email or phone, and we’ll offer to link this Telegram.</p>
+      </div>
+    );
   }
 
   return (
