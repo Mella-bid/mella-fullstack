@@ -1,5 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { AuctionStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
@@ -11,9 +11,25 @@ import { RequestContext } from '../common/utils/request-context';
 import { conflict, forbid, invalid, notFound, page } from '../common/errors';
 import { has, seesWholeQueue } from '../access/access.types';
 import { AuctionsService, CONFIRMED_REGISTRATION } from './auctions.service';
-import { DisputeInputDto, PublicAuctionQuery } from './dto';
+import { AuctionSort, DisputeInputDto, PublicAuctionQuery } from './dto';
 
 const PUBLIC_STATUSES = ['PUBLISHED', 'LIVE', 'PAUSED', 'CLOSED', 'COMPLETED', 'CANCELLED'] as const;
+
+/** ORDER BY for each public sort. Fixed SQL fragments only: user input never reaches them. */
+const PUBLIC_SORT_SQL: Record<AuctionSort, Prisma.Sql> = {
+  // Live first (closing soonest), then open for registration (opening soonest), then finished (most recent).
+  recommended: Prisma.sql`
+    CASE WHEN a.status IN ('LIVE', 'PAUSED') THEN 0 WHEN a.status = 'PUBLISHED' THEN 1 ELSE 2 END,
+    CASE WHEN a.status IN ('LIVE', 'PAUSED') THEN a."endsAt" END ASC NULLS LAST,
+    CASE WHEN a.status = 'PUBLISHED' THEN a."startsAt" END ASC NULLS LAST,
+    a."endsAt" DESC`,
+  // The next deadline that matters: closing time once bidding is open, opening time before that.
+  ending_soon: Prisma.sql`CASE WHEN a.status = 'PUBLISHED' THEN a."startsAt" ELSE a."endsAt" END ASC`,
+  newest: Prisma.sql`COALESCE(a."publishedAt", a."createdAt") DESC`,
+  price_low: Prisma.sql`COALESCE(a."currentBidAmount", a."startingBid") ASC`,
+  price_high: Prisma.sql`COALESCE(a."currentBidAmount", a."startingBid") DESC`,
+  most_bids: Prisma.sql`a."bidCount" DESC, a."endsAt" ASC`,
+};
 
 /** Customer-facing auctions: browsing, registering, bidding, disputes — plus the admin queues for them. */
 @Injectable()
@@ -56,19 +72,41 @@ export class BiddingService implements OnModuleInit {
 
   async listPublic(q: PublicAuctionQuery) {
     const phase = q.phase ?? 'all';
-    const statuses = phase === 'upcoming' ? ['PUBLISHED'] : phase === 'live' ? ['LIVE', 'PAUSED'] : phase === 'ended' ? ['CLOSED', 'COMPLETED'] : PUBLIC_STATUSES.filter((s) => s !== 'CANCELLED');
+    const statuses: AuctionStatus[] =
+      phase === 'upcoming' ? ['PUBLISHED']
+        : phase === 'live' ? ['LIVE', 'PAUSED']
+          : phase === 'active' ? ['LIVE', 'PAUSED', 'PUBLISHED']
+            : phase === 'ended' ? ['CLOSED', 'COMPLETED']
+              : PUBLIC_STATUSES.filter((s) => s !== 'CANCELLED');
     const where: Prisma.AuctionWhereInput = {
-      status: { in: statuses as any },
+      status: { in: statuses },
       ...(q.categoryId ? { categoryId: q.categoryId } : {}),
       ...(q.q ? { title: { contains: q.q, mode: 'insensitive' } } : {}),
     };
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.auction.findMany({
-        where, orderBy: [{ startsAt: phase === 'ended' ? 'desc' : 'asc' }], skip: (q.page - 1) * q.limit, take: q.limit,
-        include: { category: true, images: { orderBy: { sortOrder: 'asc' }, take: 1, select: { id: true } } },
-      }),
-      this.prisma.auction.count({ where }),
-    ]);
+    const include = { category: true, images: { orderBy: { sortOrder: 'asc' as const }, take: 1, select: { id: true } } };
+    const skip = (q.page - 1) * q.limit;
+
+    let items: Prisma.AuctionGetPayload<{ include: typeof include }>[];
+    let total: number;
+    if (!q.sort) {
+      [items, total] = await this.prisma.$transaction([
+        this.prisma.auction.findMany({ where, include, orderBy: [{ startsAt: phase === 'ended' ? 'desc' : 'asc' }], skip, take: q.limit }),
+        this.prisma.auction.count({ where }),
+      ]);
+    } else {
+      // Sorts that Prisma cannot express (price = current bid, else starting bid; live first) pick the ids in SQL.
+      const ids = await this.prisma.$queryRaw<{ id: string }[]>`
+        SELECT a.id FROM "Auction" a
+        WHERE a.status::text = ANY(${statuses as string[]}::text[])
+          ${q.categoryId ? Prisma.sql`AND a."categoryId" = ${q.categoryId}::uuid` : Prisma.empty}
+          ${q.q ? Prisma.sql`AND position(lower(${q.q}) in lower(a.title)) > 0` : Prisma.empty}
+        ORDER BY ${PUBLIC_SORT_SQL[q.sort]}, a.id
+        LIMIT ${q.limit} OFFSET ${skip}`;
+      const rows = ids.length ? await this.prisma.auction.findMany({ where: { id: { in: ids.map((r) => r.id) } }, include }) : [];
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      items = ids.map((r) => byId.get(r.id)).filter((r): r is NonNullable<typeof r> => !!r);
+      total = await this.prisma.auction.count({ where });
+    }
     const confirmed = await this.auctions.confirmedCounts(items.map((a) => a.id));
     return page(items.map((a) => this.publicCard(a, confirmed.get(a.id) ?? 0)), total, q.page, q.limit);
   }

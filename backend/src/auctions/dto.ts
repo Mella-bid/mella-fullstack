@@ -41,10 +41,16 @@ export class AuctionListQuery extends PaginationDto {
   @IsOptional() @IsUUID() categoryId?: string;
 }
 
+export const AUCTION_SORTS = ['recommended', 'ending_soon', 'newest', 'price_low', 'price_high', 'most_bids'] as const;
+export type AuctionSort = (typeof AUCTION_SORTS)[number];
+
 export class PublicAuctionQuery extends PaginationDto {
-  @IsOptional() @IsIn(['upcoming', 'live', 'ended', 'all']) phase?: 'upcoming' | 'live' | 'ended' | 'all';
+  /** active = open auctions (live, paused or open for registration). */
+  @IsOptional() @IsIn(['upcoming', 'live', 'active', 'ended', 'all']) phase?: 'upcoming' | 'live' | 'active' | 'ended' | 'all';
   @IsOptional() @IsUUID() categoryId?: string;
   @IsOptional() @TrimString() @IsString() @MaxLength(120) q?: string;
+  /** Omitted: the original order (opening date; newest first for ended auctions). */
+  @IsOptional() @IsIn(AUCTION_SORTS) sort?: AuctionSort;
 }
 
 export class ReasonInputDto {
