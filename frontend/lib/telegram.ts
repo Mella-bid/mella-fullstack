@@ -83,7 +83,10 @@ export interface TelegramWebApp {
   openLink(url: string): void;
   openTelegramLink?(url: string): void;
   isVersionAtLeast?(version: string): boolean;
-  initDataUnsafe?: { start_param?: string };
+  /** Signed launch data; only the API can check it (with the bot token). */
+  initData?: string;
+  /** The same data unchecked: for display only, never for decisions. */
+  initDataUnsafe?: { start_param?: string; user?: { id: number; first_name?: string; last_name?: string; username?: string } };
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
   HapticFeedback?: {
     impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;

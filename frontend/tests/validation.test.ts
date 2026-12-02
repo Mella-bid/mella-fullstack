@@ -4,7 +4,7 @@ import {
 } from '@/lib/validation';
 
 const valid = {
-  fullName: 'Muluken Bekele', email: 'muluken@example.com', phone: '0912 345 678', telegramUsername: '@muluken_b',
+  fullName: 'Muluken Bekele', email: 'muluken@example.com', phone: '0912 345 678',
   password: 'correct-horse-9', confirmPassword: 'correct-horse-9', acceptTerms: true,
 };
 const issues = (r: { success: boolean; error?: { issues: { path: (string | number)[]; message: string }[] } }) =>
@@ -25,9 +25,10 @@ describe('normalizeTelegram', () => {
 });
 
 describe('registerSchema', () => {
-  it('accepts a valid registration (telegram optional)', () => {
+  it('accepts a valid registration, and no longer takes a typed Telegram username', () => {
     expect(registerSchema.safeParse(valid).success).toBe(true);
-    expect(registerSchema.safeParse({ ...valid, telegramUsername: '' }).success).toBe(true);
+    const parsed = registerSchema.safeParse({ ...valid, telegramUsername: '@someone_else' });
+    expect(parsed.success && 'telegramUsername' in parsed.data).toBe(false); // dropped: Telegram is linked in the Mini App
   });
   it('rejects bad email, phone and short names', () => {
     const e = issues(registerSchema.safeParse({ ...valid, email: 'nope', phone: '123', fullName: 'A' }));
@@ -44,9 +45,6 @@ describe('registerSchema', () => {
     const e = issues(registerSchema.safeParse({ ...valid, confirmPassword: 'different-pass-1', acceptTerms: false }));
     expect(e.confirmPassword).toMatch(/do not match/i);
     expect(e.acceptTerms).toMatch(/accept the terms/i);
-  });
-  it('rejects malformed telegram usernames', () => {
-    expect(issues(registerSchema.safeParse({ ...valid, telegramUsername: 'ab' })).telegramUsername).toBeTruthy();
   });
 });
 

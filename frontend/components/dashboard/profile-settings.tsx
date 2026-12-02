@@ -16,6 +16,7 @@ import {
   type EmailChangeValues, type PhoneChangeValues, type ProfileValues,
 } from '@/lib/validation';
 import { profileService } from '@/services/profile';
+import { TelegramCard } from '@/components/telegram/telegram-account';
 import type { User } from '@/types';
 
 const MAX_AVATAR = 2 * 1024 * 1024;
@@ -28,6 +29,7 @@ export function ProfileSettings() {
     <>
       <AvatarCard user={user} />
       <DetailsCard user={user} />
+      <TelegramCard user={user} />
       <EmailCard user={user} />
       <PhoneCard user={user} />
       <AccountCard user={user} />
@@ -84,7 +86,7 @@ function DetailsCard({ user }: { user: User }) {
   const [formError, setFormError] = useState<string | null>(null);
   const { register, handleSubmit, setError, reset, formState: { errors, isSubmitting, isDirty } } = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { fullName: user.fullName, telegramUsername: user.telegramUsername ?? '' },
+    defaultValues: { fullName: user.fullName },
   });
 
   async function onSubmit(v: ProfileValues) {
@@ -92,7 +94,7 @@ function DetailsCard({ user }: { user: User }) {
     try {
       const updated = await profileService.update(v);
       setUser(updated);
-      reset({ fullName: updated.fullName, telegramUsername: updated.telegramUsername ?? '' });
+      reset({ fullName: updated.fullName });
       toast.success('Profile saved.');
     } catch (e) { if (!applyApiErrors(e, setError)) setFormError(errorMessage(e)); }
   }
@@ -104,7 +106,6 @@ function DetailsCard({ user }: { user: User }) {
         {formError && <FormAlert>{formError}</FormAlert>}
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Full name" autoComplete="name" error={errors.fullName?.message} {...register('fullName')} />
-          <Field label="Telegram username" optional placeholder="@yourname" autoCapitalize="none" spellCheck={false} hint="You can also use it to sign in." error={errors.telegramUsername?.message} {...register('telegramUsername')} />
         </div>
         <div className="flex justify-end"><Button type="submit" loading={isSubmitting} disabled={!isDirty}>Save changes</Button></div>
       </form>

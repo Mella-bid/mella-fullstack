@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 /** Mirrors the API rules so people get instant feedback; the API is still the source of truth. */
 const PHONE_RE = /^\+[1-9]\d{7,14}$/;
-const TELEGRAM_RE = /^[a-z][a-z0-9_]{4,31}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function normalizePhone(value: string): string {
@@ -19,7 +18,6 @@ const fullName = z.string().trim().min(2, 'Enter your full name.').max(80, 'Keep
 const email = z.string().trim().min(1, 'Enter your email address.').refine((v) => EMAIL_RE.test(v), 'Enter a valid email address.');
 const phone = z.string().trim().min(1, 'Enter your phone number.')
   .refine((v) => PHONE_RE.test(normalizePhone(v)), 'Enter a valid phone number, for example 0912 345 678.');
-const telegram = z.string().trim().refine((v) => v === '' || TELEGRAM_RE.test(normalizeTelegram(v)), 'Telegram usernames are 5–32 characters: letters, numbers and underscores.');
 export const passwordRule = z.string().min(10, 'Use at least 10 characters.').max(128, 'Use 128 characters or fewer.')
   .refine((v) => /[A-Za-z]/.test(v), 'Include at least one letter.')
   .refine((v) => /\d/.test(v), 'Include at least one number.');
@@ -28,7 +26,6 @@ export const registerSchema = z.object({
   fullName,
   email,
   phone,
-  telegramUsername: telegram,
   password: passwordRule,
   confirmPassword: z.string().min(1, 'Confirm your password.'),
   acceptTerms: z.boolean().refine((v) => v === true, 'You need to accept the terms to create an account.'),
@@ -40,7 +37,7 @@ export const loginSchema = z.object({
   rememberMe: z.boolean(),
 });
 
-export const profileSchema = z.object({ fullName, telegramUsername: telegram });
+export const profileSchema = z.object({ fullName });
 
 export const emailChangeSchema = z.object({
   newEmail: email,

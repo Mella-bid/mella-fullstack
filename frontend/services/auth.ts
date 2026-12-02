@@ -1,7 +1,7 @@
 import { api } from '@/lib/api';
 import type { User } from '@/types';
 import type { LoginValues, RegisterValues } from '@/lib/validation';
-import { normalizePhone, normalizeTelegram } from '@/lib/validation';
+import { normalizePhone } from '@/lib/validation';
 
 export const authService = {
   me: () => api<{ user: User }>('/auth/me').then((r) => r.user),
@@ -9,7 +9,10 @@ export const authService = {
   register: (v: RegisterValues) =>
     api<{ user: User }>('/auth/register', {
       method: 'POST',
-      body: { ...v, phone: normalizePhone(v.phone), telegramUsername: normalizeTelegram(v.telegramUsername) },
+      body: { ...v, phone: normalizePhone(v.phone) },
     }).then((r) => r.user),
+  /** One-tap sign-in inside the Telegram Mini App (customers whose Telegram is linked). */
+  telegramSignIn: (initData: string) =>
+    api<{ user: User }>('/auth/telegram', { method: 'POST', body: { initData, rememberMe: true } }).then((r) => r.user),
   logout: () => api<{ ok: true }>('/auth/logout', { method: 'POST' }),
 };

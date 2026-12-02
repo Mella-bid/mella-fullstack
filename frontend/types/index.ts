@@ -3,7 +3,10 @@ export interface User {
   fullName: string;
   email: string;
   phone: string;
+  /** Verified display name from Telegram (only when linked). */
   telegramUsername: string | null;
+  /** A Telegram account is linked through the Mini App. */
+  telegramLinked?: boolean;
   status: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
   emailVerified: boolean;
   phoneVerified: boolean;

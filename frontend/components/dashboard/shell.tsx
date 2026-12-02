@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Logo } from '@/components/brand/logo';
 import { AddToHomeScreen } from '@/components/telegram/add-to-home-screen';
+import { TelegramLinkBanner } from '@/components/telegram/telegram-account';
 import { Avatar, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
@@ -147,7 +148,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main id="main" className={cn('mx-auto w-full px-4 py-8 sm:px-8 lg:py-12', pathname.startsWith('/dashboard/auctions/') ? 'max-w-7xl' : 'max-w-5xl')}>{children}</main>
+        <main id="main" className={cn('mx-auto w-full px-4 py-8 sm:px-8 lg:py-12', pathname.startsWith('/dashboard/auctions/') ? 'max-w-7xl' : 'max-w-5xl')}><TelegramLinkBanner />{children}</main>
       </div>
     </div>
   );
