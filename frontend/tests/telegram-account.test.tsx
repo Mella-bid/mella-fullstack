@@ -9,7 +9,8 @@ const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), useSearchParams: () => new URLSearchParams('next=/dashboard/auctions') }));
 const setUser = vi.fn();
 let authUser: User | null = null;
-vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: authUser, setUser }) }));
+const register = vi.fn();
+vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: authUser, setUser, register, status: 'unauthenticated' }) }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 const telegramSignIn = vi.fn();
 vi.mock('@/services/auth', () => ({ authService: { telegramSignIn: (...a: unknown[]) => telegramSignIn(...a) } }));
@@ -18,11 +19,12 @@ const unlinkTelegram = vi.fn();
 vi.mock('@/services/profile', () => ({ profileService: { linkTelegram: (...a: unknown[]) => linkTelegram(...a), unlinkTelegram: () => unlinkTelegram() } }));
 
 import { ContinueWithTelegram, TelegramCard, TelegramLinkBanner } from '@/components/telegram/telegram-account';
+import { RegisterForm } from '@/components/auth/register-form';
 
 /** Pretend to run inside the Telegram Mini App with signed launch data. */
-function insideTelegram() {
+function insideTelegram(extra: Record<string, unknown> = {}) {
   document.documentElement.dataset.telegram = 'true';
-  window.Telegram = { WebApp: { initData: 'query_id=AA&user=%7B%7D&auth_date=1&hash=abc', initDataUnsafe: { user: { id: 42, first_name: 'Abel', username: 'abel_m' } } } as never };
+  window.Telegram = { WebApp: { initData: 'query_id=AA&user=%7B%7D&auth_date=1&hash=abc', initDataUnsafe: { user: { id: 42, first_name: 'Abel', last_name: 'Mesfin', username: 'abel_m' } }, ...extra } as never };
 }
 
 beforeEach(() => { authUser = null; try { localStorage.clear(); } catch { /* ignore */ } });
@@ -44,12 +46,13 @@ describe('Continue with Telegram (login page)', () => {
     expect(setUser).toHaveBeenCalled();
   });
 
-  it('explains how to link when nothing is linked yet', async () => {
+  it('offers to create an account when this Telegram has none yet (not a dead end)', async () => {
     insideTelegram();
     telegramSignIn.mockRejectedValue(new ApiError('No Mella account is linked…', 404, 'TELEGRAM_NOT_LINKED'));
     render(<ContinueWithTelegram />);
     await userEvent.click(await screen.findByRole('button', { name: /Continue as Abel/ }));
-    expect(await screen.findByText(/Sign in below with your email or phone once/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Create my Mella account' })).toHaveAttribute('href', '/register');
+    expect(screen.getByText(/Already have an account?/)).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
 });
@@ -98,5 +101,47 @@ describe('Telegram card (settings)', () => {
     render(<TelegramCard user={makeUser()} />);
     expect(screen.queryByRole('button', { name: /Link/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Mella in Telegram' })).toHaveAttribute('href', 'https://t.me/MellaBidsBot?startapp');
+  });
+});
+
+describe('Sign-up inside Telegram', () => {
+  const fill = async () => {
+    await userEvent.type(screen.getByLabelText('Email address'), 'abel@example.com');
+    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'correct-horse-9');
+    await userEvent.type(screen.getByLabelText('Confirm password'), 'correct-horse-9');
+    await userEvent.click(screen.getByRole('checkbox'));
+  };
+
+  it('fills in the name from Telegram and links the new account to it', async () => {
+    insideTelegram();
+    register.mockResolvedValue(makeUser({ telegramLinked: true }));
+    render(<RegisterForm />);
+    expect(await screen.findByText(/Signing up with Telegram/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Abel Mesfin'));
+    await userEvent.type(screen.getByLabelText('Phone number'), '0912345678');
+    await fill();
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
+    expect(register.mock.calls[0][1]).toEqual({ initData: 'query_id=AA&user=%7B%7D&auth_date=1&hash=abc', contact: undefined });
+  });
+
+  it('uses the phone number Telegram shares, and sends its signed proof only while unchanged', async () => {
+    const requestContact = vi.fn((cb: (ok: boolean, r: unknown) => void) => cb(true, { status: 'sent', response: 'contact=SIGNED&hash=1', responseUnsafe: { contact: { phone_number: '251912345678', user_id: 42 } } }));
+    insideTelegram({ requestContact, isVersionAtLeast: () => true });
+    register.mockResolvedValue(makeUser());
+    render(<RegisterForm />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Use my Telegram phone number' }));
+    expect(screen.getByLabelText('Phone number')).toHaveValue('+251912345678');
+    expect(screen.getByText('Verified by Telegram')).toBeInTheDocument();
+    await fill();
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
+    expect(register.mock.calls[0][1]).toMatchObject({ contact: 'contact=SIGNED&hash=1' });
+  });
+
+  it('shows no Telegram extras in an ordinary browser', () => {
+    render(<RegisterForm />);
+    expect(screen.queryByText(/Signing up with Telegram/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Telegram phone/ })).not.toBeInTheDocument();
   });
 });

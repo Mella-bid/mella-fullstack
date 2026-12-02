@@ -68,6 +68,18 @@ export const miniAppLink = (startParam?: string) =>
 export const telegramShareUrl = (url: string, text: string) =>
   `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
 
+export interface TelegramContactResult {
+  status?: string;
+  response?: string;
+  responseUnsafe?: { contact?: { phone_number?: string; user_id?: number; first_name?: string } };
+}
+
+/** "251912345678" or "+251 91 234 5678" as Telegram shows it → "+251912345678". */
+export const telegramPhone = (raw: string | undefined) => {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
+};
+
 /** The home-screen shortcut states Telegram reports (Bot API 8.0+). */
 export type HomeScreenStatus = 'unsupported' | 'unknown' | 'added' | 'missed';
 /** Offer the shortcut only when Telegram supports it and it is not there yet. */
@@ -94,6 +106,11 @@ export interface TelegramWebApp {
     selectionChanged(): void;
   };
   addToHomeScreen?(): void;
+  /**
+   * Asks the user to share their own phone number (Bot API 6.9+). Newer clients pass the result object with
+   * `response` (signed by Telegram, for the API to check) and `responseUnsafe` (display only).
+   */
+  requestContact?(cb: (shared: boolean, result?: TelegramContactResult) => void): void;
   checkHomeScreenStatus?(cb: (status: HomeScreenStatus) => void): void;
   onEvent?(event: string, cb: (...args: unknown[]) => void): void;
   offEvent?(event: string, cb: (...args: unknown[]) => void): void;

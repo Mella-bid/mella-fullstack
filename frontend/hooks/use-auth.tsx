@@ -12,7 +12,7 @@ interface AuthContextValue {
   status: Status;
   user: User | null;
   login: (v: LoginValues) => Promise<User>;
-  register: (v: RegisterValues) => Promise<User>;
+  register: (v: RegisterValues, telegram?: { initData: string; contact?: string }) => Promise<User>;
   logout: () => Promise<void>;
   setUser: (u: User) => void;
   /** Asks the API again who is signed in (e.g. after another tab signed in or out). */
@@ -52,7 +52,7 @@ export function AuthProvider({ children, checkSession = true }: { children: Reac
   }, [clear]);
 
   const login = useCallback(async (v: LoginValues) => { const u = await authService.login(v); setUser(u); return u; }, [setUser]);
-  const register = useCallback(async (v: RegisterValues) => { const u = await authService.register(v); setUser(u); return u; }, [setUser]);
+  const register = useCallback(async (v: RegisterValues, telegram?: { initData: string; contact?: string }) => { const u = await authService.register(v, telegram); setUser(u); return u; }, [setUser]);
   const logout = useCallback(async () => {
     try { await authService.logout(); } finally { clear(); }
   }, [clear]);

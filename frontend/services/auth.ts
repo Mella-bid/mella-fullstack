@@ -6,10 +6,11 @@ import { normalizePhone } from '@/lib/validation';
 export const authService = {
   me: () => api<{ user: User }>('/auth/me').then((r) => r.user),
   login: (v: LoginValues) => api<{ user: User }>('/auth/login', { method: 'POST', body: v }).then((r) => r.user),
-  register: (v: RegisterValues) =>
+  /** `telegram`: signing up inside the Mini App (the account is linked at once; a shared phone is verified). */
+  register: (v: RegisterValues, telegram?: { initData: string; contact?: string }) =>
     api<{ user: User }>('/auth/register', {
       method: 'POST',
-      body: { ...v, phone: normalizePhone(v.phone) },
+      body: { ...v, phone: normalizePhone(v.phone), ...(telegram ? { telegramInitData: telegram.initData, telegramContact: telegram.contact } : {}) },
     }).then((r) => r.user),
   /** One-tap sign-in inside the Telegram Mini App (customers whose Telegram is linked). */
   telegramSignIn: (initData: string) =>
