@@ -57,7 +57,10 @@ export async function api<T>(path: string, opts: Options = {}, isRetry = false):
   if (res.ok) return data as T;
 
   const code: string | undefined = data?.code;
-  const isAuthCall = path.startsWith('/auth/');
+  // Sign-in, registration, refresh and sign-out answer 401 for bad credentials: never refresh for those.
+  // "Who am I" is different: after the 15-minute access token lapses it must use the refresh token like any
+  // other request, or a returning visitor would look signed out while their session is still valid.
+  const isAuthCall = path.startsWith('/auth/') && path !== '/auth/me';
   if (res.status === 401 && !isRetry && !isAuthCall && (code === 'TOKEN_EXPIRED' || code === 'UNAUTHENTICATED')) {
     if (await refreshSession()) return api<T>(path, opts, true);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
