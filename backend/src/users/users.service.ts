@@ -16,8 +16,12 @@ export class UsersService {
   findByIdentifier(identifier: string): Promise<UserWithRelations | null> {
     const { kind, value } = classifyIdentifier(identifier);
     const where =
-      kind === 'email' ? { email: value } : kind === 'phone' ? { phone: value } : { telegramUsername: value };
+      kind === 'email' ? { email: value } : kind === 'phone' ? { phone: value } : { telegramUsername: value, telegramId: { not: null } };
     return this.prisma.user.findFirst({ where: { ...where, deletedAt: null }, include: INCLUDE });
+  }
+
+  findByTelegramId(telegramId: string): Promise<UserWithRelations | null> {
+    return this.prisma.user.findFirst({ where: { telegramId, deletedAt: null }, include: INCLUDE });
   }
 
   async getPublic(id: string) {

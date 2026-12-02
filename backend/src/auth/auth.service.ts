@@ -1,5 +1,5 @@
 import {
-  ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, UnauthorizedException,
+  ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, NotFoundException, UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
@@ -14,6 +14,7 @@ import { RequestContext } from '../common/utils/request-context';
 import { toPublicUser } from '../users/user.mapper';
 import { ROLES } from '../database/rbac';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { telegramIdentityOrThrow } from './telegram-init-data';
 
 // OWASP-recommended argon2id parameters (19 MiB, 2 iterations, 1 lane).
 export const ARGON_OPTIONS = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
@@ -39,16 +40,13 @@ export class AuthService {
 
   async register(dto: RegisterDto, ctx: RequestContext) {
     const clash = await this.prisma.user.findMany({
-      where: { OR: [{ email: dto.email }, { phone: dto.phone }, ...(dto.telegramUsername ? [{ telegramUsername: dto.telegramUsername }] : [])] },
-      select: { email: true, phone: true, telegramUsername: true },
+      where: { OR: [{ email: dto.email }, { phone: dto.phone }] },
+      select: { email: true, phone: true },
     });
     if (clash.length) {
       const fieldErrors: Record<string, string[]> = {};
       if (clash.some((u) => u.email === dto.email)) fieldErrors.email = ['An account with this email already exists.'];
       if (clash.some((u) => u.phone === dto.phone)) fieldErrors.phone = ['An account with this phone number already exists.'];
-      if (dto.telegramUsername && clash.some((u) => u.telegramUsername === dto.telegramUsername)) {
-        fieldErrors.telegramUsername = ['That Telegram username is already linked to another account.'];
-      }
       throw new ConflictException({ message: 'Some details are already registered.', code: 'DUPLICATE_ACCOUNT', fieldErrors });
     }
 
@@ -60,7 +58,6 @@ export class AuthService {
           fullName: dto.fullName,
           email: dto.email,
           phone: dto.phone,
-          telegramUsername: dto.telegramUsername ?? null,
           passwordHash: await hashPassword(dto.password),
           termsAcceptedAt: new Date(),
           lastLoginAt: new Date(),
@@ -134,6 +131,36 @@ export class AuthService {
     const { session, refreshToken } = await this.sessions.create(user.id, ctx, !!dto.rememberMe);
     await this.activity.log(user.id, 'LOGIN_SUCCEEDED', ctx, { sessionId: session.id });
     return { user: toPublicUser(user), session, refreshToken, accessToken: await this.issueAccessToken(user.id, session.id) };
+  }
+
+  /**
+   * One-tap sign-in from the Telegram Mini App, for customers whose account is already linked to this
+   * Telegram account. Staff always sign in with their password.
+   */
+  async telegramSignIn(initData: string, rememberMe: boolean, ctx: RequestContext) {
+    const tg = telegramIdentityOrThrow(this.config.telegramBotToken, initData, 401);
+    const user = await this.users.findByTelegramId(tg.id);
+    if (!user) {
+      await this.activity.log(null, 'LOGIN_FAILED', ctx, { reason: 'telegram_not_linked' });
+      throw new NotFoundException({ message: 'No Mella account is linked to this Telegram account yet. Sign in with your email or phone once, then link Telegram.', code: 'TELEGRAM_NOT_LINKED' });
+    }
+    if (user.roles.some((r) => r.role.level !== 'CUSTOMER')) {
+      throw new ForbiddenException({ message: 'Staff accounts sign in with their password.', code: 'TELEGRAM_SIGNIN_CUSTOMERS_ONLY' });
+    }
+    if (user.status !== 'ACTIVE') {
+      throw new ForbiddenException({ message: 'This account is not active. Contact support for help.', code: 'ACCOUNT_INACTIVE' });
+    }
+    // Keep the displayed username current (people change them); a stale copy elsewhere is cleared.
+    await this.prisma.$transaction([
+      ...(tg.username && tg.username !== user.telegramUsername
+        ? [this.prisma.user.updateMany({ where: { telegramUsername: tg.username, id: { not: user.id } }, data: { telegramUsername: null } })]
+        : []),
+      this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), telegramUsername: tg.username } }),
+    ]);
+    const { session, refreshToken } = await this.sessions.create(user.id, ctx, rememberMe);
+    await this.activity.log(user.id, 'LOGIN_SUCCEEDED', ctx, { sessionId: session.id, method: 'telegram' });
+    const fresh = (await this.users.findById(user.id))!;
+    return { user: toPublicUser(fresh), session, refreshToken, accessToken: await this.issueAccessToken(user.id, session.id) };
   }
 
   async refresh(rawToken: string | undefined, ctx: RequestContext) {

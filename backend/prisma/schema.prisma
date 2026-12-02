@@ -60,7 +60,11 @@ model User {
   id                  String     @id @default(uuid()) @db.Uuid
   email               String     @unique
   phone               String     @unique
+  /// Display only: the @username Telegram reported when the account was last linked or used. Not a key.
   telegramUsername    String?    @unique
+  /// Permanent Telegram user id, set only from data Telegram signed (Mini App). Never typed by a person.
+  telegramId          String?    @unique
+  telegramLinkedAt    DateTime?
   passwordHash        String
   fullName            String
   status              UserStatus @default(ACTIVE)

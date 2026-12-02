@@ -32,19 +32,10 @@ describe('Profile, sessions & notifications (e2e)', () => {
       await agent.patch('/api/v1/profile').send({ isAdmin: true }).expect(400);
     });
 
-    it('sets, changes and removes the Telegram username', async () => {
-      const { agent } = await registerAndSignIn(t, { telegramUsername: '' });
-      let res = await agent.patch('/api/v1/profile').send({ telegramUsername: '@Mella_Fan' }).expect(200);
-      expect(res.body.user.telegramUsername).toBe('mella_fan');
-      res = await agent.patch('/api/v1/profile').send({ telegramUsername: '' }).expect(200);
-      expect(res.body.user.telegramUsername).toBeNull();
-    });
-
-    it('does not let two accounts share a Telegram username', async () => {
-      await registerAndSignIn(t, { telegramUsername: 'taken_name' });
-      const { agent } = await registerAndSignIn(t, { telegramUsername: '' });
-      const res = await agent.patch('/api/v1/profile').send({ telegramUsername: 'taken_name' }).expect(409);
-      expect(res.body.fieldErrors.telegramUsername).toBeDefined();
+    it('no longer lets people type a Telegram username (it is linked through the Mini App instead)', async () => {
+      const { agent } = await registerAndSignIn(t);
+      const res = await agent.patch('/api/v1/profile').send({ telegramUsername: '@Mella_Fan' }).expect(200);
+      expect(res.body.user).toMatchObject({ telegramUsername: null, telegramLinked: false });
     });
   });
 

@@ -8,6 +8,7 @@ import { ActivityService } from '../activity/activity.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RequestContext } from '../common/utils/request-context';
 import { toPublicUser } from '../users/user.mapper';
+import { telegramIdentityOrThrow } from '../auth/telegram-init-data';
 import { hashPassword } from '../auth/auth.service';
 import { sniffImage } from './avatar';
 import { ChangeEmailDto, ChangePasswordDto, ChangePhoneDto, UpdateProfileDto } from './dto/profile.dto';
@@ -41,25 +42,38 @@ export class ProfileService {
     return { user: toPublicUser(await this.requireUser(userId)) };
   }
 
-  async update(userId: string, dto: UpdateProfileDto, ctx: RequestContext, telegramProvided: boolean) {
+  async update(userId: string, dto: UpdateProfileDto, ctx: RequestContext) {
     const user = await this.requireUser(userId);
-    const data: { fullName?: string; telegramUsername?: string | null } = {};
-    if (dto.fullName !== undefined) data.fullName = dto.fullName;
-    if (telegramProvided) {
-      const next = dto.telegramUsername ?? null;
-      if (next && next !== user.telegramUsername) {
-        const taken = await this.prisma.user.findUnique({ where: { telegramUsername: next }, select: { id: true } });
-        if (taken && taken.id !== userId) {
-          throw new ConflictException({ message: 'That Telegram username is already linked to another account.', code: 'DUPLICATE_ACCOUNT', fieldErrors: { telegramUsername: ['That Telegram username is already linked to another account.'] } });
-        }
-      }
-      data.telegramUsername = next;
-    }
-    if (Object.keys(data).length === 0) return { user: toPublicUser(user) };
+    if (dto.fullName === undefined || dto.fullName === user.fullName) return { user: toPublicUser(user) };
+    await this.prisma.user.update({ where: { id: userId }, data: { fullName: dto.fullName } });
+    await this.activity.log(userId, 'PROFILE_UPDATED', ctx);
+    return this.get(userId);
+  }
 
-    await this.prisma.user.update({ where: { id: userId }, data });
-    if (data.fullName !== undefined && data.fullName !== user.fullName) await this.activity.log(userId, 'PROFILE_UPDATED', ctx);
-    if (data.telegramUsername !== undefined && data.telegramUsername !== user.telegramUsername) await this.activity.log(userId, 'TELEGRAM_CHANGED', ctx);
+  // ---------- Telegram ----------
+  // Linked only with data Telegram signed inside the Mini App, keyed by the permanent Telegram id.
+
+  async linkTelegram(userId: string, initData: string, ctx: RequestContext) {
+    const tg = telegramIdentityOrThrow(this.config.telegramBotToken, initData, 400);
+    const owner = await this.prisma.user.findUnique({ where: { telegramId: tg.id }, select: { id: true } });
+    if (owner && owner.id !== userId) {
+      throw new ConflictException({ message: 'This Telegram account is already linked to another Mella account. Unlink it there first.', code: 'TELEGRAM_ALREADY_LINKED' });
+    }
+    await this.prisma.$transaction([
+      // A username belongs to one Telegram account at a time; an older copy on another Mella account is stale.
+      ...(tg.username ? [this.prisma.user.updateMany({ where: { telegramUsername: tg.username, id: { not: userId } }, data: { telegramUsername: null } })] : []),
+      this.prisma.user.update({ where: { id: userId }, data: { telegramId: tg.id, telegramUsername: tg.username, telegramLinkedAt: new Date() } }),
+    ]);
+    await this.activity.log(userId, 'TELEGRAM_CHANGED', ctx, { action: 'linked', telegramUsername: tg.username });
+    await this.notifications.create(userId, 'SECURITY', 'Telegram linked', `Your Telegram account${tg.username ? ` @${tg.username}` : ''} is now linked to Mella. If this was not you, unlink it in Settings and change your password.`);
+    return this.get(userId);
+  }
+
+  async unlinkTelegram(userId: string, ctx: RequestContext) {
+    const user = await this.requireUser(userId);
+    if (!user.telegramId) return this.get(userId);
+    await this.prisma.user.update({ where: { id: userId }, data: { telegramId: null, telegramUsername: null, telegramLinkedAt: null } });
+    await this.activity.log(userId, 'TELEGRAM_CHANGED', ctx, { action: 'unlinked' });
     return this.get(userId);
   }
 

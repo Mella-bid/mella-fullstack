@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { LoginDto, RegisterDto, TelegramInitDataDto } from './dto/auth.dto';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { AuthUser, CurrentUser, Public } from '../common/decorators';
 import { getRequestContext } from '../common/utils/request-context';
@@ -36,6 +36,17 @@ export class AuthController {
   @Post('login')
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const r = await this.auth.login(dto, getRequestContext(req));
+    setAuthCookies(res, this.config, r, r.session);
+    return { user: r.user };
+  }
+
+  /** One-tap sign-in inside the Telegram Mini App (customers with a linked Telegram account). */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('telegram')
+  async telegram(@Body() dto: TelegramInitDataDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const r = await this.auth.telegramSignIn(dto.initData, dto.rememberMe ?? true, getRequestContext(req));
     setAuthCookies(res, this.config, r, r.session);
     return { user: r.user };
   }
