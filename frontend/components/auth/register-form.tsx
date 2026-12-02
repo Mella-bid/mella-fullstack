@@ -22,7 +22,7 @@ export function RegisterForm() {
 
   const { register, handleSubmit, setError, watch, formState: { errors, isSubmitting } } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: '', email: '', phone: '', telegramUsername: '', password: '', confirmPassword: '', acceptTerms: false },
+    defaultValues: { fullName: '', email: '', phone: '', password: '', confirmPassword: '', acceptTerms: false },
   });
   const strength = passwordStrength(watch('password') ?? '');
 
@@ -44,7 +44,6 @@ export function RegisterForm() {
       <Field label="Full name" autoComplete="name" error={errors.fullName?.message} {...register('fullName')} />
       <Field label="Email address" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} error={errors.email?.message} {...register('email')} />
       <Field label="Phone number" type="tel" autoComplete="tel" inputMode="tel" placeholder="0912 345 678" hint="Ethiopian numbers can start with 09 or +251." error={errors.phone?.message} {...register('phone')} />
-      <Field label="Telegram username" optional autoCapitalize="none" spellCheck={false} placeholder="@yourname" error={errors.telegramUsername?.message} {...register('telegramUsername')} />
       <div>
         <PasswordField label="Password" autoComplete="new-password" hint="At least 10 characters, with a letter and a number." error={errors.password?.message} {...register('password')} />
         <div className="mt-2 flex items-center gap-3" aria-hidden={strength.score === 0 && !watch('password')}>

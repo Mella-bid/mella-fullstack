@@ -21,7 +21,7 @@ export function Overview() {
 
   const checklist = [
     { done: !!user.avatarUrl, label: 'Add a profile picture', href: '/dashboard/settings/profile' },
-    { done: !!user.telegramUsername, label: 'Link your Telegram username', href: '/dashboard/settings/profile' },
+    { done: !!user.telegramLinked, label: 'Link your Telegram account', href: '/dashboard/settings/profile' },
     { done: true, label: 'Create a strong password', href: '/dashboard/settings/security' },
   ];
   const doneCount = checklist.filter((c) => c.done).length;
@@ -55,7 +55,7 @@ export function Overview() {
             <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
               <div><dt className="text-ink-muted">Email</dt><dd className="mt-0.5 break-all font-semibold">{user.email}</dd></div>
               <div><dt className="text-ink-muted">Phone</dt><dd className="mt-0.5 font-semibold tabular">{user.phone}</dd></div>
-              <div><dt className="text-ink-muted">Telegram</dt><dd className="mt-0.5 font-semibold">{user.telegramUsername ? `@${user.telegramUsername}` : <span className="font-normal text-ink-muted">Not linked</span>}</dd></div>
+              <div><dt className="text-ink-muted">Telegram</dt><dd className="mt-0.5 font-semibold">{user.telegramLinked ? (user.telegramUsername ? `@${user.telegramUsername}` : 'Linked') : <span className="font-normal text-ink-muted">Not linked</span>}</dd></div>
               <div><dt className="text-ink-muted">Password last changed</dt><dd className="mt-0.5 font-semibold">{formatDate(user.passwordChangedAt)}</dd></div>
             </dl>
           </div>

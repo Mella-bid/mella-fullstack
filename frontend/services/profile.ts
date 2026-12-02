@@ -1,13 +1,16 @@
 import { api } from '@/lib/api';
 import type { User } from '@/types';
-import { normalizePhone, normalizeTelegram } from '@/lib/validation';
+import { normalizePhone } from '@/lib/validation';
 
 type UserResponse = { user: User };
 
 export const profileService = {
   get: () => api<UserResponse>('/profile').then((r) => r.user),
-  update: (v: { fullName: string; telegramUsername: string }) =>
-    api<UserResponse>('/profile', { method: 'PATCH', body: { fullName: v.fullName.trim(), telegramUsername: normalizeTelegram(v.telegramUsername) } }).then((r) => r.user),
+  update: (v: { fullName: string }) =>
+    api<UserResponse>('/profile', { method: 'PATCH', body: { fullName: v.fullName.trim() } }).then((r) => r.user),
+  /** Links the Telegram account the Mini App runs in (Telegram signs `initData`; the API checks it). */
+  linkTelegram: (initData: string) => api<UserResponse>('/profile/telegram', { method: 'POST', body: { initData } }).then((r) => r.user),
+  unlinkTelegram: () => api<UserResponse>('/profile/telegram', { method: 'DELETE' }).then((r) => r.user),
   changeEmail: (v: { newEmail: string; currentPassword: string }) =>
     api<UserResponse>('/profile/email', { method: 'PATCH', body: v }).then((r) => r.user),
   changePhone: (v: { newPhone: string; currentPassword: string }) =>
