@@ -13,6 +13,12 @@ export class RegisterDto {
   @NormalizePhone() @IsPhoneNumber() phone: string;
   /** Ignored: Telegram is linked only through the Mini App (signed by Telegram). Accepted so older clients keep working. */
   @IsOptional() @IsString() @MaxLength(64) telegramUsername?: string;
+
+  /** Signing up inside the Telegram Mini App: Telegram's signed init data. The account is linked to it at once. */
+  @IsOptional() @IsString() @MaxLength(4096) telegramInitData?: string;
+
+  /** The phone number the person shared from Telegram (signed). When it matches `phone`, the phone counts as verified. */
+  @IsOptional() @IsString() @MaxLength(4096) telegramContact?: string;
   @IsStrongPassword() password: string;
   @MatchesField('password') confirmPassword: string;
   @IsBoolean() @Equals(true, { message: 'You need to accept the terms to create an account.' }) acceptTerms: boolean;

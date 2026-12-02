@@ -39,9 +39,13 @@ export function signInitData(data: string, botToken: string): string {
  * Checks the signature and age of init data and returns who it describes.
  * `maxAgeSeconds` bounds replay of an old note (Telegram renews it each time the Mini App opens).
  */
-export function verifyTelegramInitData(initData: string, botToken: string, maxAgeSeconds = 3600, now = Date.now()): TelegramIdentity {
-  if (!initData || initData.length > 4096) throw new TelegramInitDataError('MISSING');
-  const params = new URLSearchParams(initData);
+/**
+ * Checks a Telegram-signed, URL-encoded string (Mini App init data, or the contact a user shares with
+ * WebApp.requestContact): the HMAC signature and its age. Returns the fields for the caller to read.
+ */
+export function verifyTelegramSigned(data: string, botToken: string, maxAgeSeconds = 3600, now = Date.now()): { params: URLSearchParams; authDate: number } {
+  if (!data || data.length > 4096) throw new TelegramInitDataError('MISSING');
+  const params = new URLSearchParams(data);
   const hash = params.get('hash');
   if (!hash || !/^[0-9a-f]{64}$/i.test(hash)) throw new TelegramInitDataError('MISSING');
 
@@ -53,6 +57,11 @@ export function verifyTelegramInitData(initData: string, botToken: string, maxAg
   if (!Number.isFinite(authDate) || authDate <= 0) throw new TelegramInitDataError('MISSING');
   const ageSeconds = now / 1000 - authDate;
   if (ageSeconds > maxAgeSeconds || ageSeconds < -300) throw new TelegramInitDataError('EXPIRED');
+  return { params, authDate };
+}
+
+export function verifyTelegramInitData(initData: string, botToken: string, maxAgeSeconds = 3600, now = Date.now()): TelegramIdentity {
+  const { params, authDate } = verifyTelegramSigned(initData, botToken, maxAgeSeconds, now);
 
   let user: { id?: number | string; username?: string; first_name?: string; last_name?: string };
   try { user = JSON.parse(params.get('user') ?? ''); } catch { throw new TelegramInitDataError('NO_USER'); }
@@ -87,5 +96,32 @@ export function telegramIdentityOrThrow(botToken: string | undefined, initData: 
         : 'We could not confirm your Telegram account. Close Mella in Telegram and open it again.',
       code: expired ? 'TELEGRAM_EXPIRED' : 'TELEGRAM_INVALID',
     }, status);
+  }
+}
+
+/** A phone number a user shared from Telegram ("Share my phone number"), as Telegram signed it. */
+export interface TelegramContact { userId: string; phone: string }
+
+/**
+ * Verifies the signed contact from WebApp.requestContact. Telegram only lets people share their OWN
+ * number this way, and signs it like init data; the user id in it must match the Mini App user.
+ */
+export function verifyTelegramContact(data: string, botToken: string, maxAgeSeconds = 3600, now = Date.now()): TelegramContact {
+  const { params } = verifyTelegramSigned(data, botToken, maxAgeSeconds, now);
+  let contact: { phone_number?: string; user_id?: number | string };
+  try { contact = JSON.parse(params.get('contact') ?? ''); } catch { throw new TelegramInitDataError('NO_USER'); }
+  const digits = String(contact?.phone_number ?? '').replace(/\D/g, '');
+  if (!contact || !/^\d{1,20}$/.test(String(contact.user_id ?? '')) || digits.length < 8 || digits.length > 15) throw new TelegramInitDataError('NO_USER');
+  return { userId: String(contact.user_id), phone: `+${digits}` };
+}
+
+/** Like telegramIdentityOrThrow, for a shared contact (answers 400: it comes with a form). */
+export function telegramContactOrThrow(botToken: string | undefined, data: string): TelegramContact {
+  if (!botToken) throw new ServiceUnavailableException({ message: 'Telegram sign-in is not set up yet.', code: 'TELEGRAM_NOT_CONFIGURED' });
+  try {
+    return verifyTelegramContact(data, botToken);
+  } catch (e) {
+    if (!(e instanceof TelegramInitDataError)) throw e;
+    throw new HttpException({ message: 'We could not confirm the phone number from Telegram. Type it in instead.', code: 'TELEGRAM_CONTACT_INVALID', fieldErrors: { phone: ['We could not confirm this number from Telegram. Type it in instead.'] } }, 400);
   }
 }

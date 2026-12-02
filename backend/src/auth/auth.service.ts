@@ -14,7 +14,7 @@ import { RequestContext } from '../common/utils/request-context';
 import { toPublicUser } from '../users/user.mapper';
 import { ROLES } from '../database/rbac';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
-import { telegramIdentityOrThrow } from './telegram-init-data';
+import { telegramContactOrThrow, telegramIdentityOrThrow } from './telegram-init-data';
 
 // OWASP-recommended argon2id parameters (19 MiB, 2 iterations, 1 lane).
 export const ARGON_OPTIONS = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
@@ -39,6 +39,15 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto, ctx: RequestContext) {
+    // Signing up inside the Telegram Mini App: link the account at once, and trust a phone number only
+    // when Telegram signed it for this same Telegram user.
+    const tg = dto.telegramInitData ? telegramIdentityOrThrow(this.config.telegramBotToken, dto.telegramInitData, 400) : null;
+    if (tg && (await this.prisma.user.findUnique({ where: { telegramId: tg.id }, select: { id: true } }))) {
+      throw new ConflictException({ message: 'This Telegram account already has a Mella account. Use “Continue with Telegram” to sign in.', code: 'TELEGRAM_ALREADY_LINKED' });
+    }
+    const contact = tg && dto.telegramContact ? telegramContactOrThrow(this.config.telegramBotToken, dto.telegramContact) : null;
+    const phoneVerified = !!contact && contact.userId === tg!.id && contact.phone === dto.phone;
+
     const clash = await this.prisma.user.findMany({
       where: { OR: [{ email: dto.email }, { phone: dto.phone }] },
       select: { email: true, phone: true },
@@ -51,6 +60,8 @@ export class AuthService {
     }
 
     const customer = await this.prisma.role.findUniqueOrThrow({ where: { name: ROLES.CUSTOMER } });
+    // A Telegram username belongs to one Telegram account at a time; an older copy elsewhere is stale.
+    if (tg?.username) await this.prisma.user.updateMany({ where: { telegramUsername: tg.username }, data: { telegramUsername: null } });
     let user;
     try {
       user = await this.prisma.user.create({
@@ -60,6 +71,8 @@ export class AuthService {
           phone: dto.phone,
           passwordHash: await hashPassword(dto.password),
           termsAcceptedAt: new Date(),
+          ...(tg ? { telegramId: tg.id, telegramUsername: tg.username, telegramLinkedAt: new Date() } : {}),
+          ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}),
           lastLoginAt: new Date(),
           profile: { create: {} },
           roles: { create: { roleId: customer.id } },
@@ -73,7 +86,8 @@ export class AuthService {
       throw e;
     }
 
-    await this.activity.log(user.id, 'REGISTERED', ctx);
+    await this.activity.log(user.id, 'REGISTERED', ctx, tg ? { via: 'telegram', phoneVerified } : undefined);
+    if (tg) await this.activity.log(user.id, 'TELEGRAM_CHANGED', ctx, { action: 'linked', telegramUsername: tg.username });
     await this.notifications.create(
       user.id, 'WELCOME', 'Welcome to Mella',
       'Your account is ready. Complete your profile and add a photo so we can recognise you.',
