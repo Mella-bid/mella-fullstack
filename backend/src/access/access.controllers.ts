@@ -9,7 +9,7 @@ import { AuditService } from '../audit/audit.service';
 import { GovernanceService } from './governance.service';
 import {
   AddMemberDto, AssignRoleDto, CreateDepartmentDto, CreateRoleDto, CreateStaffDto, DepartmentPermissionsDto, GrantPermissionDto,
-  ReauthDto, StaffDepartmentsDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
+  ReauthDto, StaffDepartmentsDto, StaffPasswordDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
 } from './dto';
 
 class AssignableQuery {
@@ -94,6 +94,14 @@ export class StaffController {
   @Patch(':id/status')
   status(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StaffStatusDto) {
     return this.gov.setStaffStatus(actor, id, dto);
+  }
+
+  @RequirePermissions('staff.manage')
+  @RecentAuth()
+  @HttpCode(200)
+  @Post(':id/password')
+  resetPassword(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StaffPasswordDto) {
+    return this.gov.resetStaffPassword(actor, id, dto);
   }
 
   @RequirePermissions('roles.manage')

@@ -11,7 +11,7 @@ import { has } from './access.types';
 import { canDelegate, MONEY_HANDLING, outranks, PERMISSION_BY_KEY, PERMISSIONS, REQUIRES, SUPER_ADMIN_DELEGATION, SYSTEM_ONLY, withDependents, withRequirements } from './catalog';
 import {
   AddMemberDto, CreateDepartmentDto, CreateRoleDto, CreateStaffDto, DepartmentPermissionsDto, GrantPermissionDto,
-  StaffDepartmentsDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
+  StaffDepartmentsDto, StaffPasswordDto, StaffStatusDto, UpdateDepartmentDto, UpdateMemberDto, UpdateRoleDto,
 } from './dto';
 
 const STAFF_SELECT = {
@@ -210,6 +210,25 @@ export class GovernanceService {
         await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'account_status_changed' } });
       }
       await this.audit.record(actor, { action: 'staff.status_changed', entityType: 'User', entityId: id, before: { status: target.status }, after: { status: dto.status }, metadata: { reason: dto.reason } }, tx);
+      return user;
+    });
+  }
+
+  /** For a colleague who forgot theirs: staff ask an admin, admins ask a super admin. */
+  async resetStaffPassword(actor: Actor, id: string, dto: StaffPasswordDto) {
+    assertNotSelf(actor.id, id, 'your own password here');
+    if (!(await this.prisma.user.findFirst({ where: { id, ...staffWhere }, select: { id: true } }))) throw notFound('Staff member');
+    await this.assertOutranks(actor, id);
+    const passwordHash = await hashPassword(dto.temporaryPassword);
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const user = await tx.user.update({
+        where: { id }, select: STAFF_SELECT,
+        data: { passwordHash, passwordChangedAt: now, mustChangePassword: true, failedLoginAttempts: 0, lockedUntil: null },
+      });
+      await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now, revokedReason: 'password_reset' } });
+      await this.audit.record(actor, { action: 'staff.password_reset', entityType: 'User', entityId: id, metadata: { reason: dto.reason } }, tx);
+      await tx.notification.create({ data: { userId: id, type: 'SECURITY', title: 'Your password was reset', body: `${actor.fullName} set a temporary password for you and signed out all your devices. If you did not ask for this, tell a super admin.` } });
       return user;
     });
   }

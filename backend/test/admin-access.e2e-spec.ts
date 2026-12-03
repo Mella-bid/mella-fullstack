@@ -163,6 +163,36 @@ describe('Admin access control (e2e)', () => {
       expect(u.mustChangePassword).toBe(true);
     });
 
+    it('resets a colleague\u2019s forgotten password: admins for staff, super admins for admins', async () => {
+      const sa = await createStaff(t, { role: 'SUPER_ADMIN' });
+      const admin = await createStaff(t, { role: 'ADMIN' });
+      const staff = await createStaff(t, { departments: [{ key: 'FINANCE' }] });
+      const { user: customer } = await registerAndSignIn(t);
+      const body = { temporaryPassword: 'Temp-pass-12345', reason: 'Forgot their password' };
+      const reset = (by: typeof sa, id: string) => by.agent.post(`/api/v1/admin/staff/${id}/password`).send(body);
+
+      await reset(staff, admin.user.id).expect(403);
+      await reset(admin, sa.user.id).expect(403);
+      await reset(admin, admin.user.id).expect(403);
+      await reset(admin, customer.id).expect(404);
+      const peer = await createStaff(t, { role: 'ADMIN' });
+      expect((await reset(admin, peer.user.id).expect(403)).body.code).toBe('TARGET_OUTRANKS_YOU');
+
+      await reset(admin, staff.user.id).expect(200);
+      await staff.agent.get('/api/v1/admin/me').expect(401); // signed out everywhere
+      await t.agent().post('/api/v1/auth/login').send({ identifier: staff.user.email, password: STAFF_PASSWORD }).expect(401);
+      const again = t.agent();
+      await again.post('/api/v1/auth/login').send({ identifier: staff.user.email, password: body.temporaryPassword }).expect(200);
+      expect((await again.get('/api/v1/admin/payments').expect(403)).body.code).toBe('PASSWORD_CHANGE_REQUIRED');
+      await again.post('/api/v1/profile/password').send({ currentPassword: body.temporaryPassword, newPassword: 'My-own-pass-678', confirmPassword: 'My-own-pass-678' }).expect(200);
+      await again.get('/api/v1/admin/payments').expect(200);
+
+      await reset(sa, admin.user.id).expect(200);
+      const log = await t.prisma.auditLog.findMany({ where: { action: 'staff.password_reset' } });
+      expect(log).toHaveLength(2);
+      expect(JSON.stringify(log)).not.toContain(body.temporaryPassword);
+    });
+
     it('lets admins create staff but never administrators, and never change tiers', async () => {
       const admin = await createStaff(t, { role: 'ADMIN' });
       const target = await createStaff(t);
