@@ -2,7 +2,8 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto, TelegramInitDataDto } from './dto/auth.dto';
+import { PasswordResetService } from './password-reset.service';
+import { ForgotPasswordDto, LoginDto, RegisterDto, ResetPasswordDto, TelegramInitDataDto } from './dto/auth.dto';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { AuthUser, CurrentUser, Public } from '../common/decorators';
 import { getRequestContext } from '../common/utils/request-context';
@@ -16,6 +17,7 @@ import { ACCESS_COOKIE } from './cookies';
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly resets: PasswordResetService,
     private readonly users: UsersService,
     private readonly jwt: JwtService,
     @Inject(CONFIG) private readonly config: AppConfig,
@@ -38,6 +40,24 @@ export class AuthController {
     const r = await this.auth.login(dto, getRequestContext(req));
     setAuthCookies(res, this.config, r, r.session);
     return { user: r.user };
+  }
+
+  /** Always answers the same, before looking the account up: it never reveals who has an account. */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('forgot-password')
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    this.resets.request(dto.identifier);
+    return { ok: true };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
+    return this.resets.reset(dto, getRequestContext(req));
   }
 
   /** One-tap sign-in inside the Telegram Mini App (customers with a linked Telegram account). */

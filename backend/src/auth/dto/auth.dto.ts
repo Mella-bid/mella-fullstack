@@ -39,3 +39,13 @@ export class TelegramInitDataDto {
   @IsString() @IsNotEmpty() @MaxLength(4096) initData: string;
   @IsOptional() @IsBoolean() rememberMe?: boolean;
 }
+
+export class ForgotPasswordDto {
+  @TrimString() @IsString() @IsNotEmpty({ message: 'Enter your email or phone number.' }) @MaxLength(254) identifier: string;
+}
+
+export class ResetPasswordDto extends ForgotPasswordDto {
+  @TrimString() @IsString() @Matches(/^[0-9]{6}$/, { message: 'Enter the 6-digit code.' }) code: string;
+  @IsStrongPassword() newPassword: string;
+  @MatchesField('newPassword') confirmPassword: string;
+}

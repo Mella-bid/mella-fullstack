@@ -133,3 +133,11 @@ The hosted site must be served over HTTPS with `APP_ORIGIN` and `COOKIE_SECURE=t
   - "Sign in with Telegram": verify the signed `initData` that Telegram sends and link it to an account.
   - Bot notifications and commands.
   - Telegram Web support: allow `frame-ancestors https://web.telegram.org` and use `SameSite=None` cookies.
+
+## Forgot password by Telegram
+
+`/forgot-password` sends a 6-digit code from the bot to the customer's linked Telegram account (`backend/src/auth/password-reset.service.ts`). A successful reset signs out every device.
+
+- Customers with linked Telegram only. Staff, suspended and unlinked accounts get no code, and the page answers the same for everyone.
+- A code works once, for 10 minutes, with 5 guesses. Each account gets one code a minute and 5 a day; only the newest works.
+- Telegram delivers only if the person allowed the bot to write to them. The Mini App asks once, after linking, sign-up or one-tap sign-in. Pressing **Start** in @MellaBidsBot also works.
