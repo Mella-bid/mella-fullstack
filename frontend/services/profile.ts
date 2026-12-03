@@ -11,6 +11,8 @@ export const profileService = {
   /** Links the Telegram account the Mini App runs in (Telegram signs `initData`; the API checks it). */
   linkTelegram: (initData: string) => api<UserResponse>('/profile/telegram', { method: 'POST', body: { initData } }).then((r) => r.user),
   unlinkTelegram: () => api<UserResponse>('/profile/telegram', { method: 'DELETE' }).then((r) => r.user),
+  sendEmailCode: () => api<{ ok: true }>('/profile/email/code', { method: 'POST' }),
+  verifyEmail: (code: string) => api<UserResponse>('/profile/email/verify', { method: 'POST', body: { code } }).then((r) => r.user),
   changeEmail: (v: { newEmail: string; currentPassword: string }) =>
     api<UserResponse>('/profile/email', { method: 'PATCH', body: v }).then((r) => r.user),
   changePhone: (v: { newPhone: string; currentPassword: string }) =>

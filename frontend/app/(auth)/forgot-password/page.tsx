@@ -9,7 +9,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       title="Reset your password"
-      subtitle="We’ll send a 6-digit code to the Telegram account linked to your Mella account."
+      subtitle="We’ll send a 6-digit code to your linked Telegram or your email."
       footer={<>Remembered it? <Link href="/login" className="font-semibold text-blue-700 underline underline-offset-2">Sign in</Link></>}
     >
       <ForgotPasswordForm />
