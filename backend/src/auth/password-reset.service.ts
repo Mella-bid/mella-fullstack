@@ -70,6 +70,7 @@ export class PasswordResetService {
     const sent = await this.bot.send(
       user.telegramId,
       `Your Mella password reset code is <code>${code}</code>\n\nIt works for ${CODE_MINUTES} minutes. Mella staff will never ask for it. If you did not request this, ignore this message: your password has not changed.`,
+      { label: 'Copy code', text: code },
     );
     // Not delivered (for example the bot may not write to them yet): do not make them wait to try again.
     if (!sent) await this.prisma.passwordReset.deleteMany({ where: { id } });
