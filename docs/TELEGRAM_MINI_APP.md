@@ -73,7 +73,7 @@ Typed usernames from before this change were cleared (migration `20261202120000_
 | About (max 120 characters, shown on the profile) | Edit Bot → Edit About | See below |
 | Description (max 512, shown in the empty chat before Start) | Edit Bot → Edit Description | See below |
 | Description picture (optional, 640×360) | Edit Bot → Edit Description Picture | A banner with a few lots |
-| Menu button | Bot Settings → Menu Button | Title `Open Mella`, URL = the live site |
+| Menu button | — | Nothing to do: the API sets **Open App** (beside the text box) when it starts |
 | Main Mini App | Bot Settings → Configure Mini App | URL = the live site; add screenshots or a short video if BotFather offers media previews |
 | Commands | — | Leave empty: nothing would answer them until bot features are built |
 
@@ -93,7 +93,7 @@ Welcome to Mella, Ethiopia’s online auction house.
 ✅ Our team checks every payment by hand, then you can bid
 🏆 Bid live, watch the countdown and win at a fair price
 
-Tap “Open Mella” below to start.
+Tap “Open App” below to start.
 ```
 
 Shareable link to the app: `https://t.me/MellaBidsBot?startapp`.
@@ -141,3 +141,13 @@ The hosted site must be served over HTTPS with `APP_ORIGIN` and `COOKIE_SECURE=t
 - Customers with linked Telegram only. Staff, suspended and unlinked accounts get no code, and the page answers the same for everyone.
 - A code works once, for 10 minutes, with 5 guesses. Each account gets one code a minute and 5 a day; only the newest works.
 - Telegram delivers only if the person allowed the bot to write to them. The Mini App asks once, after linking, sign-up or one-tap sign-in. Pressing **Start** in @MellaBidsBot also works.
+
+## Alerts
+
+Customers with a linked Telegram get their auction, payment and refund notifications from the bot too, with a button to the right page. This includes "bidding is open" and a reminder about 15 minutes before closing.
+
+- When an auction is published, every one of these customers gets a card: photo, short description, starting bid, entry fee and a **Register to bid** button.
+- They can turn alerts off in **Settings → Telegram**. Staff accounts never get them.
+- The bot can only write to people who pressed **Start** or allowed messages.
+- The button opens the first address in `CORS_ORIGINS`, so list the public `https://` address first. Without https, alerts arrive without a button.
+- Each alert is sent at most once, and only within 10 minutes of the event. Everything stays in the app's notifications.

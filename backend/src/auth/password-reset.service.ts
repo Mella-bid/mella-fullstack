@@ -50,7 +50,7 @@ export class PasswordResetService {
     const { id, code } = issued;
     const footer = `It works for ${CODE_MINUTES} minutes. Mella staff will never ask for it. If you did not request this, ignore this message: your password has not changed.`;
     const sent = await Promise.all([
-      telegramId ? this.bot.send(telegramId, `Your Mella password reset code is <code>${code}</code>\n\n${footer}`, { label: 'Copy code', text: code }) : false,
+      telegramId ? this.bot.send(telegramId, `Your Mella password reset code is <code>${code}</code>\n\n${footer}`, { label: 'Copy code', copy: code }) : false,
       email ? this.email.sendCode(email, 'Reset your Mella password', code, footer) : false,
     ]);
     // Not delivered anywhere (for example the bot may not write to them yet): do not make them wait to try again.

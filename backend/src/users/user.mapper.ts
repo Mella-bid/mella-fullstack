@@ -13,6 +13,7 @@ export interface PublicUser {
   telegramUsername: string | null;
   /** A Telegram account is linked (verified by Telegram, not typed). */
   telegramLinked: boolean;
+  telegramAlerts: boolean;
   status: string;
   emailVerified: boolean;
   phoneVerified: boolean;
@@ -34,6 +35,7 @@ export function toPublicUser(u: UserWithRelations): PublicUser {
     phone: u.phone,
     telegramUsername: u.telegramId ? u.telegramUsername : null,
     telegramLinked: !!u.telegramId,
+    telegramAlerts: u.telegramAlerts,
     status: u.status,
     emailVerified: !!u.emailVerifiedAt,
     phoneVerified: !!u.phoneVerifiedAt,

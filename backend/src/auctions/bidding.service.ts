@@ -249,7 +249,7 @@ export class BiddingService implements OnModuleInit {
       });
       await tx.auction.update({ where: { id: auctionId }, data: { currentBidAmount: bid, currentBidId: created.id, bidCount: { increment: 1 }, bidSequence: sequence } });
       if (previousLeader) {
-        await tx.notification.create({ data: { userId: previousLeader, type: 'AUCTION', title: `You were outbid on “${a.title}”`, body: `The highest bid is now ${bid.toString()} ETB.` } });
+        await tx.notification.create({ data: { userId: previousLeader, auctionId, type: 'AUCTION', title: `You were outbid on “${a.title}”`, body: `The highest bid is now ${bid.toString()} ETB.` } });
       }
       return created;
     });
@@ -330,8 +330,8 @@ export class BiddingService implements OnModuleInit {
       await this.audit.record(actor, { action: approve ? 'registration.approved' : r.status === 'APPROVED' ? 'registration.revoked' : 'registration.rejected', entityType: 'AuctionRegistration', entityId: id, departmentKey: 'REGISTRATION', before: { status: r.status }, after: { status: updated.status }, metadata: { note, auctionId: r.auctionId, userId: r.userId } }, tx);
       await tx.notification.create({
         data: approve
-          ? { userId: r.userId, type: 'AUCTION', title: 'You can bid now', body: `Your registration for “${r.auction.title}” is approved. You can bid as soon as bidding opens.` }
-          : { userId: r.userId, type: 'AUCTION', title: 'Registration not approved', body: `Your registration for “${r.auction.title}” was not approved: ${note}. Your verified fee will be refunded.` },
+          ? { userId: r.userId, auctionId: r.auctionId, type: 'AUCTION', title: 'You can bid now', body: `Your registration for “${r.auction.title}” is approved. You can bid as soon as bidding opens.` }
+          : { userId: r.userId, auctionId: r.auctionId, type: 'AUCTION', title: 'Registration not approved', body: `Your registration for “${r.auction.title}” was not approved: ${note}. Your verified fee will be refunded.` },
       });
       return updated;
     });

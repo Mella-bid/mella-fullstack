@@ -95,13 +95,13 @@ export class CloudinaryImageStore implements ImageStore {
   }
 
   /** Pure (no network): exposed for tests. Uses the credentials passed to the constructor. */
-  static signedUrl(key: string) {
+  static signedUrl(key: string, format = 'auto') {
     return cloudinary.url(key, {
       type: 'authenticated',
       resource_type: 'image',
       sign_url: true,
       secure: true,
-      transformation: [{ width: 1600, crop: 'limit', fetch_format: 'auto', quality: 'auto' }],
+      transformation: [{ width: 1600, crop: 'limit', fetch_format: format, quality: 'auto' }],
     });
   }
 }
