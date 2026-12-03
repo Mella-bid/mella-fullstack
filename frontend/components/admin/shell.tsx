@@ -98,7 +98,7 @@ function PasswordGate({ onDone }: { onDone: () => void }) {
       <Card className="w-full max-w-md p-6 sm:p-8">
         <LogoMark className="size-10" />
         <h1 className="display-wide mt-4 text-2xl font-extrabold">Set your own password</h1>
-        <p className="mt-1 text-sm text-ink-soft">Your account was created with a temporary password. Choose a new one before using the admin workspace.</p>
+        <p className="mt-1 text-sm text-ink-soft">You signed in with a temporary password. Choose a new one before using the admin workspace.</p>
         <form onSubmit={handleSubmit(submit)} noValidate className="mt-6 space-y-4">
           {formError && <FormAlert>{formError}</FormAlert>}
           <PasswordField label="Temporary password" autoComplete="current-password" error={errors.currentPassword?.message} {...register('currentPassword')} />

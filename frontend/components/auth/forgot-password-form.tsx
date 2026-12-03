@@ -41,7 +41,7 @@ function RequestStep({ onSent }: { onSent: (identifier: string) => void }) {
       {formError && <FormAlert>{formError}</FormAlert>}
       <Field label="Email or phone number" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" error={errors.identifier?.message} {...register('identifier')} />
       <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>Send code</Button>
-      <p className="text-sm text-ink-muted">Telegram not linked? <a href={`mailto:${SUPPORT_EMAIL}`} className={link}>Contact support</a>.</p>
+      <p className="text-sm text-ink-muted">Telegram not linked? <a href={`mailto:${SUPPORT_EMAIL}`} className={link}>Contact support</a>. Mella staff: ask your administrator to reset your password.</p>
     </form>
   );
 }

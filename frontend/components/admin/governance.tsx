@@ -228,7 +228,7 @@ export function StaffDetail({ id }: { id: string }) {
   const catalog = useCatalog();
   const { data, error, loading, reload } = useFetch(() => adminService.staffMember(id), [id]);
   const roles = useFetch(() => adminService.roles());
-  const [dialog, setDialog] = useState<null | 'grant' | 'deny' | 'role' | 'status' | 'departments'>(null);
+  const [dialog, setDialog] = useState<null | 'grant' | 'deny' | 'role' | 'status' | 'password' | 'departments'>(null);
   const { busy, run } = useAction();
   if (loading && !data) return <Skeleton className="h-96" />;
   if (error || !data) return <ErrorState message={error ?? 'Not found'} onRetry={reload} />;
@@ -258,7 +258,12 @@ export function StaffDetail({ id }: { id: string }) {
     <Gate any={['staff.read']}>
       <Link href="/admin/staff" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />Staff</Link>
       <AdminHeader eyebrow={LEVEL_LABEL[data.level]} title={u.fullName} description={`${u.email} · ${u.phone}`}
-        action={manageable && can('staff.manage') && <Button variant={suspend ? 'dangerOutline' : 'primary'} onClick={() => setDialog('status')}>{suspend ? 'Suspend' : 'Reactivate'}</Button>} />
+        action={!self && manageable && can('staff.manage') && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setDialog('password')} leadingIcon={<KeyRound className="size-4" aria-hidden />}>Reset password</Button>
+            <Button variant={suspend ? 'dangerOutline' : 'primary'} onClick={() => setDialog('status')}>{suspend ? 'Suspend' : 'Reactivate'}</Button>
+          </div>
+        )} />
       {self && <p className="mb-6 flex items-center gap-2 rounded-xl bg-marigold-300/30 px-4 py-3 text-sm font-semibold text-[#7a5200]"><Lock className="size-4" aria-hidden />This is your own account. For security, another administrator must change your access.</p>}
       {!self && !manageable && <p className="mb-6 flex items-center gap-2 rounded-xl bg-paper-deep px-4 py-3 text-sm font-semibold text-ink-soft"><Lock className="size-4" aria-hidden />This person is at or above your tier, so only someone senior to them can change their access.</p>}
 
@@ -349,6 +354,13 @@ export function StaffDetail({ id }: { id: string }) {
       <ActionDialog open={dialog === 'role'} onClose={() => setDialog(null)} title="Assign a role"
         fields={[{ name: 'roleId', label: 'Role', type: 'select', required: true, options: (roles.data ?? []).filter((r) => r.level !== 'CUSTOMER' && !u.roles.some((x) => x.role.id === r.id)).map((r) => ({ value: r.id, label: `${r.name} · ${LEVEL_LABEL[r.level]}` })) }]}
         submitLabel="Assign" onSubmit={async (v) => { await adminService.assignRole(id, v.roleId); void reload(); }} />
+      <ActionDialog open={dialog === 'password'} onClose={() => setDialog(null)} title={`Reset password for ${u.fullName}`}
+        description="They are signed out everywhere and must choose their own password at the next sign-in. Make sure the request really came from them."
+        fields={[
+          { name: 'temporaryPassword', label: 'Temporary password', type: 'text', required: true, hint: 'At least 10 characters with a letter and a number. Share it privately.' },
+          { name: 'reason', label: 'Reason', type: 'textarea', required: true },
+        ]} submitLabel="Reset password"
+        onSubmit={async (v) => { await adminService.resetStaffPassword(id, v.temporaryPassword, v.reason); toast.success('Password reset. Share the temporary password privately.'); void reload(); }} />
       <ActionDialog open={dialog === 'status'} onClose={() => setDialog(null)} title={suspend ? `Suspend ${u.fullName}` : `Reactivate ${u.fullName}`} description={suspend ? 'They are signed out immediately and lose all access.' : undefined}
         fields={[{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]} submitLabel={suspend ? 'Suspend' : 'Reactivate'} variant={suspend ? 'danger' : 'primary'}
         onSubmit={async (v) => { await adminService.staffStatus(id, suspend ? 'SUSPENDED' : 'ACTIVE', v.reason); void reload(); }} />
