@@ -8,14 +8,20 @@ export class TelegramBotService {
 
   constructor(@Inject(CONFIG) private readonly config: AppConfig) {}
 
-  /** Returns whether Telegram accepted the message. Never throws, and never logs the token or the text. */
-  async send(telegramId: string, html: string): Promise<boolean> {
+  /**
+   * Returns whether Telegram accepted the message. Never throws, and never logs the token or the text.
+   * `copy` adds a button under the message that copies its text to the clipboard.
+   */
+  async send(telegramId: string, html: string, copy?: { label: string; text: string }): Promise<boolean> {
     if (!this.config.telegramBotToken) return false;
     try {
       const res = await fetch(`https://api.telegram.org/bot${this.config.telegramBotToken}/sendMessage`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: telegramId, text: html, parse_mode: 'HTML' }),
+        body: JSON.stringify({
+          chat_id: telegramId, text: html, parse_mode: 'HTML',
+          ...(copy ? { reply_markup: { inline_keyboard: [[{ text: copy.label, copy_text: { text: copy.text } }]] } } : {}),
+        }),
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) this.logger.warn(`Telegram refused a message (status ${res.status})`);
