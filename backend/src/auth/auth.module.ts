@@ -20,6 +20,6 @@ import { AppConfig, CONFIG } from '../config/configuration';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtAuthGuard, PasswordResetService, TelegramBotService, EmailService, EmailVerificationService, OneTimeCodesService],
-  exports: [AuthService, EmailService, EmailVerificationService, JwtAuthGuard, JwtModule],
+  exports: [AuthService, TelegramBotService, EmailService, EmailVerificationService, JwtAuthGuard, JwtModule],
 })
 export class AuthModule {}

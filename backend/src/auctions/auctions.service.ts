@@ -9,6 +9,7 @@ import { Actor } from '../common/decorators';
 import { conflict, invalid, notFound, page } from '../common/errors';
 import { storeImage, UploadedImage } from '../common/images';
 import { IMAGE_STORAGE, ImageStorage } from '../common/storage/image-storage';
+import { WANTS_TELEGRAM_ALERTS } from '../notifications/telegram-alerts.service';
 import { AuctionInputDto, AuctionListQuery, CategoryDto, REQUIRED_ON_CREATE } from './dto';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -238,6 +239,12 @@ export class AuctionsService implements OnModuleInit {
     return this.transition(actor, id, ['DRAFT'], 'PUBLISHED', { publishedAt: new Date() }, 'auction.published', async (a, tx) => {
       if (a.startsAt <= new Date()) throw invalid('Move the opening date into the future before publishing.', 'SCHEDULE_IN_PAST');
       if ((await tx.auctionImage.count({ where: { auctionId: a.id } })) === 0) throw invalid('Add at least one photo before publishing.', 'NO_IMAGES');
+      const customers = await tx.user.findMany({ where: WANTS_TELEGRAM_ALERTS, select: { id: true } });
+      if (customers.length) {
+        await tx.notification.createMany({
+          data: customers.map((c) => ({ userId: c.id, auctionId: a.id, auctionCard: true, type: 'AUCTION' as const, title: `New auction: ${a.title}`, body: `Registration is open. The starting bid is ${a.startingBid.toString()} ETB.` })),
+        });
+      }
     });
   }
 
@@ -247,6 +254,25 @@ export class AuctionsService implements OnModuleInit {
       if (a.endsAt <= new Date()) throw invalid('The closing time has already passed. Cancel or reschedule the auction.', 'TOO_LATE');
       const confirmed = (await this.confirmedCounts([a.id], tx)).get(a.id) ?? 0;
       if (confirmed < a.registrationGoal) throw invalid(`The registration goal is not met yet (${confirmed} of ${a.registrationGoal}).`, 'GOAL_NOT_MET');
+      await this.tellBidders(tx, a.id, `Bidding is open on “${a.title}”`, `The starting bid is ${a.startingBid.toString()} ETB.`);
+    });
+  }
+
+  /** Notifies everyone approved to bid. */
+  private async tellBidders(tx: Prisma.TransactionClient, auctionId: string, title: string, body: string) {
+    const regs = await tx.auctionRegistration.findMany({ where: { auctionId, status: 'APPROVED' }, select: { userId: true } });
+    if (regs.length) await tx.notification.createMany({ data: regs.map((r) => ({ userId: r.userId, auctionId, type: 'AUCTION' as const, title, body })) });
+  }
+
+  /** Reminds bidders shortly before closing, once per closing time. */
+  remindClosingSoon(id: string, now = new Date()) {
+    return this.prisma.$transaction(async (tx) => {
+      const a = await this.lock(tx, id);
+      if (a.status !== 'LIVE' || a.closingSoonAt || a.endsAt <= now) return false;
+      await tx.auction.update({ where: { id }, data: { closingSoonAt: now } });
+      const minutes = Math.max(1, Math.round((a.endsAt.getTime() - now.getTime()) / 60_000));
+      await this.tellBidders(tx, id, `“${a.title}” closes in ${minutes} minute${minutes === 1 ? '' : 's'}`, a.currentBidAmount ? `The highest bid is ${a.currentBidAmount.toString()} ETB.` : 'There are no bids yet.');
+      return true;
     });
   }
 
@@ -255,7 +281,7 @@ export class AuctionsService implements OnModuleInit {
   }
 
   resume(actor: Actor, id: string, endsAt?: Date) {
-    return this.transition(actor, id, ['PAUSED'], 'LIVE', { pausedAt: null, ...(endsAt ? { endsAt } : {}) }, 'auction.resumed', async (a) => {
+    return this.transition(actor, id, ['PAUSED'], 'LIVE', { pausedAt: null, ...(endsAt ? { endsAt, closingSoonAt: null } : {}) }, 'auction.resumed', async (a) => {
       const end = endsAt ?? a.endsAt;
       if (endsAt && endsAt < a.endsAt) throw invalid('A resumed auction can only be extended, not shortened.', 'VALIDATION_FAILED', { endsAt: ['Choose a later closing time.'] });
       if (end.getTime() - Date.now() < 5 * 60_000) throw invalid('Give bidders at least 5 more minutes: set a later closing time.', 'TOO_LATE', { endsAt: ['At least 5 minutes from now.'] });
@@ -284,9 +310,9 @@ export class AuctionsService implements OnModuleInit {
       if (top) {
         await tx.auctionRegistration.update({ where: { id: top.registrationId }, data: { outcome: 'WON' } });
         await tx.auctionRegistration.updateMany({ where: { auctionId: id, status: 'APPROVED', id: { not: top.registrationId } }, data: { outcome: 'LOST' } });
-        await tx.notification.create({ data: { userId: top.userId, type: 'AUCTION', title: `You won “${a.title}”`, body: `Your bid of ${top.amount.toString()} ETB is the winning bid. Open the auction in your dashboard for the payment steps.` } });
+        await tx.notification.create({ data: { userId: top.userId, auctionId: id, type: 'AUCTION', title: `You won “${a.title}”`, body: `Your bid of ${top.amount.toString()} ETB is the winning bid. Open the auction in your dashboard for the payment steps.` } });
         const losers = await tx.auctionRegistration.findMany({ where: { auctionId: id, status: 'APPROVED', id: { not: top.registrationId } }, select: { userId: true } });
-        if (losers.length) await tx.notification.createMany({ data: losers.map((l) => ({ userId: l.userId, type: 'AUCTION' as const, title: `“${a.title}” has ended`, body: 'Thank you for bidding. Another bidder won this auction.' })) });
+        if (losers.length) await tx.notification.createMany({ data: losers.map((l) => ({ userId: l.userId, auctionId: id, type: 'AUCTION' as const, title: `“${a.title}” has ended`, body: 'Thank you for bidding. Another bidder won this auction.' })) });
       }
       await this.audit.record(actor, { action: 'auction.finalized', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', before: { status: a.status }, after: { status: 'COMPLETED', winnerId: top?.userId ?? null, winningBidId: top?.id ?? null, winningAmount: top?.amount ?? null } }, tx);
       return updated;
@@ -325,7 +351,7 @@ export class AuctionsService implements OnModuleInit {
     }
     const regs = await tx.auctionRegistration.findMany({ where: { auctionId: id, status: { notIn: ['WITHDRAWN', 'REJECTED', 'REFUNDED'] } }, select: { userId: true } });
     if (regs.length) {
-      await tx.notification.createMany({ data: regs.map((r) => ({ userId: r.userId, type: 'AUCTION' as const, title: `“${a.title}” was cancelled`, body: 'This auction will not go ahead. Any verified registration fee will be refunded to you through Telebirr; you can follow it under Refunds.' })) });
+      await tx.notification.createMany({ data: regs.map((r) => ({ userId: r.userId, auctionId: id, type: 'AUCTION' as const, title: `“${a.title}” was cancelled`, body: 'This auction will not go ahead. Any verified registration fee will be refunded to you through Telebirr; you can follow it under Refunds.' })) });
     }
     await this.audit.record(actor, { action: 'auction.cancelled', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', before: { status: a.status }, after: { status: 'CANCELLED' }, metadata: { reason, refundsOpened: refunds, requestedById } }, tx);
   }

@@ -43,6 +43,7 @@ export class ProfileService {
   }
 
   async update(userId: string, dto: UpdateProfileDto, ctx: RequestContext) {
+    if (dto.telegramAlerts !== undefined) await this.prisma.user.update({ where: { id: userId }, data: { telegramAlerts: dto.telegramAlerts } });
     const user = await this.requireUser(userId);
     if (dto.fullName === undefined || dto.fullName === user.fullName) return { user: toPublicUser(user) };
     await this.prisma.user.update({ where: { id: userId }, data: { fullName: dto.fullName } });
