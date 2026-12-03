@@ -40,6 +40,12 @@ export class StaffStatusDto {
   @Note(5, 500) reason: string;
 }
 
+export class StaffPasswordDto {
+  /** Temporary password; they must choose their own at the next sign-in. */
+  @IsStrongPassword() temporaryPassword: string;
+  @Note(5, 500) reason: string;
+}
+
 export class AssignRoleDto {
   @IsUUID() roleId: string;
 }
