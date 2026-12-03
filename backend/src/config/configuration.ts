@@ -21,6 +21,8 @@ export interface AppConfig {
   cloudinaryUrl?: string;
   /** Bot token from @BotFather. Needed to check Telegram Mini App sign-in and linking; unset turns them off. */
   telegramBotToken?: string;
+  /** Brevo API key and sender address. Both unset: no email is sent, and verification is not required. */
+  email?: { apiKey: string; from: string };
   avatarMaxBytes: number;
   loginMaxAttempts: number;
   loginLockMinutes: number;
@@ -57,6 +59,8 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
   if (cloudinaryUrl && !CLOUDINARY_URL_RE.test(cloudinaryUrl)) {
     problems.push('CLOUDINARY_URL must look like cloudinary://API_KEY:API_SECRET@CLOUD_NAME (copy it from the Cloudinary dashboard)');
   }
+  const brevoKey = env.BREVO_API_KEY?.trim();
+  const emailFrom = env.EMAIL_FROM?.trim();
   const telegramBotToken = env.TELEGRAM_BOT_TOKEN?.trim() || undefined;
   if (telegramBotToken && !/^\d{5,15}:[A-Za-z0-9_-]{30,}$/.test(telegramBotToken)) {
     problems.push('TELEGRAM_BOT_TOKEN does not look like a bot token from @BotFather (123456789:ABC…)');
@@ -87,6 +91,7 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     uploadDir: env.UPLOAD_DIR ?? './uploads',
     cloudinaryUrl,
     telegramBotToken,
+    email: brevoKey && emailFrom ? { apiKey: brevoKey, from: emailFrom } : undefined,
     avatarMaxBytes: num(env.AVATAR_MAX_BYTES, 2 * 1024 * 1024),
     loginMaxAttempts: num(env.LOGIN_MAX_ATTEMPTS, 5),
     loginLockMinutes: num(env.LOGIN_LOCK_MINUTES, 15),

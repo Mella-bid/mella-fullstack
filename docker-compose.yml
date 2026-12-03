@@ -34,6 +34,9 @@ services:
       CORS_ORIGINS: ${APP_ORIGIN:-http://localhost:3000},${TUNNEL_ORIGIN:-}
       # Bot token from @BotFather: enables "Continue with Telegram" and linking in the Mini App. Keep it in .env only.
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      # Email codes through Brevo: both or neither.
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
       # Set to true once the site is served over HTTPS (required for production).
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       # Number of reverse-proxy hops in front of the API (the Next.js server counts as 1).

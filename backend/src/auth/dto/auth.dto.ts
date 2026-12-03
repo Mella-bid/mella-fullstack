@@ -49,3 +49,7 @@ export class ResetPasswordDto extends ForgotPasswordDto {
   @IsStrongPassword() newPassword: string;
   @MatchesField('newPassword') confirmPassword: string;
 }
+
+export class CodeDto {
+  @TrimString() @IsString() @Matches(/^[0-9]{6}$/, { message: 'Enter the 6-digit code.' }) code: string;
+}

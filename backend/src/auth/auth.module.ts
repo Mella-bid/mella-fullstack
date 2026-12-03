@@ -3,6 +3,9 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { EmailService } from './email.service';
+import { EmailVerificationService } from './email-verification.service';
+import { OneTimeCodesService } from './one-time-codes.service';
 import { PasswordResetService } from './password-reset.service';
 import { TelegramBotService } from './telegram-bot.service';
 import { AppConfig, CONFIG } from '../config/configuration';
@@ -16,7 +19,7 @@ import { AppConfig, CONFIG } from '../config/configuration';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, PasswordResetService, TelegramBotService],
-  exports: [AuthService, JwtAuthGuard, JwtModule],
+  providers: [AuthService, JwtAuthGuard, PasswordResetService, TelegramBotService, EmailService, EmailVerificationService, OneTimeCodesService],
+  exports: [AuthService, EmailService, EmailVerificationService, JwtAuthGuard, JwtModule],
 })
 export class AuthModule {}
