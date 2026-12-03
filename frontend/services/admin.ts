@@ -79,6 +79,7 @@ export const adminService = {
   staff: (q: Q) => api<Page<StaffMember>>(`/admin/staff${qs(q)}`),
   staffMember: (id: string) => api<StaffDetailData>(`/admin/staff/${id}`),
   createStaff: (body: unknown) => post<StaffMember>('/admin/staff', body),
+  resetStaffPassword: (id: string, temporaryPassword: string, reason: string) => post(`/admin/staff/${id}/password`, { temporaryPassword, reason }),
   staffStatus: (id: string, status: string, reason: string) => patch(`/admin/staff/${id}/status`, { status, reason }),
   assignRole: (id: string, roleId: string) => post(`/admin/staff/${id}/roles`, { roleId }),
   removeRole: (id: string, roleId: string) => del(`/admin/staff/${id}/roles/${roleId}`),
