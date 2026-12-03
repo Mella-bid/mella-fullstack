@@ -13,7 +13,7 @@ import { FormAlert } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
 import { applyApiErrors, errorMessage } from '@/lib/forms';
 import { telegramPhone } from '@/lib/telegram';
-import { haptic } from '@/lib/telegram-runtime';
+import { askToSendMessages, haptic } from '@/lib/telegram-runtime';
 import { cn } from '@/lib/utils';
 import { normalizePhone, passwordStrength, registerSchema, type RegisterValues } from '@/lib/validation';
 
@@ -70,6 +70,7 @@ export function RegisterForm() {
     try {
       await signUp(values, tg ? { initData: tg.initData, contact: phoneFromTelegram ? shared!.signed : undefined } : undefined);
       haptic.success();
+      if (tg) askToSendMessages();
       router.replace('/dashboard');
     } catch (e) {
       haptic.error();

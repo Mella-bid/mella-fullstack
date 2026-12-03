@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
 import { errorMessage } from '@/lib/forms';
 import { miniAppLink, type TelegramWebApp } from '@/lib/telegram';
-import { haptic, onTelegramReady } from '@/lib/telegram-runtime';
+import { askToSendMessages, haptic, onTelegramReady } from '@/lib/telegram-runtime';
 import { safeNext } from '@/lib/utils';
 import { profileService } from '@/services/profile';
 import { authService } from '@/services/auth';
@@ -48,6 +48,7 @@ export function ContinueWithTelegram() {
     try {
       const user = await authService.telegramSignIn(session!.initData);
       haptic.success();
+      askToSendMessages();
       setUser(user);
       router.replace(safeNext(params.get('next')));
     } catch (e) {
@@ -111,6 +112,7 @@ export function TelegramLinkBanner() {
     try {
       setUser(await profileService.linkTelegram(session!.initData));
       haptic.success();
+      askToSendMessages();
       toast.success('Telegram linked. Next time, sign in here with one tap.');
     } catch (e) { haptic.error(); setError(errorMessage(e)); } finally { setBusy(false); }
   }
@@ -171,7 +173,7 @@ export function TelegramCard({ user }: { user: User }) {
         ) : session ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-soft">You’re in Telegram{session.username ? ` as @${session.username}` : ''}. Link it to this Mella account?</p>
-            <Button type="button" loading={busy} onClick={() => run(() => profileService.linkTelegram(session.initData), 'Telegram linked.')} className="!bg-[#229ED9] hover:!bg-[#1c8cc2]"><Link2 className="size-4" aria-hidden />Link this Telegram</Button>
+            <Button type="button" loading={busy} onClick={() => run(async () => { const u = await profileService.linkTelegram(session.initData); askToSendMessages(); return u; }, 'Telegram linked.')} className="!bg-[#229ED9] hover:!bg-[#1c8cc2]"><Link2 className="size-4" aria-hidden />Link this Telegram</Button>
           </div>
         ) : (
           <p className="text-sm text-ink-soft">
