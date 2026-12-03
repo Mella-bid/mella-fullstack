@@ -7,6 +7,8 @@ export interface User {
   telegramUsername: string | null;
   /** A Telegram account is linked through the Mini App. */
   telegramLinked?: boolean;
+  /** Auction, payment and refund news goes to their Telegram. */
+  telegramAlerts?: boolean;
   status: 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED';
   emailVerified: boolean;
   phoneVerified: boolean;

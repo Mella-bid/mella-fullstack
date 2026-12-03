@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Button, buttonStyles } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/field';
 import { Card, CardHeader, FormAlert } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
 import { errorMessage } from '@/lib/forms';
-import { miniAppLink, type TelegramWebApp } from '@/lib/telegram';
+import { miniAppLink, TELEGRAM_BOT, type TelegramWebApp } from '@/lib/telegram';
 import { askToSendMessages, haptic, onTelegramReady } from '@/lib/telegram-runtime';
 import { safeNext } from '@/lib/utils';
 import { profileService } from '@/services/profile';
@@ -157,6 +158,7 @@ export function TelegramCard({ user }: { user: User }) {
       <div className="space-y-4 p-5 sm:p-6">
         {error && <FormAlert>{error}</FormAlert>}
         {user.telegramLinked ? (
+          <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-2 font-semibold"><span className="grid size-8 place-items-center rounded-full bg-[#229ED9] text-white"><Send className="size-4" aria-hidden /></span>
               Linked{user.telegramUsername ? <span className="text-ink-soft"> as @{user.telegramUsername}</span> : null}
@@ -170,6 +172,16 @@ export function TelegramCard({ user }: { user: User }) {
               <Button type="button" variant="secondary" onClick={() => setConfirming(true)}><Unlink className="size-4" aria-hidden />Unlink</Button>
             )}
           </div>
+          {!user.isStaff && (
+            <div className="border-t border-line pt-4">
+              <Checkbox
+                label={<><span className="font-semibold text-night">Send me alerts on Telegram</span><br />New auctions, when you’re outbid, when bidding opens or is about to close, and news about your payments and refunds. Nothing arriving? Open @{TELEGRAM_BOT} and press Start.</>}
+                checked={user.telegramAlerts ?? true} disabled={busy}
+                onChange={(e) => { const on = e.target.checked; void run(() => profileService.setTelegramAlerts(on), on ? 'Telegram alerts are on.' : 'Telegram alerts are off.'); }}
+              />
+            </div>
+          )}
+          </>
         ) : session ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-ink-soft">You’re in Telegram{session.username ? ` as @${session.username}` : ''}. Link it to this Mella account?</p>
