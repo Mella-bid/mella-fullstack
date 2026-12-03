@@ -3,6 +3,7 @@
 import { AlertTriangle, ArrowLeft, Check, Clock, Crown, Flag, Gavel, Hourglass, Trophy } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { VerifyEmail } from '@/components/auth/verify-email';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -200,6 +201,14 @@ export function AuctionRoom({ id }: { id: string }) {
   let panel: React.ReactNode;
   if (user?.isStaff) {
     panel = <p className="text-sm text-ink-soft">Staff accounts cannot take part in auctions.</p>;
+  } else if (canRegister && s.needsVerification && user) {
+    // Before any payment steps: nobody should pay and then be refused.
+    panel = (
+      <div className="space-y-4">
+        <p className="text-sm text-ink-soft"><strong className="text-night">Verify your email to join.</strong> We use it to reach you if you win. Please don’t pay the fee until this is done.</p>
+        <VerifyEmail user={user} onVerified={refresh} />
+      </div>
+    );
   } else if (canRegister && free) {
     panel = (
       <div className="space-y-4">

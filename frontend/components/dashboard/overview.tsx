@@ -21,6 +21,7 @@ export function Overview() {
 
   const checklist = [
     { done: !!user.avatarUrl, label: 'Add a profile picture', href: '/dashboard/settings/profile' },
+    { done: user.emailVerified, label: 'Verify your email', href: '/dashboard/settings/profile' },
     { done: !!user.telegramLinked, label: 'Link your Telegram account', href: '/dashboard/settings/profile' },
     { done: true, label: 'Create a strong password', href: '/dashboard/settings/security' },
   ];

@@ -16,6 +16,7 @@ import {
   type EmailChangeValues, type PhoneChangeValues, type ProfileValues,
 } from '@/lib/validation';
 import { profileService } from '@/services/profile';
+import { VerifyEmail } from '@/components/auth/verify-email';
 import { TelegramCard } from '@/components/telegram/telegram-account';
 import type { User } from '@/types';
 
@@ -137,6 +138,7 @@ function EmailCard({ user }: { user: User }) {
       <CardHeader title="Email address" description="Used to sign in and to contact you about your account." action={!editing && <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>Change</Button>} />
       <div className="p-5 sm:p-6">
         <p className="flex flex-wrap items-center gap-2 font-semibold">{user.email}{!user.emailVerified && <Badge tone="neutral">Not verified</Badge>}</p>
+        {!user.emailVerified && !editing && <div className="mt-4"><VerifyEmail key={user.email} user={user} /></div>}
         {editing && (
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 space-y-5 border-t border-line pt-5">
             {formError && <FormAlert>{formError}</FormAlert>}

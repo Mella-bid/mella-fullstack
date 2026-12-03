@@ -47,7 +47,7 @@ export interface MyRegistration extends Registration {
   auction: { id: string; title: string; status: AuctionStatus; startsAt: string; endsAt: string; registrationFee: Money; currentBidAmount: Money | null; currentBidId: string | null; winnerId: string | null; winningAmount: Money | null; coverImageUrl: string | null };
 }
 
-export interface Standing { registration: (Registration & { payments: Payment[] }) | null; myHighestBid: Money | null; isLeading: boolean; auctionPayment: Payment | null }
+export interface Standing { registration: (Registration & { payments: Payment[] }) | null; myHighestBid: Money | null; isLeading: boolean; auctionPayment: Payment | null; /** They must verify an email or phone before joining. */ needsVerification?: boolean }
 
 export interface Refund {
   id: string; status: RefundStatus; origin: 'CUSTOMER' | 'STAFF' | 'AUCTION_CANCELLED'; reason: string; originalReference: string;
