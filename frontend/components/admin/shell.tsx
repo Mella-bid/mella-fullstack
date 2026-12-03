@@ -143,7 +143,7 @@ function Frame({ children }: { children: ReactNode }) {
   const isActive = (i: NavItem) => (i.exact ? pathname === i.href : pathname === i.href || pathname.startsWith(`${i.href}/`));
   const nav = (
     <div className="flex h-full flex-col text-blue-100">
-      <Link href="/admin" className="flex items-center gap-2.5 px-5 pb-5 pt-5">
+      <Link href="/" aria-label="Mella home" className="flex items-center gap-2.5 px-5 pb-5 pt-5">
         <LogoMark />
         <span className="leading-none"><span className="display-wide block font-display text-xl font-extrabold text-white">mella</span><span className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-marigold-300">Admin workspace</span></span>
       </Link>
@@ -187,7 +187,7 @@ function Frame({ children }: { children: ReactNode }) {
       <aside className="sticky top-0 hidden h-dvh bg-indigo-ink lg:block">{nav}</aside>
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 bg-indigo-ink px-4 text-white lg:hidden">
-          <Link href="/admin" className="flex items-center gap-2 font-display font-extrabold"><LogoMark className="size-7" />Admin</Link>
+          <Link href="/" aria-label="Mella home" className="flex items-center gap-2 font-display font-extrabold"><LogoMark className="size-7" />Admin</Link>
           <button type="button" onClick={() => setDrawer(true)} className="grid size-10 place-items-center rounded-lg hover:bg-white/10" aria-label="Open menu" aria-expanded={drawer}><Menu className="size-5" aria-hidden /></button>
         </header>
         {drawer && (

@@ -75,7 +75,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <div className="px-5 pb-4 pt-5"><Logo href="/dashboard" /></div>
+      <div className="px-5 pb-4 pt-5"><Logo /></div>
       <nav aria-label="Dashboard" className="flex-1 px-3">
         <ul className="space-y-1">
           {NAV.map(({ href, label, icon: Icon, match }) => {
@@ -126,7 +126,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
       <div className="min-w-0">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-white px-4 lg:hidden">
-          <Logo href="/dashboard" />
+          <Logo />
           <div className="flex items-center gap-1">
             <Link href="/dashboard/notifications" className="relative grid size-11 place-items-center rounded-xl hover:bg-paper" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
               <Bell className="size-5" aria-hidden />
