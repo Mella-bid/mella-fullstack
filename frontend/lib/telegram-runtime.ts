@@ -28,3 +28,19 @@ export const haptic = {
   error: () => telegramWebApp()?.HapticFeedback?.notificationOccurred('error'),
   tap: () => telegramWebApp()?.HapticFeedback?.impactOccurred('light'),
 };
+
+/**
+ * Asks once per Telegram account whether the bot may send messages: password reset codes need it.
+ * Telegram shows its own prompt; saying no changes nothing else.
+ */
+export function askToSendMessages(): void {
+  const tg = telegramWebApp();
+  const user = tg?.initDataUnsafe?.user;
+  if (!tg?.requestWriteAccess || !tg.isVersionAtLeast?.('6.9') || user?.allows_write_to_pm) return;
+  const key = `mella:telegram-messages-asked:${user?.id ?? 'unknown'}`;
+  try {
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+  } catch { /* storage unavailable: ask anyway */ }
+  try { tg.requestWriteAccess(); } catch { /* another Telegram prompt is open */ }
+}

@@ -56,6 +56,16 @@ export const passwordChangeSchema = z.object({
 }).refine((d) => d.newPassword === d.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match.' })
   .refine((d) => d.newPassword !== d.currentPassword, { path: ['newPassword'], message: 'Choose a password different from the current one.' });
 
+export const forgotSchema = z.object({ identifier: z.string().trim().min(1, 'Enter your email or phone number.') });
+
+export const resetSchema = z.object({
+  code: z.string().trim().regex(/^[0-9]{6}$/, 'Enter the 6-digit code.'),
+  newPassword: passwordRule,
+  confirmPassword: z.string().min(1, 'Confirm your new password.'),
+}).refine((d) => d.newPassword === d.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match.' });
+
+export type ForgotValues = z.infer<typeof forgotSchema>;
+export type ResetValues = z.infer<typeof resetSchema>;
 export type RegisterValues = z.infer<typeof registerSchema>;
 export type LoginValues = z.infer<typeof loginSchema>;
 export type ProfileValues = z.infer<typeof profileSchema>;

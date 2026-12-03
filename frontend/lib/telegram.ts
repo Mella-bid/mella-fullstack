@@ -98,7 +98,7 @@ export interface TelegramWebApp {
   /** Signed launch data; only the API can check it (with the bot token). */
   initData?: string;
   /** The same data unchecked: for display only, never for decisions. */
-  initDataUnsafe?: { start_param?: string; user?: { id: number; first_name?: string; last_name?: string; username?: string } };
+  initDataUnsafe?: { start_param?: string; user?: { id: number; first_name?: string; last_name?: string; username?: string; allows_write_to_pm?: boolean } };
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
   HapticFeedback?: {
     impactOccurred(style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft'): void;
@@ -106,6 +106,8 @@ export interface TelegramWebApp {
     selectionChanged(): void;
   };
   addToHomeScreen?(): void;
+  /** Asks whether the bot may send this person messages (Bot API 6.9+). */
+  requestWriteAccess?(cb?: (granted: boolean) => void): void;
   /**
    * Asks the user to share their own phone number (Bot API 6.9+). Newer clients pass the result object with
    * `response` (signed by Telegram, for the API to check) and `responseUnsafe` (display only).
