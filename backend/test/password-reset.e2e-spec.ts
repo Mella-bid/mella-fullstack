@@ -31,14 +31,14 @@ describe('Forgot password by Telegram (e2e)', () => {
     await t.prisma.user.update({ where: { id: c.user.id }, data: { telegramId } });
     return c;
   }
-  const cooledDown = () => t.prisma.passwordReset.updateMany({ data: { createdAt: new Date(Date.now() - 120_000) } });
+  const cooledDown = () => t.prisma.oneTimeCode.updateMany({ data: { createdAt: new Date(Date.now() - 120_000) } });
 
   it('sends a code to the linked Telegram, sets the new password and signs every device out', async () => {
     const c = await linkedCustomer();
     await ask(c.payload.phone);
     await settle(1);
     expect(send.mock.calls[0][0]).toBe('5001');
-    const row = await t.prisma.passwordReset.findFirstOrThrow();
+    const row = await t.prisma.oneTimeCode.findFirstOrThrow();
     expect(row.codeHash).not.toContain(lastCode());
 
     await reset(c.payload.phone, lastCode()).expect(200);
@@ -68,7 +68,7 @@ describe('Forgot password by Telegram (e2e)', () => {
     await settle(1);
     const code = lastCode();
     await Promise.all(Array.from({ length: 8 }, () => reset(c.payload.email, wrong(code)).expect(400)));
-    expect((await t.prisma.passwordReset.findFirstOrThrow()).attempts).toBe(5);
+    expect((await t.prisma.oneTimeCode.findFirstOrThrow()).attempts).toBe(5);
     await reset(c.payload.email, code).expect(400);
   });
 
@@ -86,7 +86,7 @@ describe('Forgot password by Telegram (e2e)', () => {
     await t.prisma.user.update({ where: { id: c.user.id }, data: { telegramId: '9999' } });
     await reset(c.payload.email, second).expect(400);
     await t.prisma.user.update({ where: { id: c.user.id }, data: { telegramId: '5001' } });
-    await t.prisma.passwordReset.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
+    await t.prisma.oneTimeCode.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
     await reset(c.payload.email, second).expect(400);
   });
 
@@ -95,7 +95,7 @@ describe('Forgot password by Telegram (e2e)', () => {
     send.mockResolvedValueOnce(false);
     await ask(c.payload.email);
     await settle(1);
-    expect(await t.prisma.passwordReset.count()).toBe(0);
+    expect(await t.prisma.oneTimeCode.count()).toBe(0);
 
     await Promise.all([ask(c.payload.email), ask(c.payload.email), ask(c.payload.email)]);
     await settle(2); // one code per minute

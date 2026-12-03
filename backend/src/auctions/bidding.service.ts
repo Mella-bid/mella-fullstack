@@ -1,6 +1,7 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { AuctionStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { AppConfig, CONFIG } from '../config/configuration';
 import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
 import { ActivityService } from '../activity/activity.service';
@@ -42,6 +43,7 @@ export class BiddingService implements OnModuleInit {
     private readonly approvals: ApprovalsService,
     private readonly refunds: RefundsService,
     private readonly access: AccessService,
+    @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
   onModuleInit() {
@@ -54,6 +56,16 @@ export class BiddingService implements OnModuleInit {
   private async assertCustomer(userId: string) {
     const staff = await this.prisma.userRole.count({ where: { userId, role: { level: { not: 'CUSTOMER' } } } });
     if (staff) throw forbid('Staff accounts cannot register for or bid in auctions.', 'STAFF_CANNOT_BID');
+  }
+
+  /**
+   * Joining an auction needs a verified email or phone, so that a winner can be reached. Not required
+   * while email sending is off, because people could not verify.
+   */
+  private async needsVerification(userId: string) {
+    if (!this.config.email) return false;
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { emailVerifiedAt: true, phoneVerifiedAt: true } });
+    return !u.emailVerifiedAt && !u.phoneVerifiedAt;
   }
 
   // ---------------------------------------------------------------- public catalogue
@@ -140,6 +152,7 @@ export class BiddingService implements OnModuleInit {
 
   async register(userId: string, auctionId: string, ctx: RequestContext) {
     await this.assertCustomer(userId);
+    if (await this.needsVerification(userId)) throw forbid('Verify your email address first. You can do it in Settings, under Profile.', 'CONTACT_NOT_VERIFIED');
     return this.prisma.$transaction(async (tx) => {
       const a = await this.auctions.lock(tx, auctionId);
       const now = new Date();
@@ -196,13 +209,14 @@ export class BiddingService implements OnModuleInit {
       where: { auctionId_userId: { auctionId, userId } },
       include: { payments: { orderBy: { createdAt: 'desc' } } },
     });
-    if (!r) return { registration: null, myHighestBid: null, isLeading: false, auctionPayment: null };
+    const needsVerification = await this.needsVerification(userId);
+    if (!r) return { registration: null, myHighestBid: null, isLeading: false, auctionPayment: null, needsVerification };
     const [mine, auction, auctionPayment] = await Promise.all([
       this.prisma.bid.findFirst({ where: { auctionId, userId, void: null }, orderBy: { amount: 'desc' } }),
       this.prisma.auction.findUniqueOrThrow({ where: { id: auctionId }, select: { currentBidId: true } }),
       this.prisma.payment.findFirst({ where: { auctionId, userId, category: 'AUCTION_PAYMENT' }, orderBy: { createdAt: 'desc' } }),
     ]);
-    return { registration: r, myHighestBid: mine?.amount ?? null, isLeading: !!mine && auction.currentBidId === mine.id, auctionPayment };
+    return { registration: r, myHighestBid: mine?.amount ?? null, isLeading: !!mine && auction.currentBidId === mine.id, auctionPayment, needsVerification };
   }
 
   // ---------------------------------------------------------------- bidding
