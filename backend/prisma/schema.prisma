@@ -80,11 +80,12 @@ model User {
   updatedAt           DateTime   @updatedAt
   deletedAt           DateTime?
 
-  profile       UserProfile?
-  roles         UserRole[]
-  sessions      Session[]
-  notifications Notification[]
-  activities    ActivityLog[]
+  profile        UserProfile?
+  passwordResets PasswordReset[]
+  roles          UserRole[]
+  sessions       Session[]
+  notifications  Notification[]
+  activities     ActivityLog[]
 
   // administration
   departmentMemberships DepartmentMember[] @relation("MemberUser")
@@ -311,6 +312,23 @@ model Session {
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
+}
+
+/// One-time "forgot password" codes. Only a keyed hash of the code is stored.
+model PasswordReset {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  /// The Telegram account the code was sent to: the code dies if the link changes.
+  telegramId String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 // Only a SHA-256 hash of each opaque refresh token is stored.
