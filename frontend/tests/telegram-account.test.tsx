@@ -16,7 +16,8 @@ const telegramSignIn = vi.fn();
 vi.mock('@/services/auth', () => ({ authService: { telegramSignIn: (...a: unknown[]) => telegramSignIn(...a) } }));
 const linkTelegram = vi.fn();
 const unlinkTelegram = vi.fn();
-vi.mock('@/services/profile', () => ({ profileService: { linkTelegram: (...a: unknown[]) => linkTelegram(...a), unlinkTelegram: () => unlinkTelegram() } }));
+const setTelegramAlerts = vi.fn();
+vi.mock('@/services/profile', () => ({ profileService: { linkTelegram: (...a: unknown[]) => linkTelegram(...a), unlinkTelegram: () => unlinkTelegram(), setTelegramAlerts: (on: boolean) => setTelegramAlerts(on) } }));
 
 import { ContinueWithTelegram, TelegramCard, TelegramLinkBanner } from '@/components/telegram/telegram-account';
 import { RegisterForm } from '@/components/auth/register-form';
@@ -95,6 +96,13 @@ describe('Telegram card (settings)', () => {
     await userEvent.click(screen.getByRole('button', { name: /Unlink/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Yes, unlink' }));
     expect(unlinkTelegram).toHaveBeenCalled();
+  });
+
+  it('turns alerts off', async () => {
+    setTelegramAlerts.mockResolvedValue(makeUser({ telegramLinked: true, telegramAlerts: false }));
+    render(<TelegramCard user={makeUser({ telegramLinked: true, telegramAlerts: true })} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: /Send me alerts/ }));
+    expect(setTelegramAlerts).toHaveBeenCalledWith(false);
   });
 
   it('outside Telegram, explains where to link instead of offering a button that cannot work', () => {

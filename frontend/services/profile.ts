@@ -10,6 +10,7 @@ export const profileService = {
     api<UserResponse>('/profile', { method: 'PATCH', body: { fullName: v.fullName.trim() } }).then((r) => r.user),
   /** Links the Telegram account the Mini App runs in (Telegram signs `initData`; the API checks it). */
   linkTelegram: (initData: string) => api<UserResponse>('/profile/telegram', { method: 'POST', body: { initData } }).then((r) => r.user),
+  setTelegramAlerts: (telegramAlerts: boolean) => api<UserResponse>('/profile', { method: 'PATCH', body: { telegramAlerts } }).then((r) => r.user),
   unlinkTelegram: () => api<UserResponse>('/profile/telegram', { method: 'DELETE' }).then((r) => r.user),
   sendEmailCode: () => api<{ ok: true }>('/profile/email/code', { method: 'POST' }),
   verifyEmail: (code: string) => api<UserResponse>('/profile/email/verify', { method: 'POST', body: { code } }).then((r) => r.user),
