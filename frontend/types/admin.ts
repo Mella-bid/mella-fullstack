@@ -25,7 +25,7 @@ export interface PublicAuction {
   description?: string; specifications?: Spec[]; images?: string[]; cancelReason?: string | null;
 }
 
-export interface PublicBid { id: string; amount: Money; createdAt: string; sequence: number; bidder: string; voided: boolean }
+export interface PublicBid { id: string; amount: Money; createdAt: string; sequence: number; /** "@abe•••in" (a partly hidden Telegram username) or "Bidder 3". */ bidder: string; bidderNumber: number; voided: boolean }
 
 export interface Payment {
   id: string; userId: string; category: PaymentCategory; provider: string; auctionId: string | null; registrationId: string | null;
@@ -79,7 +79,7 @@ export interface AdminAuction extends Omit<PublicAuction, 'images'> {
   winnerId: string | null; winningBidId: string | null; currentBidId: string | null; updatedAt: string;
 }
 
-export interface AdminBid { id: string; amount: Money; sequence: number; createdAt: string; ipAddress: string | null; user: PersonRef; registration: { bidderNumber: number }; void: { reason: string; createdAt: string; voidedBy: PersonRef } | null }
+export interface AdminBid { id: string; amount: Money; sequence: number; createdAt: string; ipAddress: string | null; user: PersonRef & { telegramUsername?: string | null }; registration: { bidderNumber: number }; void: { reason: string; createdAt: string; voidedBy: PersonRef } | null }
 
 export interface DepartmentAccess { id: string; key: string; name: string; position: 'HEAD' | 'MEMBER' }
 

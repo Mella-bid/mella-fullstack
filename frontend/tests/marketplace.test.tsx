@@ -34,11 +34,11 @@ describe('marketplace helpers', () => {
   });
 
   it('leads each card with the right price and countdown', () => {
-    expect(priceOf(lot())).toEqual({ label: 'Starting bid', amount: '1000' });
-    expect(priceOf(lot({ status: 'LIVE', currentBidAmount: '1500' }))).toEqual({ label: 'Current bid', amount: '1500' });
-    expect(priceOf(lot({ status: 'COMPLETED', currentBidAmount: '1500', winningAmount: '1500' }))).toEqual({ label: 'Sold for', amount: '1500' });
+    expect(priceOf(lot())).toEqual({ label: 'starting', amount: '1000' });
+    expect(priceOf(lot({ status: 'LIVE', currentBidAmount: '1500' }))).toEqual({ label: 'current', amount: '1500' });
+    expect(priceOf(lot({ status: 'COMPLETED', currentBidAmount: '1500', winningAmount: '1500' }))).toEqual({ label: 'sold', amount: '1500' });
     const l = lot({ status: 'LIVE' });
-    expect(countdownOf(l)).toEqual({ label: 'Ends in', to: l.endsAt });
+    expect(countdownOf(l)).toEqual({ label: 'ends', to: l.endsAt });
     expect(countdownOf(lot({ status: 'COMPLETED' }))).toBeNull();
     // Past its opening time but still waiting for registrations: no countdown stuck at zero.
     expect(countdownOf(lot({ startsAt: new Date(Date.now() - 60_000).toISOString() }))).toBeNull();

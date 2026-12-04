@@ -13,6 +13,7 @@ import { AccessService } from '../access/access.service';
 import { provider, RiskFlag, RISK_FLAGS } from './providers';
 import { RefundsService } from './refunds.service';
 import { ApprovePaymentDto, PaymentListQuery, SubmitPaymentDto, UpdatePaymentDto } from './dto';
+import { notice } from '../notifications/messages';
 
 type Tx = Prisma.TransactionClient;
 const OPEN: PaymentStatus[] = ['PENDING_VERIFICATION', 'UNDER_REVIEW', 'INFO_REQUIRED'];
@@ -136,7 +137,7 @@ export class PaymentsService implements OnModuleInit {
         return p;
       });
       await this.activity.log(userId, 'PAYMENT_SUBMITTED', ctx, { paymentId: payment.id, category: payment.category });
-      await this.prisma.notification.create({ data: { userId, type: 'PAYMENT', title: 'Payment received for checking', body: `We received transaction ${reference}. Our finance team will verify it against Telebirr — submitting a number does not confirm the payment by itself.` } });
+      await this.prisma.notification.create({ data: { userId, type: 'PAYMENT', ...notice('payment.received', { reference }) } });
       return this.customerView(payment);
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
@@ -308,12 +309,12 @@ export class PaymentsService implements OnModuleInit {
       const u = await tx.payment.update({ where: { id }, data: { status: 'APPROVED', decidedById: actor.id, decidedAt: new Date(), verificationNotes: dto.note, infoRequest: null } });
       await this.event(tx, id, actor.id, 'APPROVED', 'UNDER_REVIEW', 'APPROVED', dto.note, { referenceConfirmed: true, amountConfirmed: true, senderConfirmed: true });
 
-      let message = `Your Telebirr payment ${p.reference} was verified.`;
+      let message = notice('payment.verified', { reference: p.reference });
       if (p.category === 'REGISTRATION_FEE' && p.registrationId) {
         const reg = await tx.auctionRegistration.findUniqueOrThrow({ where: { id: p.registrationId } });
         if (p.auction && ['CANCELLED'].includes(p.auction.status)) {
           await this.refunds.openSystemRefund(tx, u, 'AUCTION_CANCELLED', `Fee verified after “${p.auction.title}” was cancelled`, actor.id);
-          message += ' The auction was cancelled, so a refund has been opened for you.';
+          message = notice('payment.verifiedCancelled', { reference: p.reference });
         } else if (reg.status === 'PENDING_PAYMENT') {
           const customer = await tx.user.findUniqueOrThrow({ where: { id: p.userId }, select: { status: true } });
           // A verified fee approves the bidder at once, unless this lot needs a manual eligibility
@@ -327,14 +328,14 @@ export class PaymentsService implements OnModuleInit {
           });
           if (auto) {
             await this.audit.record(actor, { action: 'registration.auto_approved', entityType: 'AuctionRegistration', entityId: reg.id, departmentKey: 'REGISTRATION', before: { status: reg.status }, after: { status: 'APPROVED' }, metadata: { paymentId: id } }, tx);
-            message += ' You can bid as soon as bidding opens.';
+            message = notice('payment.verifiedBid', { reference: p.reference });
           } else {
-            message += ' Your bidding eligibility is now being reviewed.';
+            message = notice('payment.verifiedReview', { reference: p.reference });
           }
         }
       }
       await this.audit.record(actor, { action: 'payment.approved', entityType: 'Payment', entityId: id, departmentKey: 'FINANCE', before: { status: p.status }, after: { status: 'APPROVED' }, metadata: { note: dto.note, reference: p.reference, amount: p.submittedAmount, riskFlags: p.riskFlags } }, tx);
-      await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', title: 'Payment verified', body: message } });
+      await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', ...message } });
       return u;
     });
   }
@@ -346,7 +347,7 @@ export class PaymentsService implements OnModuleInit {
       const u = await tx.payment.update({ where: { id }, data: { status: 'REJECTED', decidedById: actor.id, decidedAt: new Date(), verificationNotes: note } });
       await this.event(tx, id, actor.id, 'REJECTED', 'UNDER_REVIEW', 'REJECTED', note);
       await this.audit.record(actor, { action: 'payment.rejected', entityType: 'Payment', entityId: id, departmentKey: 'FINANCE', before: { status: p.status }, after: { status: 'REJECTED' }, metadata: { note, reference: p.reference } }, tx);
-      await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', title: 'Payment could not be verified', body: `We could not verify Telebirr transaction ${p.reference}: ${note}` } });
+      await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', ...notice('payment.rejected', { reference: p.reference, note }) } });
       return u;
     });
   }
@@ -358,7 +359,7 @@ export class PaymentsService implements OnModuleInit {
       const u = await tx.payment.update({ where: { id }, data: { status: 'INFO_REQUIRED', infoRequest: message } });
       await this.event(tx, id, actor.id, 'INFO_REQUESTED', 'UNDER_REVIEW', 'INFO_REQUIRED', message);
       await this.audit.record(actor, { action: 'payment.info_requested', entityType: 'Payment', entityId: id, departmentKey: 'FINANCE', before: { status: p.status }, after: { status: 'INFO_REQUIRED' }, metadata: { message } }, tx);
-      await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', title: 'We need more information about your payment', body: message } });
+      await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', ...notice('payment.infoRequested', { message }) } });
       return u;
     });
   }
@@ -385,6 +386,6 @@ export class PaymentsService implements OnModuleInit {
     await tx.payment.update({ where: { id }, data: { status: 'PENDING_VERIFICATION', assignedToId: null, assignedAt: null, decidedById: null, decidedAt: null } });
     await this.event(tx, id, decider.id, 'REOPENED', p.status, 'PENDING_VERIFICATION', reason);
     await this.audit.record(decider, { action: 'payment.reopened', entityType: 'Payment', entityId: id, departmentKey: 'FINANCE', before: { status: p.status }, after: { status: 'PENDING_VERIFICATION' }, metadata: { reason } }, tx);
-    await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', title: 'Your payment is being checked again', body: `Transaction ${p.reference} is being re-verified by our finance team.` } });
+    await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', ...notice('payment.reopened', { reference: p.reference }) } });
   }
 }

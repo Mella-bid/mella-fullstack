@@ -1,5 +1,6 @@
 import { Clock, Gavel, ImageOff } from 'lucide-react';
-import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
 import { Countdown } from '@/components/landing/countdown';
 import { etb } from '@/lib/format';
 import { countdownOf, priceOf } from '@/lib/marketplace';
@@ -7,21 +8,19 @@ import { cn } from '@/lib/utils';
 import type { PublicAuction } from '@/types/admin';
 
 function StatusPill({ status }: { status: PublicAuction['status'] }) {
+  const t = useTranslations('market.pill');
   if (status === 'LIVE') {
-    return <span className="inline-flex items-center gap-1.5 rounded-full bg-coral-500 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wider text-white shadow-sm"><span className="size-1.5 rounded-full bg-white animate-pulse-dot" aria-hidden />Live</span>;
+    return <span className="inline-flex items-center gap-1.5 rounded-full bg-coral-500 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wider text-white shadow-sm"><span className="size-1.5 rounded-full bg-white animate-pulse-dot" aria-hidden />{t('LIVE')}</span>;
   }
-  const map: Partial<Record<PublicAuction['status'], [string, string]>> = {
-    PUBLISHED: ['Opening soon', 'bg-white text-blue-800'],
-    PAUSED: ['Paused', 'bg-marigold-300 text-night'],
-    CLOSED: ['Closed', 'bg-white text-ink-soft'],
-    COMPLETED: ['Sold', 'bg-night text-white'],
-  };
-  const [label, tone] = map[status] ?? [status, 'bg-white text-ink-soft'];
+  const tones: Record<string, string> = { PUBLISHED: 'bg-white text-blue-800', PAUSED: 'bg-marigold-300 text-night', COMPLETED: 'bg-night text-white' };
+  const label = t.has(status as 'LIVE') ? t(status as 'LIVE') : status;
+  const tone = tones[status] ?? 'bg-white text-ink-soft';
   return <span className={cn('rounded-full px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wider shadow-sm', tone)}>{label}</span>;
 }
 
 /** One lot in the marketplace grid. Real data only: photo, price, countdown, bids and entry fee. */
 export function MarketCard({ a, href = `/auctions/${a.id}`, priority }: { a: PublicAuction; href?: string; priority?: boolean }) {
+  const t = useTranslations('market');
   const price = priceOf(a);
   const clock = countdownOf(a);
   const live = a.status === 'LIVE';
@@ -42,23 +41,23 @@ export function MarketCard({ a, href = `/auctions/${a.id}`, priority }: { a: Pub
         <div className="absolute left-3 top-3"><StatusPill status={a.status} /></div>
         {clock && (
           <div className={cn('absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold tabular shadow-sm backdrop-blur', live ? 'bg-night/85 text-white' : 'bg-white/90 text-night')}>
-            <Clock className="size-3.5" aria-hidden /><span className="font-semibold opacity-75">{clock.label}</span><Countdown to={clock.to} endedLabel="now" />
+            <Clock className="size-3.5" aria-hidden /><span className="font-semibold opacity-75">{t(`clock.${clock.label}`)}</span><Countdown to={clock.to} endedLabel={t('now')} />
           </div>
         )}
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <p className="truncate text-[0.72rem] font-semibold uppercase tracking-wide text-blue-700">{a.category?.name ?? 'Auction'}{a.location ? <span className="font-medium normal-case tracking-normal text-ink-muted"> · {a.location}</span> : null}</p>
+        <p className="truncate text-[0.72rem] font-semibold uppercase tracking-wide text-blue-700">{a.category?.name ?? t('auction')}{a.location ? <span className="font-medium normal-case tracking-normal text-ink-muted"> · {a.location}</span> : null}</p>
         <h3 className="mt-1 line-clamp-2 min-h-[2.6em] font-bold leading-snug group-hover:text-blue-800">{a.title}</h3>
         <div className="mt-3 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs text-ink-muted">{price.label}</p>
+            <p className="text-xs text-ink-muted">{t(`price.${price.label}`)}</p>
             <p className={cn('font-display text-xl font-extrabold tabular leading-tight', live && 'text-coral-700')}>{etb(price.amount)}</p>
           </div>
-          {a.bidCount > 0 && <p className="inline-flex items-center gap-1 pb-0.5 text-xs font-semibold text-ink-soft"><Gavel className="size-3.5" aria-hidden />{a.bidCount} bid{a.bidCount === 1 ? '' : 's'}</p>}
+          {a.bidCount > 0 && <p className="inline-flex items-center gap-1 pb-0.5 text-xs font-semibold text-ink-soft"><Gavel className="size-3.5" aria-hidden />{t('bids', { count: a.bidCount })}</p>}
         </div>
         <div className="mt-auto pt-3">
           <p className="border-t border-line pt-3 text-xs text-ink-muted">
-            {fee > 0 ? <>Entry fee <span className="font-semibold text-ink-soft">{etb(a.registrationFee)}</span></> : <span className="font-semibold text-leaf-700">Free entry</span>}
+            {fee > 0 ? t.rich('entryFee', { amount: etb(a.registrationFee), b: (c) => <span className="font-semibold text-ink-soft">{c}</span> }) : <span className="font-semibold text-leaf-700">{t('freeEntry')}</span>}
           </p>
         </div>
       </div>

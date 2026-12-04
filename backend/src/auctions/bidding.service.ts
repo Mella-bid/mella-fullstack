@@ -12,6 +12,8 @@ import { RequestContext } from '../common/utils/request-context';
 import { conflict, forbid, invalid, notFound, page } from '../common/errors';
 import { has, seesWholeQueue } from '../access/access.types';
 import { AuctionsService, CONFIRMED_REGISTRATION } from './auctions.service';
+import { notice } from '../notifications/messages';
+import { BIDDER_IDENTITY, hiddenUsername } from './bidder-name';
 import { AuctionSort, DisputeInputDto, PublicAuctionQuery } from './dto';
 
 const PUBLIC_STATUSES = ['PUBLISHED', 'LIVE', 'PAUSED', 'CLOSED', 'COMPLETED', 'CANCELLED'] as const;
@@ -137,15 +139,18 @@ export class BiddingService implements OnModuleInit {
     };
   }
 
-  /** Anonymised history: bidders appear by their per-auction number, never by name. */
+  /** Public history: bidders appear by a partly hidden Telegram username, or by their per-auction number. */
   async publicBids(auctionId: string) {
     const a = await this.prisma.auction.findFirst({ where: { id: auctionId, status: { in: [...PUBLIC_STATUSES] } }, select: { id: true } });
     if (!a) throw notFound('Auction');
     const bids = await this.prisma.bid.findMany({
       where: { auctionId }, orderBy: { sequence: 'desc' }, take: 50,
-      select: { id: true, amount: true, createdAt: true, sequence: true, void: { select: { id: true } }, registration: { select: { bidderNumber: true } } },
+      select: { id: true, amount: true, createdAt: true, sequence: true, void: { select: { id: true } }, registration: { select: { bidderNumber: true } }, user: { select: BIDDER_IDENTITY } },
     });
-    return bids.map((b) => ({ id: b.id, amount: b.amount, createdAt: b.createdAt, sequence: b.sequence, bidder: `Bidder ${b.registration.bidderNumber}`, voided: !!b.void }));
+    return bids.map((b) => ({
+      id: b.id, amount: b.amount, createdAt: b.createdAt, sequence: b.sequence, voided: !!b.void,
+      bidder: hiddenUsername(b.user) ?? `Bidder ${b.registration.bidderNumber}`, bidderNumber: b.registration.bidderNumber,
+    }));
   }
 
   // ---------------------------------------------------------------- registrations (customer)
@@ -175,7 +180,7 @@ export class BiddingService implements OnModuleInit {
       });
       await this.activity.log(userId, 'AUCTION_REGISTERED', ctx, { auctionId });
       await tx.notification.create({
-        data: { userId, type: 'AUCTION', title: `Registered for “${a.title}”`, body: freeEntry ? (initial === 'APPROVED' ? 'Entry is free. You can bid as soon as bidding opens.' : 'Entry is free. We will confirm your bidding eligibility shortly.') : `Pay the ${a.registrationFee.toString()} ETB registration fee through Telebirr and submit the transaction number to complete your registration.` },
+        data: { userId, type: 'AUCTION', ...(freeEntry ? notice(initial === 'APPROVED' ? 'auction.registeredFree' : 'auction.registeredFreeReview', { title: a.title }) : notice('auction.registeredPay', { title: a.title, fee: a.registrationFee.toString() })) },
       });
       return r;
     });
@@ -249,7 +254,7 @@ export class BiddingService implements OnModuleInit {
       });
       await tx.auction.update({ where: { id: auctionId }, data: { currentBidAmount: bid, currentBidId: created.id, bidCount: { increment: 1 }, bidSequence: sequence } });
       if (previousLeader) {
-        await tx.notification.create({ data: { userId: previousLeader, auctionId, type: 'AUCTION', title: `You were outbid on “${a.title}”`, body: `The highest bid is now ${bid.toString()} ETB.` } });
+        await tx.notification.create({ data: { userId: previousLeader, auctionId, type: 'AUCTION', ...notice('auction.outbid', { title: a.title, amount: bid.toString() }) } });
       }
       return created;
     });
@@ -330,8 +335,8 @@ export class BiddingService implements OnModuleInit {
       await this.audit.record(actor, { action: approve ? 'registration.approved' : r.status === 'APPROVED' ? 'registration.revoked' : 'registration.rejected', entityType: 'AuctionRegistration', entityId: id, departmentKey: 'REGISTRATION', before: { status: r.status }, after: { status: updated.status }, metadata: { note, auctionId: r.auctionId, userId: r.userId } }, tx);
       await tx.notification.create({
         data: approve
-          ? { userId: r.userId, auctionId: r.auctionId, type: 'AUCTION', title: 'You can bid now', body: `Your registration for “${r.auction.title}” is approved. You can bid as soon as bidding opens.` }
-          : { userId: r.userId, auctionId: r.auctionId, type: 'AUCTION', title: 'Registration not approved', body: `Your registration for “${r.auction.title}” was not approved: ${note}. Your verified fee will be refunded.` },
+          ? { userId: r.userId, auctionId: r.auctionId, type: 'AUCTION', ...notice('auction.eligible', { title: r.auction.title }) }
+          : { userId: r.userId, auctionId: r.auctionId, type: 'AUCTION', ...notice('auction.notEligible', { title: r.auction.title, note }) },
       });
       return updated;
     });
@@ -343,7 +348,7 @@ export class BiddingService implements OnModuleInit {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.bid.findMany({
         where: { auctionId }, orderBy: { sequence: 'desc' }, skip: (q.page - 1) * q.limit, take: q.limit,
-        include: { user: { select: { id: true, fullName: true, email: true, phone: true } }, registration: { select: { bidderNumber: true } }, void: { include: { voidedBy: { select: { fullName: true } } } } },
+        include: { user: { select: { id: true, fullName: true, email: true, phone: true, telegramUsername: true } }, registration: { select: { bidderNumber: true } }, void: { include: { voidedBy: { select: { fullName: true } } } } },
       }),
       this.prisma.bid.count({ where: { auctionId } }),
     ]);
@@ -376,7 +381,7 @@ export class BiddingService implements OnModuleInit {
     const top = await tx.bid.findFirst({ where: { auctionId: a.id, void: null }, orderBy: [{ amount: 'desc' }, { sequence: 'asc' }] });
     await tx.auction.update({ where: { id: a.id }, data: { currentBidId: top?.id ?? null, currentBidAmount: top?.amount ?? null } });
     await this.audit.record(decider, { action: 'bid.voided', entityType: 'Bid', entityId: bidId, departmentKey: 'AUCTIONS', metadata: { reason, approvalId, auctionId: a.id, newLeadingBidId: top?.id ?? null } }, tx);
-    await tx.notification.create({ data: { userId: bid.userId, type: 'AUCTION', title: 'A bid of yours was voided', body: `Your bid of ${bid.amount.toString()} ETB on “${a.title}” was voided after review: ${reason}` } });
+    await tx.notification.create({ data: { userId: bid.userId, type: 'AUCTION', ...notice('auction.bidVoided', { title: a.title, amount: bid.amount.toString(), reason }) } });
   }
 
   // ---------------------------------------------------------------- admin: disputes
@@ -420,7 +425,7 @@ export class BiddingService implements OnModuleInit {
       if (d.assignedToId !== actor.id && !(seesWholeQueue(actor) && has(actor, 'disputes.manage'))) throw forbid('Claim this dispute before closing it.', 'NOT_ASSIGNED');
       const u = await tx.bidDispute.update({ where: { id }, data: { status: resolved ? 'RESOLVED' : 'DISMISSED', resolution, resolvedById: actor.id, resolvedAt: new Date() } });
       await this.audit.record(actor, { action: resolved ? 'dispute.resolved' : 'dispute.dismissed', entityType: 'BidDispute', entityId: id, departmentKey: 'SUPPORT', before: { status: d.status }, after: { status: u.status }, metadata: { resolution } }, tx);
-      await tx.notification.create({ data: { userId: d.raisedById, type: 'AUCTION', title: `Your dispute about “${d.auction.title}” was ${resolved ? 'resolved' : 'closed'}`, body: resolution } });
+      await tx.notification.create({ data: { userId: d.raisedById, type: 'AUCTION', ...notice(resolved ? 'auction.disputeResolved' : 'auction.disputeClosed', { title: d.auction.title, resolution }) } });
       return u;
     });
   }

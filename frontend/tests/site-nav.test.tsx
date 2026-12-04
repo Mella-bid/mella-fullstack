@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/types';
 import { makeUser } from './helpers';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ replace: vi.fn(), prefetch: vi.fn(), refresh: vi.fn() }) }));
 const logout = vi.fn();
 const refresh = vi.fn();
 let auth: { status: 'loading' | 'authenticated' | 'unauthenticated'; user: User | null };

@@ -5,6 +5,7 @@ import { AppConfig, CONFIG } from '../config/configuration';
 import { UsersService } from '../users/users.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { ActivityService } from '../activity/activity.service';
+import { notice } from '../notifications/messages';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RequestContext } from '../common/utils/request-context';
 import { toPublicUser } from '../users/user.mapper';
@@ -43,7 +44,8 @@ export class ProfileService {
   }
 
   async update(userId: string, dto: UpdateProfileDto, ctx: RequestContext) {
-    if (dto.telegramAlerts !== undefined) await this.prisma.user.update({ where: { id: userId }, data: { telegramAlerts: dto.telegramAlerts } });
+    const { telegramAlerts, preferredLanguage } = dto;
+    if (telegramAlerts !== undefined || preferredLanguage !== undefined) await this.prisma.user.update({ where: { id: userId }, data: { telegramAlerts, preferredLanguage } });
     const user = await this.requireUser(userId);
     if (dto.fullName === undefined || dto.fullName === user.fullName) return { user: toPublicUser(user) };
     await this.prisma.user.update({ where: { id: userId }, data: { fullName: dto.fullName } });
@@ -66,7 +68,7 @@ export class ProfileService {
       this.prisma.user.update({ where: { id: userId }, data: { telegramId: tg.id, telegramUsername: tg.username, telegramLinkedAt: new Date() } }),
     ]);
     await this.activity.log(userId, 'TELEGRAM_CHANGED', ctx, { action: 'linked', telegramUsername: tg.username });
-    await this.notifications.create(userId, 'SECURITY', 'Telegram linked', `Your Telegram account${tg.username ? ` @${tg.username}` : ''} is now linked to Mella. If this was not you, unlink it in Settings and change your password.`);
+    await this.notifications.create(userId, 'SECURITY', notice('account.telegramLinked', { username: tg.username ? `@${tg.username}` : '' }));
     return this.get(userId);
   }
 
@@ -89,7 +91,7 @@ export class ProfileService {
     }
     await this.prisma.user.update({ where: { id: userId }, data: { email: dto.newEmail, emailVerifiedAt: null } });
     await this.activity.log(userId, 'EMAIL_CHANGED', ctx);
-    await this.notifications.create(userId, 'SECURITY', 'Email address changed', `Your sign-in email is now ${dto.newEmail}. If you did not do this, change your password right away.`);
+    await this.notifications.create(userId, 'SECURITY', notice('account.emailChanged', { email: dto.newEmail }));
     return this.get(userId);
   }
 
@@ -104,7 +106,7 @@ export class ProfileService {
     }
     await this.prisma.user.update({ where: { id: userId }, data: { phone: dto.newPhone, phoneVerifiedAt: null } });
     await this.activity.log(userId, 'PHONE_CHANGED', ctx);
-    await this.notifications.create(userId, 'SECURITY', 'Phone number changed', `Your phone number is now ${dto.newPhone}. If you did not do this, change your password right away.`);
+    await this.notifications.create(userId, 'SECURITY', notice('account.phoneChanged', { phone: dto.newPhone }));
     return this.get(userId);
   }
 
@@ -117,7 +119,7 @@ export class ProfileService {
     await this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(dto.newPassword), passwordChangedAt: new Date(), mustChangePassword: false, failedLoginAttempts: 0, lockedUntil: null } });
     const { revoked } = await this.sessions.revokeOthers(userId, sessionId, ctx, 'password_changed');
     await this.activity.log(userId, 'PASSWORD_CHANGED', ctx, { otherSessionsSignedOut: revoked });
-    await this.notifications.create(userId, 'SECURITY', 'Password changed', revoked > 0 ? `Your password was changed and ${revoked} other device${revoked === 1 ? ' was' : 's were'} signed out.` : 'Your password was changed.');
+    await this.notifications.create(userId, 'SECURITY', notice(revoked > 0 ? 'account.passwordChangedOthers' : 'account.passwordChanged'));
     return { ok: true, otherSessionsSignedOut: revoked };
   }
 

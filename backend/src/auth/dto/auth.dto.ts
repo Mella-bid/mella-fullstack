@@ -1,8 +1,9 @@
-import { Equals, IsBoolean, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Equals, IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import {
   IsEmailAddress, IsPhoneNumber, IsStrongPassword,
-  MatchesField, NormalizeEmail, NormalizePhone, TrimString,
+  MatchesField, NormalizeEmail, NormalizePhone, SUPPORTED_LANGUAGES, TrimString,
 } from '../../common/validators';
+import type { Language } from '../../common/validators';
 
 export class RegisterDto {
   @TrimString() @IsString() @Length(2, 80, { message: 'Enter your full name (2–80 characters).' })
@@ -13,6 +14,9 @@ export class RegisterDto {
   @NormalizePhone() @IsPhoneNumber() phone: string;
   /** Ignored: Telegram is linked only through the Mini App (signed by Telegram). Accepted so older clients keep working. */
   @IsOptional() @IsString() @MaxLength(64) telegramUsername?: string;
+
+  /** The language the person signed up in. */
+  @IsOptional() @IsIn(SUPPORTED_LANGUAGES, { message: 'Choose a supported language.' }) preferredLanguage?: Language;
 
   /** Signing up inside the Telegram Mini App: Telegram's signed init data. The account is linked to it at once. */
   @IsOptional() @IsString() @MaxLength(4096) telegramInitData?: string;

@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn, initials } from '@/lib/utils';
 
@@ -45,8 +46,9 @@ export function Avatar({ name, src, size = 40, className }: { name: string; src?
   );
 }
 
-export function Spinner({ className, label = 'Loading' }: { className?: string; label?: string }) {
-  return <Loader2 role="status" aria-label={label} className={cn('size-5 animate-spin text-blue-600', className)} />;
+export function Spinner({ className, label }: { className?: string; label?: string }) {
+  const t = useTranslations('common');
+  return <Loader2 role="status" aria-label={label ?? t('loading')} className={cn('size-5 animate-spin text-blue-600', className)} />;
 }
 
 export function Skeleton({ className }: { className?: string }) {
@@ -64,11 +66,12 @@ export function EmptyState({ icon, title, children }: { icon: ReactNode; title: 
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const t = useTranslations('common');
   return (
     <div role="alert" className="m-5 rounded-xl border border-coral-500/30 bg-coral-50 p-4 text-sm text-coral-700">
-      <p className="font-semibold">We could not load this.</p>
+      <p className="font-semibold">{t('loadFailed')}</p>
       <p className="mt-0.5">{message}</p>
-      {onRetry && <button type="button" onClick={onRetry} className="mt-2 font-semibold underline underline-offset-2">Try again</button>}
+      {onRetry && <button type="button" onClick={onRetry} className="mt-2 font-semibold underline underline-offset-2">{t('tryAgain')}</button>}
     </div>
   );
 }

@@ -1,0 +1,953 @@
+{
+  "meta": {
+    "siteTitle": "Mella – Bid. Win. Enjoy.",
+    "siteDescription": "Mella is Ethiopia’s online auction house. Register for a lot, pay the entry fee with Telebirr, and bid once our team has verified your payment.",
+    "homeTitle": "Mella – Bid. Win. Enjoy. | Online auctions in Ethiopia",
+    "homeDescription": "Mella is Ethiopia’s online auction house. Browse real lots, register with a Telebirr payment that our team verifies by hand, and bid live to win.",
+    "auctionsTitle": "Auctions",
+    "auctionsDescription": "Browse Mella auctions: every lot shows its registration fee, goal, starting bid and dates.",
+    "auctionTitle": "Auction",
+    "signInTitle": "Sign in",
+    "registerTitle": "Create account",
+    "privacyTitle": "Privacy policy",
+    "termsTitle": "Terms of use",
+    "forgotTitle": "Forgot password"
+  },
+  "common": {
+    "skipToContent": "Skip to content",
+    "logoLabel": "Mella home",
+    "tagline": "Bid. Win. Enjoy.",
+    "loading": "Loading",
+    "close": "Close",
+    "optional": "Optional",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "pagination": "Pagination",
+    "pageOf": "Page {page} of {pages}",
+    "previous": "Previous",
+    "next": "Next",
+    "tryAgain": "Try again",
+    "loadFailed": "We could not load this.",
+    "notFoundTitle": "We can’t find that page",
+    "notFoundBody": "The link may be old, or the page may have moved.",
+    "backHome": "Back to Mella"
+  },
+  "language": {
+    "label": "Language",
+    "choose": "Choose a language",
+    "current": "Current language: {language}"
+  },
+  "nav": {
+    "main": "Main",
+    "home": "Home",
+    "auctions": "Auctions",
+    "how": "How it works",
+    "about": "About",
+    "logIn": "Log in",
+    "register": "Register",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "liveNow": "Live now",
+    "dashboard": "Dashboard",
+    "goToDashboard": "Go to dashboard",
+    "myAuctions": "My auctions",
+    "payments": "Payments",
+    "notifications": "Notifications",
+    "settings": "Settings",
+    "admin": "Admin workspace",
+    "signOut": "Sign out",
+    "accountMenu": "Account menu",
+    "account": "Account"
+  },
+  "footer": {
+    "blurb": "Ethiopia’s online auction house. Open bidding, Telebirr payments checked by people, and a fair finish for every lot.",
+    "explore": "Explore",
+    "account": "Account",
+    "legal": "Legal",
+    "auctions": "Auctions",
+    "liveNow": "Live now",
+    "howItWorks": "How it works",
+    "aboutMella": "About Mella",
+    "register": "Register",
+    "logIn": "Log in",
+    "myDashboard": "My dashboard",
+    "terms": "Terms and conditions",
+    "privacy": "Privacy policy",
+    "rights": "© {year} Mella. All rights reserved.",
+    "prices": "Prices are shown in Ethiopian birr (ETB).",
+    "browse": "Browse auctions"
+  },
+  "countdown": {
+    "ended": "Ended",
+    "days": "{d}d {h}h {m}m"
+  },
+  "home": {
+    "how": {
+      "eyebrow": "How it works",
+      "title": "From browsing to winning in four steps",
+      "steps": {
+        "choose": {
+          "title": "Choose a lot",
+          "body": "Browse the catalogue and open an auction. Each one shows its photos, starting price, entry fee and dates before you commit."
+        },
+        "pay": {
+          "title": "Register & pay",
+          "body": "Register for the auction and pay the entry fee with Telebirr. Then submit the transaction number from your SMS receipt."
+        },
+        "verify": {
+          "title": "Get verified",
+          "body": "A member of our team checks your transfer against Mella’s Telebirr statement. Once it’s verified you’re approved to bid. A few special lots get an extra eligibility review."
+        },
+        "win": {
+          "title": "Bid & win",
+          "body": "When bidding opens, raise your bid as often as you like. The highest valid bid when the clock runs out wins the lot."
+        }
+      },
+      "note": "<b>Payments are checked by hand.</b> Mella doesn’t connect to Telebirr automatically: a person matches every transaction number with our statement, so verification can take a little while. You’ll get a notification as soon as yours is done."
+    },
+    "why": {
+      "eyebrow": "Why Mella",
+      "title": "An auction house you can check",
+      "lead": "Mella is an online auction platform built for Ethiopia: open bidding, real verification by real people, and rules that are the same for everyone.",
+      "reasons": {
+        "transparent": {
+          "title": "Transparent bidding",
+          "body": "Every bid is recorded and can’t be edited. The bid history of each lot is public, with bidders’ names partly hidden."
+        },
+        "secure": {
+          "title": "Secure accounts",
+          "body": "Strongly protected passwords, sessions you can see and sign out from any device, and a confirmation step for sensitive changes."
+        },
+        "fair": {
+          "title": "Fair participation",
+          "body": "Everyone pays the same entry fee and follows the same rules. Mella staff accounts can never register or bid."
+        },
+        "convenient": {
+          "title": "Convenient access",
+          "body": "Browse, register and bid from your phone or computer, wherever you are. Pay with Telebirr, which you already use."
+        },
+        "clear": {
+          "title": "Clear payment checks",
+          "body": "Follow your payment from submitted to verified in your account. A person checks each transfer and tells you if anything is missing."
+        }
+      }
+    },
+    "cta": {
+      "title": "Raise your paddle.",
+      "lead": "Create a free account in a minute, then register for the lots you want. You only pay an entry fee for the auctions you join.",
+      "create": "Create your account",
+      "explore": "Explore auctions"
+    }
+  },
+  "auctions": {
+    "title": "Auctions",
+    "lead": "Every lot shows its entry fee, starting price and dates. Register, pay the fee with Telebirr, and bid once our team has verified your payment.",
+    "phaseLabel": "Auction phase",
+    "phases": {
+      "upcoming": "Open for registration",
+      "live": "Live now",
+      "ended": "Ended"
+    },
+    "search": "Search auctions",
+    "filterByCategory": "Filter by category",
+    "allCategories": "All categories",
+    "emptyLive": "Nothing is live right now",
+    "emptyEnded": "No finished auctions yet",
+    "emptyUpcoming": "No auctions are open yet",
+    "emptyBody": "New auctions are announced here first. Each one shows its fee, goal and dates before you register.",
+    "currentBid": "Current bid",
+    "startingBid": "Starting bid",
+    "registrationFee": "Registration fee",
+    "bidCount": "{count, plural, one {# bid} other {# bids}}",
+    "goalProgress": "{confirmed} of {goal} registrations",
+    "goalLabel": "Registrations toward the goal",
+    "timing": {
+      "opens": "Bidding opens {when}",
+      "closes": "Closes {when}",
+      "paused": "Bidding paused",
+      "closed": "Bidding closed · results pending",
+      "ended": "Ended {when}",
+      "cancelled": "Cancelled"
+    },
+    "relative": {
+      "futureDays": "in {n, plural, one {# day} other {# days}}",
+      "futureHours": "in {n, plural, one {# hour} other {# hours}}",
+      "futureMinutes": "in {n, plural, one {# minute} other {# minutes}}",
+      "pastDays": "{n, plural, one {# day} other {# days}} ago",
+      "pastHours": "{n, plural, one {# hour} other {# hours}} ago",
+      "pastMinutes": "{n, plural, one {# minute} other {# minutes}} ago",
+      "soon": "in under a minute",
+      "justNow": "just now"
+    },
+    "detail": {
+      "back": "All auctions",
+      "notFound": "Auction not found.",
+      "join": "Join this auction",
+      "registrationClosed": "Registration closed",
+      "step1": "Create a free Mella account (or sign in).",
+      "step2": "Pay the {fee} fee through Telebirr and submit the transaction number. That registers you.",
+      "step3Review": "Our team verifies the transfer and confirms your eligibility for this lot.",
+      "step3": "Once our finance team verifies the transfer, you can bid.",
+      "step4": "Bid when bidding opens. If the goal is missed, your fee is refunded.",
+      "registerToBid": "Register to bid",
+      "pinWarning": "Mella never asks for your Telebirr PIN. Only pay to the official number shown after you register.",
+      "history": "Bidding history",
+      "historyHint": "Bidders’ Telegram names are partly hidden."
+    },
+    "showcase": {
+      "photoAlt": "{title}, photo {n} of {total}",
+      "photos": "Photos",
+      "showPhoto": "Show photo {n}",
+      "cancelledTitle": "This auction was cancelled.",
+      "cancelledBody": "{reason} Every verified registration fee is refunded.",
+      "winningBid": "Winning bid",
+      "nextBidFrom": "Next bid from",
+      "bids": "Bids",
+      "opens": "Opens {date}",
+      "closes": "Closes {date}",
+      "registrationCloses": "Registration closes {date}",
+      "about": "About this item"
+    },
+    "bids": {
+      "empty": "No bids yet. The first valid bid starts at the starting price.",
+      "label": "Bidding history, newest first",
+      "you": "(you)",
+      "voided": "voided after review"
+    },
+    "conditions": {
+      "NEW": "New",
+      "LIKE_NEW": "Like new",
+      "USED_GOOD": "Used · good",
+      "USED_FAIR": "Used · fair",
+      "FOR_PARTS": "For parts"
+    },
+    "bidder": "Bidder {number}"
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "PUBLISHED": "Registration open",
+    "LIVE": "Live",
+    "PAUSED": "Paused",
+    "CLOSED": "Closed · awaiting results",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled",
+    "PENDING_PAYMENT": "Awaiting payment",
+    "PAYMENT_VERIFIED": "Fee verified · eligibility review",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "WITHDRAWN": "Withdrawn",
+    "REFUNDED": "Refunded",
+    "PENDING_VERIFICATION": "Pending verification",
+    "UNDER_REVIEW": "Under review",
+    "INFO_REQUIRED": "Information required",
+    "REQUESTED": "Requested",
+    "PROCESSING": "Processing",
+    "OPEN": "Open",
+    "IN_PROGRESS": "In progress",
+    "BLOCKED": "Blocked",
+    "DONE": "Done",
+    "PENDING": "Pending",
+    "RESOLVED": "Resolved",
+    "DISMISSED": "Dismissed",
+    "ACTIVE": "Active",
+    "SUSPENDED": "Suspended",
+    "DEACTIVATED": "Deactivated",
+    "context": {
+      "payment": {
+        "APPROVED": "Verified"
+      },
+      "refund": {
+        "APPROVED": "Approved · awaiting transfer",
+        "COMPLETED": "Completed"
+      },
+      "approval": {
+        "APPROVED": "Approved",
+        "CANCELLED": "Withdrawn"
+      },
+      "task": {
+        "CANCELLED": "Cancelled"
+      }
+    },
+    "paymentCategory": {
+      "REGISTRATION_FEE": "Registration fee",
+      "AUCTION_PAYMENT": "Auction payment",
+      "OTHER": "Other"
+    },
+    "priority": {
+      "LOW": "Low",
+      "MEDIUM": "Medium",
+      "HIGH": "High",
+      "URGENT": "Urgent"
+    },
+    "level": {
+      "SUPER_ADMIN": "Super admin",
+      "ADMIN": "Admin",
+      "STAFF": "Staff",
+      "CUSTOMER": "Customer"
+    },
+    "outcome": {
+      "WON": "Won",
+      "LOST": "Lost"
+    }
+  },
+  "auth": {
+    "aside": {
+      "title": "Join an auction. If it misses its goal, you get your fee back.",
+      "body": "That one rule is why Mella auctions play fair."
+    },
+    "login": {
+      "title": "Welcome back",
+      "subtitle": "Sign in with your email or phone number.",
+      "newHere": "New to Mella? <link>Create an account</link>",
+      "registered": "Your account is ready. Sign in to continue.",
+      "identifier": "Email or phone number",
+      "password": "Password",
+      "remember": "Keep me signed in on this device",
+      "submit": "Sign in",
+      "trouble": "Having trouble? Failed attempts pause sign-in for a few minutes. <link>Read the FAQ</link>",
+      "reset": "Your password is changed. Sign in with the new one.",
+      "forgot": "Forgot password?"
+    },
+    "register": {
+      "title": "Create your account",
+      "subtitle": "It’s free and takes about a minute.",
+      "haveAccount": "Already have an account? <link>Sign in</link>",
+      "fullName": "Full name",
+      "email": "Email address",
+      "phone": "Phone number",
+      "phoneHint": "Ethiopian numbers can start with 09 or +251.",
+      "password": "Password",
+      "passwordHint": "At least 10 characters, with a letter and a number.",
+      "confirmPassword": "Confirm password",
+      "acceptTerms": "I accept the <terms>terms of use</terms> and <privacy>privacy policy</privacy>.",
+      "submit": "Create account",
+      "tg": "Signing up with Telegram. Your account will be linked, so next time you sign in here with one tap.",
+      "tgNamed": "Signing up with Telegram as <b>@{username}</b>. Your account will be linked, so next time you sign in here with one tap.",
+      "tgVerified": "Verified by Telegram",
+      "tgPhone": "Use my Telegram phone number",
+      "tgNoNumber": "Telegram did not send the number here. Type it in instead.",
+      "tgDeclined": "No problem, type your number in instead.",
+      "tgFilled": "Number filled in from Telegram."
+    },
+    "strength": {
+      "0": "Too short",
+      "1": "Weak",
+      "2": "Okay",
+      "3": "Good",
+      "4": "Strong"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "subtitle": "We’ll send a 6-digit code to your linked Telegram or your email.",
+      "remembered": "Remembered it? <link>Sign in</link>",
+      "send": "Send code",
+      "help": "Can’t use either? <link>Contact support</link>. Mella staff: ask your administrator to reset your password.",
+      "sent": "If <b>{identifier}</b> has a Mella account, a code is on its way to its linked Telegram or email. It works for 10 minutes.",
+      "code": "6-digit code",
+      "newPassword": "New password",
+      "confirm": "Confirm new password",
+      "submit": "Change password",
+      "noCode": "No code? Check your spam folder. For Telegram, open <bot>@MellaBidsBot</bot>, press <b>Start</b>, then send a new code. You can ask for up to 5 a day.",
+      "resend": "Send a new code",
+      "resendIn": "Send a new code in {seconds}s",
+      "another": "Use another email or phone"
+    },
+    "verify": {
+      "sent": "Code sent. Check your spam folder too.",
+      "done": "Email verified.",
+      "codeSentTo": "Code sent to {email}",
+      "verify": "Verify",
+      "resend": "Send a new code",
+      "emailMe": "Email me a code"
+    }
+  },
+  "validation": {
+    "fullNameRequired": "Enter your full name.",
+    "fullNameTooLong": "Keep your name under 80 characters.",
+    "emailRequired": "Enter your email address.",
+    "emailInvalid": "Enter a valid email address.",
+    "phoneRequired": "Enter your phone number.",
+    "phoneInvalid": "Enter a valid phone number, for example 0912 345 678.",
+    "passwordMin": "Use at least 10 characters.",
+    "passwordMax": "Use 128 characters or fewer.",
+    "passwordLetter": "Include at least one letter.",
+    "passwordNumber": "Include at least one number.",
+    "confirmPassword": "Confirm your password.",
+    "passwordsMismatch": "Passwords do not match.",
+    "acceptTerms": "You need to accept the terms to create an account.",
+    "identifierRequired": "Enter your email or phone number.",
+    "passwordRequired": "Enter your password.",
+    "currentPasswordConfirm": "Enter your current password to confirm.",
+    "currentPasswordRequired": "Enter your current password.",
+    "confirmNewPassword": "Confirm your new password.",
+    "passwordSameAsCurrent": "Choose a password different from the current one.",
+    "referenceRequired": "Enter the transaction number from your Telebirr SMS.",
+    "referenceFormat": "Use the letters and numbers exactly as in your Telebirr SMS.",
+    "senderPhoneRequired": "Enter the phone number you paid from.",
+    "amountRequired": "Enter the amount you sent.",
+    "transferDateRequired": "Enter when you made the transfer.",
+    "transferDateFuture": "The transfer date cannot be in the future.",
+    "codeFormat": "Enter the 6-digit code."
+  },
+  "legal": {
+    "lastUpdated": "Last updated {date}",
+    "draft": "<b>Early-access draft.</b> This text describes how Mella is intended to work while we prepare to launch auctions. It will be reviewed by legal counsel and finalised before the first auction opens.",
+    "privacy": {
+      "collect": {
+        "title": "What we collect",
+        "account": "<b>Account details:</b> your full name, email address, phone number and, if you choose to add it, your Telegram username.",
+        "picture": "<b>Profile picture:</b> only if you upload one. It is stored privately and is visible only to you.",
+        "security": "<b>Security records:</b> when you sign in or change account details, we record the time, your IP address and a short description of your browser or device. This powers your activity feed and your list of signed-in devices.",
+        "terms": "<b>Terms acceptance:</b> the time you accepted our terms."
+      },
+      "use": {
+        "title": "How we use it",
+        "account": "To create and protect your account and let you sign in.",
+        "activity": "To show you your own activity, sessions and notifications.",
+        "abuse": "To detect and prevent abuse, such as repeated failed sign-ins.",
+        "auctions": "To run auctions and verify payments once those features launch.",
+        "noSale": "We do not sell your personal data."
+      },
+      "protect": {
+        "title": "How we protect it",
+        "body": "Passwords are stored only as one-way hashes. Sign-in cookies are HTTP-only, so scripts on a page cannot read them. Refresh tokens are stored as hashes and replaced each time they are used. Access to the database is restricted to the Mella services that need it."
+      },
+      "cookies": {
+        "title": "Cookies",
+        "body": "Mella uses only the essential cookies needed to keep you signed in and to remember your language. We do not use advertising or analytics cookies.",
+        "at": "<b>mella_at:</b> a short-lived sign-in cookie.",
+        "rt": "<b>mella_rt:</b> a cookie used only to renew your sign-in.",
+        "auth": "<b>mella_auth:</b> a marker that tells the site whether to send you to the sign-in page.",
+        "locale": "<b>NEXT_LOCALE:</b> remembers the language you chose."
+      },
+      "retention": {
+        "title": "How long we keep it",
+        "body": "We keep your account details while your account exists. Sign-in sessions expire automatically. Activity records are kept so you can review your account’s history. Retention periods will be finalised before launch."
+      },
+      "choices": {
+        "title": "Your choices",
+        "body": "You can update your name, email, phone number, Telegram username and profile picture at any time in your account settings, and you can sign out any device. To ask for a copy of your data or to close your account, contact us."
+      },
+      "contact": {
+        "title": "Contact",
+        "body": "Privacy questions: <email></email>."
+      }
+    },
+    "terms": {
+      "who": {
+        "title": "1. Who can use Mella",
+        "body": "You must be at least 18 years old and able to enter into a binding agreement. You are responsible for the accuracy of the details you give when you create an account."
+      },
+      "account": {
+        "title": "2. Your account",
+        "private": "Keep your password private. You are responsible for activity that happens through your account.",
+        "one": "Each person may hold one account. Your email address, phone number and Telegram username can each be linked to one account only.",
+        "change": "You can change your details in your account settings. Changing your email or phone number requires your current password.",
+        "close": "We may pause or close accounts that are used to break these terms, or that put other users or Mella at risk."
+      },
+      "auctions": {
+        "title": "3. Auctions and registration fees",
+        "body": "To take part in an auction you pay that auction’s fixed registration fee. Each auction states its starting bid, registration fee, minimum number of registrations and dates before you register.",
+        "cancel": "If an auction does not reach its minimum number of verified registrations, it is cancelled and every registration fee for that auction is refunded.",
+        "open": "If it reaches the minimum, bidding opens for registered participants. The highest valid bid wins, and the winner pays the winning bid.",
+        "rules": "Specific rules for each auction are shown on that auction’s page and form part of these terms for that auction."
+      },
+      "payments": {
+        "title": "4. Payments",
+        "body": "All prices are in Ethiopian birr (ETB). At launch, payments are confirmed manually by our team. A registration is confirmed only after your payment is verified. We will tell you in your Mella notifications when it is."
+      },
+      "use": {
+        "title": "5. Acceptable use",
+        "body": "Do not use Mella to commit fraud, interfere with other users’ bids, create accounts to evade a suspension, attempt to access other people’s accounts, or disrupt the service."
+      },
+      "availability": {
+        "title": "6. Availability",
+        "body": "Mella is in early access. Some features described on our website are still being built and are marked “Coming soon”. We work to keep the service available but cannot promise it will always be uninterrupted."
+      },
+      "liability": {
+        "title": "7. Liability",
+        "body": "To the extent allowed by law, Mella is not liable for indirect or consequential losses. Nothing in these terms limits rights you have under applicable consumer-protection law."
+      },
+      "changes": {
+        "title": "8. Changes",
+        "body": "We may update these terms as Mella grows. If a change is significant, we will notify you in the app before it takes effect."
+      },
+      "law": {
+        "title": "9. Governing law",
+        "body": "These terms are governed by the laws that apply in Ethiopia. This section will be confirmed by legal counsel before launch."
+      },
+      "contact": {
+        "title": "10. Contact",
+        "body": "Questions about these terms: <email></email>."
+      }
+    },
+    "translationNote": "If a translation of this page differs from the English version, the English version applies."
+  },
+  "dash": {
+    "meta": {
+      "dashboard": "Dashboard",
+      "overview": "Overview",
+      "activity": "Activity",
+      "auctions": "Auctions",
+      "auction": "Auction",
+      "notifications": "Notifications",
+      "payments": "Payments",
+      "refunds": "Refunds",
+      "profile": "Profile settings",
+      "security": "Security settings",
+      "sessions": "Signed-in devices"
+    },
+    "common": {
+      "cancel": "Cancel"
+    },
+    "shell": {
+      "label": "Dashboard",
+      "loading": "Loading your dashboard",
+      "nav": {
+        "overview": "Overview",
+        "auctions": "Auctions",
+        "payments": "Payments",
+        "refunds": "Refunds",
+        "notifications": "Notifications",
+        "activity": "Activity",
+        "settings": "Settings"
+      },
+      "unread": "{count} unread",
+      "notificationsUnread": "Notifications, {count} unread",
+      "adminWorkspace": "Admin workspace",
+      "signOut": "Sign out",
+      "openMenu": "Open menu",
+      "closeMenu": "Close menu",
+      "menu": "Menu"
+    },
+    "overview": {
+      "welcome": "Welcome back, {name}",
+      "lastSignIn": "Your last sign-in before this was on {date}.",
+      "ready": "Your account is ready.",
+      "browse": "Browse the open auctions or check on the ones you have joined.",
+      "profileSummary": "Profile summary",
+      "editProfile": "Edit profile",
+      "accountActive": "Account active",
+      "memberSince": "Member since {date}",
+      "email": "Email",
+      "phone": "Phone",
+      "notLinked": "Not linked",
+      "passwordChanged": "Password last changed",
+      "getSetUp": "Get set up",
+      "doneOf": "{done} of {total} done",
+      "checkPicture": "Add a profile picture",
+      "checkTelegram": "Link your Telegram account",
+      "checkPassword": "Create a strong password",
+      "yourAuctions": "Your auctions",
+      "viewAll": "View all",
+      "browseAuctions": "Browse auctions",
+      "noAuctions": "No auctions yet",
+      "noAuctionsBody": "Register for a lot, pay its fee through Telebirr and bid once you are approved.",
+      "recentActivity": "Recent activity",
+      "nothingYet": "Nothing yet",
+      "nothingYetBody": "Your sign-ins and account changes will appear here.",
+      "notifications": "Notifications",
+      "unread": "{count} unread",
+      "unreadOne": "Unread",
+      "openInbox": "Open inbox",
+      "caughtUp": "You’re all caught up",
+      "caughtUpBody": "New messages from Mella will show up here.",
+      "checkEmail": "Verify your email",
+      "linked": "Linked"
+    },
+    "activity": {
+      "title": "Account activity",
+      "description": "A record of sign-ins and changes to your account. If you see something you don’t recognise, change your password and sign out other devices.",
+      "empty": "No activity yet",
+      "emptyBody": "Sign-ins and account changes will be listed here.",
+      "security": "Security"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Updates about your account, auctions, payments and refunds.",
+      "markAll": "Mark all as read",
+      "allRead": "All notifications marked as read.",
+      "caughtUp": "You’re all caught up",
+      "caughtUpBody": "When something needs your attention, it will appear here.",
+      "unreadLabel": "{title}, unread, mark as read"
+    },
+    "settings": {
+      "title": "Settings",
+      "description": "Manage your profile, language, sign-in security and the devices you’re signed in on.",
+      "label": "Settings",
+      "profile": "Profile",
+      "security": "Security",
+      "devices": "Devices"
+    },
+    "security": {
+      "title": "Change password",
+      "description": "Changing your password signs you out everywhere else.",
+      "current": "Current password",
+      "new": "New password",
+      "hint": "At least 10 characters, with a letter and a number.",
+      "confirm": "Confirm new password",
+      "submit": "Update password",
+      "changed": "Password changed.",
+      "changedOthers": "Password changed. {count, plural, one {# other device was} other {# other devices were}} signed out.",
+      "protectedTitle": "How your account is protected",
+      "passwordChanged": "Password last changed",
+      "lastSignIn": "Last sign-in",
+      "thisSession": "This session",
+      "tip": "After several failed sign-in attempts, sign-in is paused for a few minutes. Review what happened on your account in your <activity>activity</activity> and end unknown sessions under <devices>devices</devices>."
+    },
+    "sessions": {
+      "title": "Where you’re signed in",
+      "description": "If you don’t recognise a device, sign it out and change your password.",
+      "signOutAll": "Sign out all other devices",
+      "empty": "No active sessions",
+      "emptyBody": "Sign in again to see devices here.",
+      "unknownDevice": "Unknown device",
+      "thisDevice": "This device",
+      "thisDeviceLower": "This device",
+      "activeSince": "Active {active}, signed in {signedIn}",
+      "signOut": "Sign out",
+      "signedOutOne": "Device signed out.",
+      "signedOutMany": "{count, plural, one {# device} other {# devices}} signed out.",
+      "confirmOneTitle": "Sign out this device?",
+      "confirmOneBody": "{device} will be signed out right away and will need to sign in again.",
+      "signOutDevice": "Sign out device",
+      "confirmAllTitle": "Sign out all other devices?",
+      "confirmAllBody": "{count, plural, one {# other device} other {# other devices}} will be signed out. You will stay signed in here.",
+      "signOutOthers": "Sign out other devices"
+    },
+    "profile": {
+      "avatarTitle": "Profile picture",
+      "avatarDescription": "Only you can see your picture. JPEG, PNG or WebP, up to 2 MB.",
+      "avatarChoose": "Choose a profile picture",
+      "avatarChange": "Change picture",
+      "avatarUpload": "Upload picture",
+      "avatarType": "Use a JPEG, PNG or WebP image.",
+      "avatarSize": "Choose an image under 2 MB.",
+      "avatarUpdated": "Profile picture updated.",
+      "avatarRemoved": "Profile picture removed.",
+      "remove": "Remove",
+      "personalTitle": "Personal information",
+      "fullName": "Full name",
+      "saveChanges": "Save changes",
+      "saved": "Profile saved.",
+      "languageTitle": "Language",
+      "languageDescription": "Used for the website, your dashboard and your notifications, on every device you sign in on.",
+      "languageSaved": "Language changed to {language}.",
+      "emailTitle": "Email address",
+      "emailDescription": "Used to sign in and to contact you about your account.",
+      "change": "Change",
+      "notVerified": "Not verified",
+      "newEmail": "New email address",
+      "currentPassword": "Current password",
+      "confirmHint": "We ask for it to confirm it’s you.",
+      "updateEmail": "Update email",
+      "emailUpdated": "Email address updated.",
+      "phoneTitle": "Phone number",
+      "phoneDescription": "Used to sign in and, later, to verify your payments.",
+      "newPhone": "New phone number",
+      "updatePhone": "Update phone number",
+      "phoneUpdated": "Phone number updated.",
+      "accountTitle": "Account",
+      "status": "Status",
+      "active": "Active",
+      "memberSince": "Member since",
+      "accountType": "Account type",
+      "customer": "Customer"
+    },
+    "auctions": {
+      "title": "Auctions",
+      "description": "Auctions you have registered for, and what to do next in each.",
+      "showMine": "Show my auctions",
+      "browse": "Browse auctions",
+      "empty": "You have not joined an auction yet",
+      "emptyBody": "Pick a lot, pay its registration fee through Telebirr and bid once you are approved.",
+      "nextPayment": "Payment: {status}",
+      "nextPay": "Pay the registration fee",
+      "nextLive": "Bidding is live",
+      "nextWon": "You won — pay for your item",
+      "nextEnded": "Auction ended",
+      "nextReady": "Ready to bid"
+    },
+    "payments": {
+      "title": "Payments",
+      "description": "Telebirr transfers you have submitted and where each one is in verification.",
+      "empty": "No payments yet",
+      "emptyBody": "When you pay a registration fee through Telebirr and submit the transaction number, it appears here.",
+      "fromPhone": "{amount} from {phone}",
+      "infoNeeded": "Information needed:",
+      "reply": "Reply",
+      "notVerified": "Not verified: {note}",
+      "refundStatus": "Refund: {status}",
+      "replyTitle": "Reply to the finance team",
+      "theirQuestion": "Their question",
+      "yourAnswer": "Your answer",
+      "correctDetails": "Correct any details below (leave blank to keep them)",
+      "transactionNumber": "Transaction number",
+      "senderPhone": "Sender phone",
+      "amount": "Amount (ETB)",
+      "sendReply": "Send reply",
+      "replySent": "Thanks. Your payment is back in the verification queue."
+    },
+    "refunds": {
+      "title": "Refunds",
+      "description": "Refunds are transferred to you by hand through Telebirr after two people approve them.",
+      "requestTitle": "Request a refund",
+      "requestDescription": "To protect you, repeat the details of the original Telebirr payment.",
+      "empty": "No refunds",
+      "emptyBody": "If an auction misses its goal, your fee is refunded automatically and you can follow it here.",
+      "summary": "Original payment <mono>{reference}</mono> · to {phone} · requested {date}",
+      "sent": "Sent on {date} · Telebirr reference <mono>{reference}</mono>",
+      "whichPayment": "Which payment?",
+      "choosePayment": "Choose a verified payment",
+      "originalReference": "Original transaction number",
+      "paidFrom": "Phone you paid from",
+      "sendTo": "Send the refund to (Telebirr number)",
+      "reason": "Reason",
+      "reasonHint": "At least 10 characters.",
+      "process": "Refunds are reviewed and approved by different people, then sent by hand through Telebirr. You will be notified at each step.",
+      "submit": "Request refund",
+      "requested": "Refund requested. We will review it and keep you updated."
+    }
+  },
+  "room": {
+    "notFound": "Auction not found.",
+    "back": "My auctions",
+    "participation": "Your participation",
+    "youAre": "You are Bidder {number} in this auction",
+    "history": "Bidding history",
+    "updates": "Updates every few seconds",
+    "report": "Report a problem with bidding",
+    "infoTitle": "Our finance team needs more information",
+    "infoReply": "Reply on the payments page",
+    "verified": "Verified by our finance team.",
+    "checking": "A finance officer is checking this transfer against Mella’s Telebirr statement, usually within a few working hours. You will get a notification as soon as it is verified.",
+    "registered": "You are registered.",
+    "registeredBid": "You are registered and can bid when bidding opens.",
+    "withdrawn": "Registration withdrawn.",
+    "staff": "Staff accounts cannot take part in auctions.",
+    "free": "Entry to this auction is free.",
+    "freeReview": "Our team will confirm your eligibility.",
+    "freeBid": "You can bid as soon as bidding opens.",
+    "join": "Join this auction",
+    "payIntro": "Pay the {fee} registration fee through Telebirr, then submit the transaction number below. That registers you —",
+    "payIntroReview": "our team then confirms your eligibility.",
+    "payIntroBid": "once our finance team verifies the transfer, you can bid.",
+    "registerAndPay": "Register and submit payment",
+    "closed": "Registration for this auction is closed.",
+    "rejectedPayment": "We could not verify transaction {reference}: {note}. You can submit a different transfer.",
+    "checkDetails": "please check the details",
+    "withdraw": "Withdraw my registration",
+    "feeVerified": "Your fee is verified. Our registration team is confirming your bidding eligibility.",
+    "notApproved": "Your registration was not approved. Your verified fee will be refunded.",
+    "notApprovedNote": "Your registration was not approved: {note}. Your verified fee will be refunded.",
+    "refunded": "Your registration fee was refunded.",
+    "won": "You won with {amount}",
+    "ended": "This auction has ended.",
+    "lost": "Another bidder won. Thank you for taking part.",
+    "approved": "You are approved. Bidding opens {when}, once the registration goal is met.",
+    "paused": "Bidding is paused. It will resume shortly.",
+    "closing": "Bidding has closed. Results are being confirmed.",
+    "cancelled": "This auction was cancelled. Your fee will be refunded.",
+    "steps": {
+      "label": "Your progress",
+      "pay": "Register & pay",
+      "verification": "Verification",
+      "eligibility": "Eligibility",
+      "bid": "Bid"
+    },
+    "bid": {
+      "atLeast": "Bid at least {amount}.",
+      "placed": "Bid of {amount} placed.",
+      "leading": "You have the highest bid ({amount})",
+      "outbid": "You have been outbid. Your best bid: {amount}",
+      "yourBid": "Your bid (ETB)",
+      "hint": "Minimum {min} · increments of {inc}",
+      "review": "Review bid",
+      "confirmTitle": "Confirm your bid",
+      "youAreBidding": "You are bidding",
+      "binding": "on “{title}”. Bids are binding and cannot be withdrawn. If you win, you pay this amount through Telebirr.",
+      "place": "Place bid"
+    },
+    "dispute": {
+      "title": "Report a bidding problem",
+      "description": "Tell us what happened. A support officer will investigate and reply.",
+      "subject": "Subject",
+      "what": "What happened?",
+      "hint": "At least 20 characters. Include times and amounts if you can.",
+      "send": "Send report",
+      "sent": "Thank you. Our support team will review this."
+    },
+    "telebirr": {
+      "title": "Pay through Telebirr",
+      "amount": "Amount to send",
+      "number": "Official Mella number",
+      "copy": "Copy the Telebirr number",
+      "copied": "Copied.",
+      "accountName": "Account name",
+      "notConfigured": "The official payment number has not been published yet. Please wait before paying.",
+      "pin": "Mella staff will never ask for your PIN. Questions? Call {phone}."
+    },
+    "paymentForm": {
+      "reference": "Telebirr transaction number",
+      "referencePlaceholder": "e.g. CHK1A2B3C4",
+      "senderPhone": "Phone number you paid from",
+      "amount": "Amount sent (ETB)",
+      "date": "Date and time of the transfer",
+      "note": "Note for our finance team",
+      "disclaimer": "Submitting this form does not confirm your payment. A person checks every transfer against Mella’s Telebirr statement. Each transaction number can only be used once.",
+      "submit": "Submit for verification",
+      "submitted": "Payment submitted. Our finance team will verify it."
+    },
+    "verifyFirst": "<b>Verify your email to join.</b> We use it to reach you if you win. Please don’t pay the fee until this is done.",
+    "youAreNamed": "You are bidding as @{username}. Others see only part of your name."
+  },
+  "activity": {
+    "REGISTERED": "Account created",
+    "LOGIN_SUCCEEDED": "Signed in",
+    "LOGIN_FAILED": "Failed sign-in attempt",
+    "LOGOUT": "Signed out",
+    "TOKEN_REUSE_DETECTED": "A device was signed out for safety",
+    "PASSWORD_CHANGED": "Password changed",
+    "EMAIL_CHANGED": "Email address changed",
+    "PHONE_CHANGED": "Phone number changed",
+    "TELEGRAM_CHANGED": "Telegram username updated",
+    "PROFILE_UPDATED": "Profile updated",
+    "AVATAR_UPDATED": "Profile picture updated",
+    "AVATAR_REMOVED": "Profile picture removed",
+    "SESSION_REVOKED": "A device was signed out",
+    "OTHER_SESSIONS_REVOKED": "Other devices were signed out",
+    "ACCOUNT_LOCKED": "Sign-in paused after failed attempts",
+    "AUCTION_REGISTERED": "Registered for an auction",
+    "AUCTION_REGISTRATION_WITHDRAWN": "Withdrew from an auction",
+    "PAYMENT_SUBMITTED": "Submitted a Telebirr payment",
+    "PAYMENT_UPDATED": "Updated payment details",
+    "BID_PLACED": "Placed a bid",
+    "REFUND_REQUESTED": "Requested a refund",
+    "DISPUTE_OPENED": "Reported a bidding problem"
+  },
+  "market": {
+    "browse": "Browse auctions",
+    "all": "All auctions",
+    "updating": "Updating…",
+    "none": "No auctions to show",
+    "count": "{count, plural, one {# auction} other {# auctions}}",
+    "countMatch": "{count, plural, one {# auction} other {# auctions}} match",
+    "clearFilters": "Clear filters",
+    "search": "Search auctions",
+    "searchPlaceholder": "Search phones, laptops, furniture…",
+    "clearSearch": "Clear search",
+    "sort": "Sort auctions",
+    "status": "Auction status",
+    "filterByCategory": "Filter by category",
+    "allCategories": "All categories",
+    "phases": {
+      "active": "All open",
+      "live": "Live now",
+      "upcoming": "Opening soon",
+      "ended": "Ended"
+    },
+    "sorts": {
+      "recommended": "Recommended",
+      "ending_soon": "Ending soonest",
+      "newest": "Newest",
+      "price_low": "Price: low to high",
+      "price_high": "Price: high to low",
+      "most_bids": "Most bids"
+    },
+    "empty": {
+      "active": "No auctions are open right now",
+      "live": "Nothing is live right now",
+      "upcoming": "No auctions are opening soon",
+      "ended": "No finished auctions yet"
+    },
+    "noMatch": "Nothing matches “{query}”",
+    "tryAnother": "Try another search, category or status.",
+    "announced": "New auctions are announced here first, with their fee, goal and dates.",
+    "showAll": "Show all open auctions",
+    "loadMore": "Load more auctions",
+    "showing": "Showing {shown} of {total}",
+    "auction": "Auction",
+    "bids": "{count, plural, one {# bid} other {# bids}}",
+    "entryFee": "Entry fee <b>{amount}</b>",
+    "freeEntry": "Free entry",
+    "now": "now",
+    "price": {
+      "sold": "Sold for",
+      "final": "Final bid",
+      "current": "Current bid",
+      "starting": "Starting bid"
+    },
+    "clock": {
+      "ends": "Ends in",
+      "opens": "Opens in"
+    },
+    "pill": {
+      "LIVE": "Live",
+      "PUBLISHED": "Opening soon",
+      "PAUSED": "Paused",
+      "CLOSED": "Closed",
+      "COMPLETED": "Sold"
+    }
+  },
+  "hero": {
+    "liveNow": "Live now",
+    "openForRegistration": "Open for registration",
+    "checked": "Every Telebirr payment checked by a person",
+    "eyebrow": "Ethiopia’s online auction house",
+    "slogan": "Bid. Win. <em>Enjoy.</em>",
+    "lead": "Real items, open bidding and a clear finish. Register for a lot, pay the fee through Telebirr, and bid once our team has checked your payment.",
+    "browse": "Browse auctions",
+    "create": "Create an account",
+    "featured": "Featured auctions",
+    "slide": "{n} of {total}: {title}",
+    "openingSoon": "Opening soon",
+    "bidNow": "Bid now",
+    "register": "Register to bid",
+    "browseAll": "Browse all auctions",
+    "choose": "Choose a featured auction",
+    "show": "Show {title}",
+    "previous": "Previous featured auction",
+    "next": "Next featured auction"
+  },
+  "share": {
+    "button": "Share",
+    "text": "{title} on Mella",
+    "copied": "Link copied. Paste it anywhere to share this auction.",
+    "copyFailed": "Could not copy the link. Copy it from the address bar instead."
+  },
+  "telegram": {
+    "addToHome": "Add Mella to your home screen",
+    "welcome": "Welcome to Mella, {name}!",
+    "noAccount": "There’s no Mella account for this Telegram yet. Create one in about a minute: your name is filled in from Telegram, and you’ll sign in here with one tap from then on.",
+    "create": "Create my Mella account",
+    "haveAccount": "<b>Already have an account?</b> Sign in below with your email or phone, and we’ll offer to link this Telegram.",
+    "continue": "Continue as {name} with Telegram",
+    "or": "or",
+    "linkRegion": "Link Telegram",
+    "linkTitle": "Link this Telegram account?",
+    "linkTitleNamed": "Link this Telegram account (@{username})?",
+    "linkBody": "Next time you open Mella in Telegram, you can sign in with one tap. Telegram confirms it’s you; we never see your Telegram password or messages.",
+    "link": "Link Telegram",
+    "notNow": "Not now",
+    "dismiss": "Dismiss",
+    "linkedOneTap": "Telegram linked. Next time, sign in here with one tap.",
+    "linkedDone": "Telegram linked.",
+    "cardDescription": "Sign in from the Mella Mini App with one tap. Telegram confirms who you are; we never see your Telegram password or messages.",
+    "linked": "Linked",
+    "linkedAs": "Linked as @{username}",
+    "bidName": "People see part of this name next to your bids, never all of it.",
+    "confirmUnlink": "Yes, unlink",
+    "cancel": "Cancel",
+    "unlink": "Unlink",
+    "unlinked": "Telegram unlinked.",
+    "alerts": "Send me alerts on Telegram",
+    "alertsBody": "New auctions, when you’re outbid, when bidding opens or is about to close, and news about your payments and refunds. Nothing arriving? Open @{bot} and press Start.",
+    "alertsOn": "Telegram alerts are on.",
+    "alertsOff": "Telegram alerts are off.",
+    "inTelegram": "You’re in Telegram. Link it to this Mella account?",
+    "inTelegramNamed": "You’re in Telegram as @{username}. Link it to this Mella account?",
+    "linkThis": "Link this Telegram",
+    "notLinked": "Not linked. Open Mella in Telegram, sign in, and tap <b>Link Telegram</b>.",
+    "open": "Open Mella in Telegram"
+  }
+}

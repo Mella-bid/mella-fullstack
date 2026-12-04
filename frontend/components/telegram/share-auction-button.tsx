@@ -1,6 +1,7 @@
 'use client';
 
 import { Share2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useToast } from '@/hooks/use-toast';
 import { auctionStartParam, miniAppLink, telegramShareUrl } from '@/lib/telegram';
 import { haptic, telegramWebApp } from '@/lib/telegram-runtime';
@@ -13,10 +14,11 @@ import { cn } from '@/lib/utils';
  * - In a browser: the phone's share menu where available, otherwise the web link is copied.
  */
 export function ShareAuctionButton({ id, title, className }: { id: string; title: string; className?: string }) {
+  const t = useTranslations('share');
   const toast = useToast();
 
   async function share() {
-    const text = `${title} on Mella`;
+    const text = t('text', { title });
     const tg = telegramWebApp();
     if (tg?.openTelegramLink) {
       haptic.tap();
@@ -30,9 +32,9 @@ export function ShareAuctionButton({ id, title, className }: { id: string; title
     }
     try {
       await navigator.clipboard.writeText(url);
-      toast.success('Link copied. Paste it anywhere to share this auction.');
+      toast.success(t('copied'));
     } catch {
-      toast.error('Could not copy the link. Copy it from the address bar instead.');
+      toast.error(t('copyFailed'));
     }
   }
 
@@ -42,7 +44,7 @@ export function ShareAuctionButton({ id, title, className }: { id: string; title
       onClick={share}
       className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-blue-700 hover:bg-blue-50', className)}
     >
-      <Share2 className="size-4" aria-hidden />Share
+      <Share2 className="size-4" aria-hidden />{t('button')}
     </button>
   );
 }

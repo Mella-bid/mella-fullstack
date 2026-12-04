@@ -296,7 +296,7 @@ function BidsPanel({ a, onChange }: { a: AdminAuction; onChange: () => void }) {
           columns={[
             { key: 'seq', header: '#', cell: (b) => <span className="tabular font-bold">{b.sequence}</span> },
             { key: 'amount', header: 'Amount', cell: (b) => <span className={b.void ? 'tabular line-through text-ink-muted' : 'tabular font-bold'}>{etb(b.amount)}{b.id === a.currentBidId && !b.void && <span className="ml-2 rounded-full bg-leaf-50 px-2 text-xs text-leaf-700">leading</span>}</span> },
-            { key: 'bidder', header: 'Bidder', cell: (b) => <span><b>Bidder {b.registration.bidderNumber}</b><span className="block text-xs text-ink-muted">{b.user.fullName} · {b.user.phone}</span></span> },
+            { key: 'bidder', header: 'Bidder', cell: (b) => <span><b>Bidder {b.registration.bidderNumber}</b><span className="block text-xs text-ink-muted">{b.user.telegramUsername ? `@${b.user.telegramUsername} · ` : ''}{b.user.fullName} · {b.user.phone}</span></span> },
             { key: 'time', header: 'Time', hideOnMobile: true, cell: (b) => <span className="text-xs tabular">{new Date(b.createdAt).toLocaleString('en-GB')}</span> },
             { key: 'void', header: '', cell: (b) => b.void ? <span className="text-xs text-coral-700">Voided: {b.void.reason}</span>
               : can('bids.void') && ['LIVE', 'PAUSED', 'CLOSED'].includes(a.status) ? <Button size="sm" variant="dangerOutline" onClick={(e) => { e.stopPropagation(); setVoiding(b.id); }}>Request void</Button> : null },

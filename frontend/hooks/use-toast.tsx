@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-leaf-500" aria-hidden />
               : <CircleAlert className="mt-0.5 size-5 shrink-0 text-coral-500" aria-hidden />}
             <p className="flex-1 text-sm font-medium text-indigo-ink">{t.message}</p>
-            <button type="button" onClick={() => dismiss(t.id)} className="rounded-md p-1 text-ink-muted hover:bg-paper" aria-label="Dismiss message">
+            <button type="button" onClick={() => dismiss(t.id)} className="rounded-md p-1 text-ink-muted hover:bg-paper" aria-label={document.documentElement.lang === 'am' ? 'መልእክቱን ዝጋ' : 'Dismiss message'}>
               <X className="size-4" aria-hidden />
             </button>
           </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -9,11 +9,15 @@ import { Button } from '@/components/ui/button';
 import { Checkbox, Field, PasswordField } from '@/components/ui/field';
 import { FormAlert } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
+import { Link } from '@/i18n/navigation';
+import { syncAccountLanguage } from '@/lib/account-language';
 import { applyApiErrors, errorMessage } from '@/lib/forms';
 import { safeNext } from '@/lib/utils';
 import { loginSchema, type LoginValues } from '@/lib/validation';
 
 export function LoginForm() {
+  const t = useTranslations('auth.login');
+  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const { login, status } = useAuth();
@@ -31,8 +35,8 @@ export function LoginForm() {
   async function onSubmit(values: LoginValues) {
     setFormError(null);
     try {
-      await login(values);
-      router.replace(next);
+      const user = await login(values);
+      router.replace(syncAccountLanguage(user, locale, next));
     } catch (e) {
       if (!applyApiErrors(e, setError)) setFormError(errorMessage(e));
     }
@@ -40,18 +44,18 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-      {params.get('reset') && <p role="status" className="rounded-xl bg-leaf-50 px-4 py-3 text-sm font-medium text-leaf-700">Your password is changed. Sign in with the new one.</p>}
-      {params.get('registered') && <p role="status" className="rounded-xl bg-leaf-50 px-4 py-3 text-sm font-medium text-leaf-700">Your account is ready. Sign in to continue.</p>}
+      {params.get('reset') && <p role="status" className="rounded-xl bg-leaf-50 px-4 py-3 text-sm font-medium text-leaf-700">{t('reset')}</p>}
+      {params.get('registered') && <p role="status" className="rounded-xl bg-leaf-50 px-4 py-3 text-sm font-medium text-leaf-700">{t('registered')}</p>}
       {formError && <FormAlert>{formError}</FormAlert>}
-      <Field label="Email, phone or Telegram username" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" error={errors.identifier?.message} {...register('identifier')} />
-      <PasswordField label="Password" autoComplete="current-password" error={errors.password?.message} {...register('password')} />
+      <Field label={t('identifier')} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" error={errors.identifier?.message} {...register('identifier')} />
+      <PasswordField label={t('password')} autoComplete="current-password" error={errors.password?.message} {...register('password')} />
       <div className="flex items-center justify-between gap-4">
-        <Checkbox label="Keep me signed in on this device" {...register('rememberMe')} />
-        <Link href="/forgot-password" className="shrink-0 text-sm font-semibold text-blue-700 underline underline-offset-2">Forgot password?</Link>
+        <Checkbox label={t('remember')} {...register('rememberMe')} />
+        <Link href="/forgot-password" className="shrink-0 text-sm font-semibold text-blue-700 underline underline-offset-2">{t('forgot')}</Link>
       </div>
-      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>Sign in</Button>
+      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>{t('submit')}</Button>
       <p className="text-center text-sm text-ink-muted">
-        Having trouble? Failed attempts pause sign-in for a few minutes. <Link href="/#faq" className="font-semibold text-blue-700 underline underline-offset-2">Read the FAQ</Link>
+        {t.rich('trouble', { link: (c) => <Link href="/#faq" className="font-semibold text-blue-700 underline underline-offset-2">{c}</Link> })}
       </p>
     </form>
   );

@@ -37,6 +37,19 @@ describe('Profile, sessions & notifications (e2e)', () => {
       const res = await agent.patch('/api/v1/profile').send({ telegramUsername: '@Mella_Fan' }).expect(200);
       expect(res.body.user).toMatchObject({ telegramUsername: null, telegramLinked: false });
     });
+
+    it('keeps the language on the account and shows notifications in the language asked for', async () => {
+      const { agent } = await registerAndSignIn(t, { preferredLanguage: 'am' });
+      expect((await agent.get('/api/v1/profile').expect(200)).body.user.preferredLanguage).toBe('am');
+      await agent.patch('/api/v1/profile').send({ preferredLanguage: 'fr' }).expect(400);
+      expect((await agent.patch('/api/v1/profile').send({ preferredLanguage: 'en' }).expect(200)).body.user.preferredLanguage).toBe('en');
+
+      const am = await agent.get('/api/v1/notifications?lang=am').expect(200);
+      expect(am.body.items[0].title).toBe('እንኳን ወደ መላ በደህና መጡ');
+      expect(am.body.items[0]).not.toHaveProperty('messageKey');
+      const en = await agent.get('/api/v1/notifications').expect(200);
+      expect(en.body.items[0].title).toBe('Welcome to Mella');
+    });
   });
 
   describe('sensitive changes require the current password', () => {

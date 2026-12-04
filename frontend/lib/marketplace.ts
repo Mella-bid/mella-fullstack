@@ -5,23 +5,12 @@
  */
 import type { Money, PublicAuction } from '@/types/admin';
 
-export const MARKET_PHASES = [
-  { value: 'active', label: 'All open' },
-  { value: 'live', label: 'Live now' },
-  { value: 'upcoming', label: 'Opening soon' },
-  { value: 'ended', label: 'Ended' },
-] as const;
-export type MarketPhase = (typeof MARKET_PHASES)[number]['value'];
+// Phases, sorts, prices and clocks are named by key; their text is in messages/*.json under "market".
+export const MARKET_PHASES = ['active', 'live', 'upcoming', 'ended'] as const;
+export type MarketPhase = (typeof MARKET_PHASES)[number];
 
-export const MARKET_SORTS = [
-  { value: 'recommended', label: 'Recommended' },
-  { value: 'ending_soon', label: 'Ending soonest' },
-  { value: 'newest', label: 'Newest' },
-  { value: 'price_low', label: 'Price: low to high' },
-  { value: 'price_high', label: 'Price: high to low' },
-  { value: 'most_bids', label: 'Most bids' },
-] as const;
-export type MarketSort = (typeof MARKET_SORTS)[number]['value'];
+export const MARKET_SORTS = ['recommended', 'ending_soon', 'newest', 'price_low', 'price_high', 'most_bids'] as const;
+export type MarketSort = (typeof MARKET_SORTS)[number];
 
 export const MARKET_PAGE_SIZE = 12;
 
@@ -29,8 +18,8 @@ export interface MarketQuery { phase: MarketPhase; sort: MarketSort; q: string; 
 export const DEFAULT_MARKET_QUERY: MarketQuery = { phase: 'active', sort: 'recommended', q: '', category: '' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isPhase = (v: unknown): v is MarketPhase => MARKET_PHASES.some((p) => p.value === v);
-const isSort = (v: unknown): v is MarketSort => MARKET_SORTS.some((s) => s.value === v);
+const isPhase = (v: unknown): v is MarketPhase => (MARKET_PHASES as readonly unknown[]).includes(v);
+const isSort = (v: unknown): v is MarketSort => (MARKET_SORTS as readonly unknown[]).includes(v);
 
 type Params = URLSearchParams | Record<string, string | string[] | undefined>;
 const read = (p: Params, k: string) => {
@@ -67,11 +56,11 @@ export function marketApiQuery(m: MarketQuery, page: number, limit = MARKET_PAGE
 }
 
 /** The price a card leads with, and what it means. */
-export function priceOf(a: Pick<PublicAuction, 'status' | 'currentBidAmount' | 'startingBid' | 'winningAmount'>): { label: string; amount: Money } {
-  if (a.status === 'COMPLETED' && a.winningAmount) return { label: 'Sold for', amount: a.winningAmount };
-  if (a.status === 'CLOSED' && a.currentBidAmount) return { label: 'Final bid', amount: a.currentBidAmount };
-  if (a.currentBidAmount) return { label: 'Current bid', amount: a.currentBidAmount };
-  return { label: 'Starting bid', amount: a.startingBid };
+export function priceOf(a: Pick<PublicAuction, 'status' | 'currentBidAmount' | 'startingBid' | 'winningAmount'>): { label: 'sold' | 'final' | 'current' | 'starting'; amount: Money } {
+  if (a.status === 'COMPLETED' && a.winningAmount) return { label: 'sold', amount: a.winningAmount };
+  if (a.status === 'CLOSED' && a.currentBidAmount) return { label: 'final', amount: a.currentBidAmount };
+  if (a.currentBidAmount) return { label: 'current', amount: a.currentBidAmount };
+  return { label: 'starting', amount: a.startingBid };
 }
 
 /**
@@ -79,9 +68,9 @@ export function priceOf(a: Pick<PublicAuction, 'status' | 'currentBidAmount' | '
  * None either when the opening time has passed but bidding has not opened (it waits for the
  * registration goal): a countdown stuck at zero would be misleading.
  */
-export function countdownOf(a: Pick<PublicAuction, 'status' | 'startsAt' | 'endsAt'>, now = Date.now()): { label: string; to: string } | null {
-  if (a.status === 'LIVE') return { label: 'Ends in', to: a.endsAt };
-  if (a.status === 'PUBLISHED' && new Date(a.startsAt).getTime() > now) return { label: 'Opens in', to: a.startsAt };
+export function countdownOf(a: Pick<PublicAuction, 'status' | 'startsAt' | 'endsAt'>, now = Date.now()): { label: 'ends' | 'opens'; to: string } | null {
+  if (a.status === 'LIVE') return { label: 'ends', to: a.endsAt };
+  if (a.status === 'PUBLISHED' && new Date(a.startsAt).getTime() > now) return { label: 'opens', to: a.startsAt };
   return null;
 }
 

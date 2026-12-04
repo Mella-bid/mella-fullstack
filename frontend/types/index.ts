@@ -20,6 +20,8 @@ export interface User {
   mustChangePassword?: boolean;
   /** Holds a staff, admin or super admin role (opens the admin workspace). */
   isStaff?: boolean;
+  /** Language the person chose (en or am); null until they pick one. */
+  preferredLanguage?: string | null;
 }
 
 export interface SessionInfo {

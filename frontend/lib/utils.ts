@@ -37,7 +37,10 @@ export function timeAgo(iso: string, now = Date.now()): string {
 /** Only allow same-site, in-app redirect targets (prevents open redirects via ?next=). */
 export function safeNext(next: string | null | undefined, fallback = '/dashboard'): string {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.includes('\\')) return fallback;
-  return next.startsWith('/dashboard') || next.startsWith('/admin') || next.startsWith('/auctions') ? next : fallback;
+  // Public pages may carry a language prefix (/am/auctions/…).
+  const path = next.replace(/^\/am(?=\/)/, '');
+  if (path.startsWith('/dashboard') || path.startsWith('/admin')) return path; // these areas have no language prefix
+  return path.startsWith('/auctions') ? next : fallback;
 }
 
 export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? 'support@mella.example';
