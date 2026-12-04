@@ -1,12 +1,13 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Field, PasswordField } from '@/components/ui/field';
 import { FormAlert } from '@/components/ui/primitives';
+import { useRouter } from '@/i18n/navigation';
 import { applyApiErrors, errorMessage } from '@/lib/forms';
 import { TELEGRAM_BOT } from '@/lib/telegram';
 import { SUPPORT_EMAIL } from '@/lib/utils';
@@ -25,6 +26,8 @@ export function ForgotPasswordForm() {
 }
 
 function RequestStep({ onSent }: { onSent: (identifier: string) => void }) {
+  const t = useTranslations('auth.forgot');
+  const tl = useTranslations('auth.login');
   const [formError, setFormError] = useState<string | null>(null);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<ForgotValues>({
     resolver: zodResolver(forgotSchema), defaultValues: { identifier: '' },
@@ -39,14 +42,16 @@ function RequestStep({ onSent }: { onSent: (identifier: string) => void }) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       {formError && <FormAlert>{formError}</FormAlert>}
-      <Field label="Email or phone number" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" error={errors.identifier?.message} {...register('identifier')} />
-      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>Send code</Button>
-      <p className="text-sm text-ink-muted">Can’t use either? <a href={`mailto:${SUPPORT_EMAIL}`} className={link}>Contact support</a>. Mella staff: ask your administrator to reset your password.</p>
+      <Field label={tl('identifier')} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" error={errors.identifier?.message} {...register('identifier')} />
+      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>{t('send')}</Button>
+      <p className="text-sm text-ink-muted">{t.rich('help', { link: (c) => <a href={`mailto:${SUPPORT_EMAIL}`} className={link}>{c}</a> })}</p>
     </form>
   );
 }
 
 function ResetStep({ identifier, onBack }: { identifier: string; onBack: () => void }) {
+  const t = useTranslations('auth.forgot');
+  const tr = useTranslations('auth.register');
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [wait, setWait] = useState(RESEND_SECONDS);
@@ -56,8 +61,8 @@ function ResetStep({ identifier, onBack }: { identifier: string; onBack: () => v
 
   useEffect(() => {
     if (wait <= 0) return;
-    const t = setTimeout(() => setWait((w) => w - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(timer);
   }, [wait]);
 
   async function resend() {
@@ -75,18 +80,18 @@ function ResetStep({ identifier, onBack }: { identifier: string; onBack: () => v
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        If <strong className="break-all">{identifier}</strong> has a Mella account, a code is on its way to its linked Telegram or email. It works for 10 minutes.
+        {t.rich('sent', { identifier, b: (c) => <strong className="break-all">{c}</strong> })}
       </p>
       {formError && <FormAlert>{formError}</FormAlert>}
-      <Field label="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} error={errors.code?.message} {...register('code')} />
-      <PasswordField label="New password" autoComplete="new-password" hint="At least 10 characters, with a letter and a number." error={errors.newPassword?.message} {...register('newPassword')} />
-      <PasswordField label="Confirm new password" autoComplete="new-password" error={errors.confirmPassword?.message} {...register('confirmPassword')} />
-      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>Change password</Button>
+      <Field label={t('code')} inputMode="numeric" autoComplete="one-time-code" maxLength={6} error={errors.code?.message} {...register('code')} />
+      <PasswordField label={t('newPassword')} autoComplete="new-password" hint={tr('passwordHint')} error={errors.newPassword?.message} {...register('newPassword')} />
+      <PasswordField label={t('confirm')} autoComplete="new-password" error={errors.confirmPassword?.message} {...register('confirmPassword')} />
+      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>{t('submit')}</Button>
       <div className="space-y-2 text-sm text-ink-muted">
-        <p>No code? Check your spam folder. For Telegram, open <a href={`https://t.me/${TELEGRAM_BOT}`} target="_blank" rel="noopener noreferrer" className={link}>@{TELEGRAM_BOT}</a>, press <strong>Start</strong>, then send a new code. You can ask for up to 5 a day.</p>
+        <p>{t.rich('noCode', { bot: (c) => <a href={`https://t.me/${TELEGRAM_BOT}`} target="_blank" rel="noopener noreferrer" className={link}>{c}</a>, b: (c) => <strong>{c}</strong> })}</p>
         <p className="flex flex-wrap gap-x-5 gap-y-2">
-          <button type="button" onClick={resend} disabled={wait > 0} className="font-semibold text-blue-700 underline underline-offset-2 disabled:text-ink-muted disabled:no-underline">{wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}</button>
-          <button type="button" onClick={onBack} className={link}>Use another email or phone</button>
+          <button type="button" onClick={resend} disabled={wait > 0} className="font-semibold text-blue-700 underline underline-offset-2 disabled:text-ink-muted disabled:no-underline">{wait > 0 ? t('resendIn', { seconds: wait }) : t('resend')}</button>
+          <button type="button" onClick={onBack} className={link}>{t('another')}</button>
         </p>
       </div>
     </form>

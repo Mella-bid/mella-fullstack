@@ -1,17 +1,21 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { forwardRef, useId, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { useErrorText } from '@/hooks/use-error-text';
 import { cn } from '@/lib/utils';
 
 const control =
   'block w-full rounded-[0.7rem] border bg-white px-3.5 text-[0.97rem] text-indigo-ink placeholder:text-ink-muted/70 transition-colors focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15 disabled:bg-paper disabled:text-ink-muted';
 
-function Shell({ id, label, error, hint, optional, children }: { id: string; label: string; error?: string; hint?: ReactNode; optional?: boolean; children: ReactNode }) {
+function Shell({ id, label, error: rawError, hint, optional, children }: { id: string; label: string; error?: string; hint?: ReactNode; optional?: boolean; children: ReactNode }) {
+  const t = useTranslations('common');
+  const error = useErrorText()(rawError);
   return (
     <div className="w-full">
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="text-sm font-semibold text-indigo-ink">{label}</label>
-        {optional && <span className="text-xs text-ink-muted">Optional</span>}
+        {optional && <span className="text-xs text-ink-muted">{t('optional')}</span>}
       </div>
       {children}
       {hint && !error && <p id={`${id}-hint`} className="mt-1.5 text-[0.82rem] text-ink-muted">{hint}</p>}

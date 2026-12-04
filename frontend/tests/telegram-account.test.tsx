@@ -17,7 +17,7 @@ vi.mock('@/services/auth', () => ({ authService: { telegramSignIn: (...a: unknow
 const linkTelegram = vi.fn();
 const unlinkTelegram = vi.fn();
 const setTelegramAlerts = vi.fn();
-vi.mock('@/services/profile', () => ({ profileService: { linkTelegram: (...a: unknown[]) => linkTelegram(...a), unlinkTelegram: () => unlinkTelegram(), setTelegramAlerts: (on: boolean) => setTelegramAlerts(on) } }));
+vi.mock('@/services/profile', () => ({ profileService: { update: () => Promise.resolve(), linkTelegram: (...a: unknown[]) => linkTelegram(...a), unlinkTelegram: () => unlinkTelegram(), setTelegramAlerts: (on: boolean) => setTelegramAlerts(on) } }));
 
 import { ContinueWithTelegram, TelegramCard, TelegramLinkBanner } from '@/components/telegram/telegram-account';
 import { RegisterForm } from '@/components/auth/register-form';

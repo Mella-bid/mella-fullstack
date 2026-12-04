@@ -7,6 +7,8 @@ import { makeUser } from './helpers';
 const setUser = vi.fn();
 let user = makeUser();
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user, setUser }) }));
+// The language card refreshes the page after saving the account language.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }), usePathname: () => '/dashboard/settings/profile' }));
 vi.mock('@/services/profile', () => ({
   profileService: {
     update: vi.fn(), changeEmail: vi.fn(), changePhone: vi.fn(), changePassword: vi.fn(), uploadAvatar: vi.fn(), removeAvatar: vi.fn(),

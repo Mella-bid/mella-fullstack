@@ -211,10 +211,14 @@ describe('Financial workflows (e2e)', () => {
     expect(a.bidCount).toBe(2);
     expect(a.currentBidAmount?.toString()).toBe('3100');
 
-    // Public history is anonymous.
+    // Public history never shows who the bidders are, only a partly hidden Telegram username if they linked one.
     const pub = await t.agent().get(`/api/v1/auctions/${auctionId}/bids`).expect(200);
     expect(pub.body[0].bidder).toMatch(/^Bidder \d+$/);
     expect(JSON.stringify(pub.body)).not.toContain(alice.payload.email);
+    await t.prisma.user.update({ where: { id: alice.user.id }, data: { telegramId: '900', telegramUsername: 'alice_bids' } });
+    const named = await t.agent().get(`/api/v1/auctions/${auctionId}/bids`).expect(200);
+    expect(named.body.map((b: { bidder: string }) => b.bidder)).toContain('@ali•••ds');
+    expect(JSON.stringify(named.body)).not.toContain('alice_bids');
 
     // Bids are immutable.
     const first = await t.prisma.bid.findFirstOrThrow({ where: { auctionId }, orderBy: { sequence: 'asc' } });

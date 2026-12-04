@@ -251,7 +251,7 @@ DRAFT ─publish─► PUBLISHED ─open (goal met, at/after opening time)─►
 - **No self-outbidding.** You cannot outbid yourself.
 - **Concurrency.** Each bid runs in a transaction holding a `SELECT … FOR UPDATE` lock on the auction row, so concurrent bids are serialised. Each bid gets a gap-free per-auction sequence number. The e2e tests race two equal bids and expect exactly one to succeed.
 - **Immutable history.** A trigger blocks UPDATE and DELETE on bids. A correction is a `BidVoid` record created through a four-eyes approval.
-- **Public history.** Bid histories are anonymised: bidders appear as "Bidder N", their per-auction registration number.
+- **Public history.** Bidders appear by their linked Telegram username, partly hidden ("@abe•••in"), or as "Bidder N" without one. Bidders see their own name in full; staff see every full username.
 - **Disputes.** Registered customers can raise disputes. Support claims, investigates and resolves them, and the customer is notified.
 
 ---
@@ -345,7 +345,7 @@ Everything is under `/api/v1`. Admin routes need a staff account and the listed 
 **Public**
 
 - `GET auctions?phase=upcoming|live|ended`
-- `GET auctions/:id`, `GET auctions/:id/bids` (anonymised), `GET auctions/:id/images/:imageId`, `GET auctions/categories`
+- `GET auctions/:id`, `GET auctions/:id/bids` (names partly hidden), `GET auctions/:id/images/:imageId`, `GET auctions/categories`
 - `GET payments/instructions`
 
 **Customer**

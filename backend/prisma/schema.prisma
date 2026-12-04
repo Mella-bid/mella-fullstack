@@ -67,6 +67,8 @@ model User {
   telegramLinkedAt    DateTime?
   /// Send auction, payment and refund news to the linked Telegram account.
   telegramAlerts      Boolean    @default(true)
+  /// Language for the app and for messages Mella sends ("en" or "am"). Null until one is chosen.
+  preferredLanguage   String?    @db.VarChar(5)
   passwordHash        String
   fullName            String
   status              UserStatus @default(ACTIVE)
@@ -356,19 +358,22 @@ model RefreshToken {
 // ---------- Notifications & activity ----------
 
 model Notification {
-  id          String           @id @default(uuid()) @db.Uuid
-  userId      String           @db.Uuid
-  type        NotificationType @default(SYSTEM)
-  title       String
-  body        String
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  type          NotificationType @default(SYSTEM)
+  title         String
+  body          String
+  /// Message key and values (src/notifications/messages.ts); title and body hold the English text.
+  messageKey    String?
+  messageParams Json?
   /// The auction it is about, for a direct link.
-  auctionId   String?          @db.Uuid
-  readAt      DateTime?
+  auctionId     String?          @db.Uuid
+  readAt        DateTime?
   /// Telegram shows it as a photo card of the auction.
-  auctionCard Boolean          @default(false)
+  auctionCard   Boolean          @default(false)
   /// When it was passed on to Telegram.
-  pushedAt    DateTime?
-  createdAt   DateTime         @default(now())
+  pushedAt      DateTime?
+  createdAt     DateTime         @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

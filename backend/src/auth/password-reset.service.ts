@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ActivityService } from '../activity/activity.service';
 import { RequestContext } from '../common/utils/request-context';
+import { toLanguage } from '../common/validators';
 import { PrismaService } from '../database/prisma.service';
+import { notice } from '../notifications/messages';
 import { NotificationsService } from '../notifications/notifications.service';
 import { UsersService } from '../users/users.service';
 import { hashPassword } from './auth.service';
@@ -48,10 +50,20 @@ export class PasswordResetService {
     const issued = await this.codes.issue(user.id, 'PASSWORD_RESET', { telegramId, email });
     if (!issued) return;
     const { id, code } = issued;
-    const footer = `It works for ${CODE_MINUTES} minutes. Mella staff will never ask for it. If you did not request this, ignore this message: your password has not changed.`;
+    const lang = toLanguage(user.preferredLanguage);
+    const text = {
+      en: {
+        intro: 'Your Mella password reset code is', copy: 'Copy code', subject: 'Reset your Mella password',
+        footer: `It works for ${CODE_MINUTES} minutes. Mella staff will never ask for it. If you did not request this, ignore this message: your password has not changed.`,
+      },
+      am: {
+        intro: 'የመላ የይለፍ ቃል መቀየሪያ ኮድዎ፦', copy: 'ኮዱን ቅዳ', subject: 'የመላ የይለፍ ቃልዎን ይቀይሩ',
+        footer: `ኮዱ ለ${CODE_MINUTES} ደቂቃዎች ይሠራል። የመላ ሠራተኞች ይህን ኮድ በፍጹም አይጠይቁዎትም። እርስዎ ካልጠየቁት መልእክቱን ችላ ይበሉት፤ የይለፍ ቃልዎ አልተቀየረም።`,
+      },
+    }[lang];
     const sent = await Promise.all([
-      telegramId ? this.bot.send(telegramId, `Your Mella password reset code is <code>${code}</code>\n\n${footer}`, { label: 'Copy code', copy: code }) : false,
-      email ? this.email.sendCode(email, 'Reset your Mella password', code, footer) : false,
+      telegramId ? this.bot.send(telegramId, `${text.intro} <code>${code}</code>\n\n${text.footer}`, { label: text.copy, copy: code }) : false,
+      email ? this.email.sendCode(email, text.subject, code, text.footer, lang) : false,
     ]);
     // Not delivered anywhere (for example the bot may not write to them yet): do not make them wait to try again.
     if (!sent.some(Boolean)) await this.codes.discard(id);
@@ -83,7 +95,7 @@ export class PasswordResetService {
     });
     if (!done) throw invalid();
     await this.activity.log(user.id, 'PASSWORD_CHANGED', ctx, { via: 'reset_code' });
-    await this.notifications.create(user.id, 'SECURITY', 'Password reset', 'Your password was reset with a one-time code, and all devices were signed out.');
+    await this.notifications.create(user.id, 'SECURITY', notice('account.passwordReset'));
     return { ok: true };
   }
 }

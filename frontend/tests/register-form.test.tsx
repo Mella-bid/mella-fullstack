@@ -49,7 +49,7 @@ describe('RegisterForm', () => {
     await userEvent.click(screen.getByLabelText(/I accept the/));
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
-    expect(register.mock.calls[0][0]).toMatchObject({ fullName: 'Muluken Bekele', email: 'muluken@example.com', acceptTerms: true });
+    expect(register.mock.calls[0][0]).toMatchObject({ fullName: 'Muluken Bekele', email: 'muluken@example.com', acceptTerms: true, preferredLanguage: 'en' });
     expect(replace).toHaveBeenCalledWith('/dashboard');
   });
 

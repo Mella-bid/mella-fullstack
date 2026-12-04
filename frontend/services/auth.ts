@@ -7,7 +7,7 @@ export const authService = {
   me: () => api<{ user: User }>('/auth/me').then((r) => r.user),
   login: (v: LoginValues) => api<{ user: User }>('/auth/login', { method: 'POST', body: v }).then((r) => r.user),
   /** `telegram`: signing up inside the Mini App (the account is linked at once; a shared phone is verified). */
-  register: (v: RegisterValues, telegram?: { initData: string; contact?: string }) =>
+  register: (v: RegisterValues & { preferredLanguage?: string }, telegram?: { initData: string; contact?: string }) =>
     api<{ user: User }>('/auth/register', {
       method: 'POST',
       body: { ...v, phone: normalizePhone(v.phone), ...(telegram ? { telegramInitData: telegram.initData, telegramContact: telegram.contact } : {}) },

@@ -6,6 +6,7 @@ import {
   classifyLink, isRootPath, isTelegramLaunch, parentRoot, startParamPath, stripTelegramHash,
   TELEGRAM_SCRIPT, TELEGRAM_SESSION_KEY, type TelegramWebApp,
 } from '@/lib/telegram';
+import { stripLocale } from '@/i18n/routing';
 import { TELEGRAM_READY_EVENT } from '@/lib/telegram-runtime';
 
 const BRAND_NAVY = '#0c0f2e';
@@ -37,7 +38,7 @@ function loadTelegram(): Promise<TelegramWebApp | null> {
  */
 export function TelegramMiniApp() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = stripLocale(usePathname()); // "/am/auctions" is the same page as "/auctions"
   const [webApp, setWebApp] = useState<TelegramWebApp | null>(null);
   const depth = useRef(0); // pages opened inside this Mini App session, so "back" never leaves it
   const popped = useRef(false);

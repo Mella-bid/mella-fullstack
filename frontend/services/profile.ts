@@ -6,8 +6,8 @@ type UserResponse = { user: User };
 
 export const profileService = {
   get: () => api<UserResponse>('/profile').then((r) => r.user),
-  update: (v: { fullName: string }) =>
-    api<UserResponse>('/profile', { method: 'PATCH', body: { fullName: v.fullName.trim() } }).then((r) => r.user),
+  update: (v: { fullName?: string; preferredLanguage?: string }) =>
+    api<UserResponse>('/profile', { method: 'PATCH', body: { ...v, fullName: v.fullName?.trim() } }).then((r) => r.user),
   /** Links the Telegram account the Mini App runs in (Telegram signs `initData`; the API checks it). */
   linkTelegram: (initData: string) => api<UserResponse>('/profile/telegram', { method: 'POST', body: { initData } }).then((r) => r.user),
   setTelegramAlerts: (telegramAlerts: boolean) => api<UserResponse>('/profile', { method: 'PATCH', body: { telegramAlerts } }).then((r) => r.user),

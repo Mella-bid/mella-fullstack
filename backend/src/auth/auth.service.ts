@@ -14,6 +14,7 @@ import { RequestContext } from '../common/utils/request-context';
 import { toPublicUser } from '../users/user.mapper';
 import { ROLES } from '../database/rbac';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { notice } from '../notifications/messages';
 import { telegramContactOrThrow, telegramIdentityOrThrow } from './telegram-init-data';
 
 // OWASP-recommended argon2id parameters (19 MiB, 2 iterations, 1 lane).
@@ -69,6 +70,7 @@ export class AuthService {
           fullName: dto.fullName,
           email: dto.email,
           phone: dto.phone,
+          preferredLanguage: dto.preferredLanguage ?? null,
           passwordHash: await hashPassword(dto.password),
           termsAcceptedAt: new Date(),
           ...(tg ? { telegramId: tg.id, telegramUsername: tg.username, telegramLinkedAt: new Date() } : {}),
@@ -88,10 +90,7 @@ export class AuthService {
 
     await this.activity.log(user.id, 'REGISTERED', ctx, tg ? { via: 'telegram', phoneVerified } : undefined);
     if (tg) await this.activity.log(user.id, 'TELEGRAM_CHANGED', ctx, { action: 'linked', telegramUsername: tg.username });
-    await this.notifications.create(
-      user.id, 'WELCOME', 'Welcome to Mella',
-      'Your account is ready. Complete your profile and add a photo so we can recognise you.',
-    );
+    await this.notifications.create(user.id, 'WELCOME', notice('account.welcome'));
     const { session, refreshToken } = await this.sessions.create(user.id, ctx, false);
     return { user: toPublicUser(user), session, refreshToken, accessToken: await this.issueAccessToken(user.id, session.id) };
   }
@@ -129,10 +128,7 @@ export class AuthService {
       await this.activity.log(user.id, 'LOGIN_FAILED', ctx);
       if (lock) {
         await this.activity.log(user.id, 'ACCOUNT_LOCKED', ctx);
-        await this.notifications.create(
-          user.id, 'SECURITY', 'Sign-in temporarily blocked',
-          `There were ${this.config.loginMaxAttempts} failed sign-in attempts. Sign-in is paused for ${this.config.loginLockMinutes} minutes.`,
-        );
+        await this.notifications.create(user.id, 'SECURITY', notice('account.locked', { attempts: this.config.loginMaxAttempts, minutes: this.config.loginLockMinutes }));
       }
       throw rejected();
     }

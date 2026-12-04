@@ -1,8 +1,9 @@
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import {
   IsEmailAddress, IsPhoneNumber, IsStrongPassword,
-  MatchesField, NormalizeEmail, NormalizePhone, TrimString,
+  MatchesField, NormalizeEmail, NormalizePhone, SUPPORTED_LANGUAGES, TrimString,
 } from '../../common/validators';
+import type { Language } from '../../common/validators';
 
 export class UpdateProfileDto {
   @IsOptional() @TrimString() @IsString() @Length(2, 80, { message: 'Enter your full name (2–80 characters).' })
@@ -11,6 +12,9 @@ export class UpdateProfileDto {
 
   /** Send auction, payment and refund news to the linked Telegram account. */
   @IsOptional() @IsBoolean() telegramAlerts?: boolean;
+
+  /** Language for the app and for messages Mella sends. */
+  @IsOptional() @IsIn(SUPPORTED_LANGUAGES, { message: 'Choose a supported language.' }) preferredLanguage?: Language;
 
   /** Ignored: Telegram is linked only through the Mini App (signed by Telegram). Accepted so older clients keep working. */
   @IsOptional() @IsString() @MaxLength(64) telegramUsername?: string;

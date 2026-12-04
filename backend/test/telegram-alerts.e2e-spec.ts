@@ -85,6 +85,12 @@ describe('Telegram alerts (e2e)', () => {
     expect(photo).toMatch(new RegExp(`^https://mella.example/api/v1/auctions/${id}/images/`));
     await t.agent().get(new URL(photo).pathname).expect(200); // Telegram fetches it without signing in
 
+    await t.prisma.user.update({ where: { id: c.user.id }, data: { preferredLanguage: 'am' } });
+    await auction('Blue bike');
+    expect(await tick()).toBe(1);
+    expect(send.mock.calls[1][1]).toContain('የመነሻ ዋጋ');
+    expect(send.mock.calls[1][2].label).toBe('ለመጫረት ይመዝገቡ');
+
     const second = await auction('Cancelled at once');
     await t.prisma.auction.update({ where: { id: second.id }, data: { status: 'CANCELLED' } });
     expect(await tick()).toBe(0);

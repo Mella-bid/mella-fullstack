@@ -5,6 +5,7 @@ import { generateOpaqueToken, sha256 } from '../common/utils/crypto';
 import { describeDevice, RequestContext } from '../common/utils/request-context';
 import { ActivityService } from '../activity/activity.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { notice } from '../notifications/messages';
 
 /** A token reused this soon after rotation is treated as a multi-tab race, not theft. */
 const REUSE_GRACE_MS = 10_000;
@@ -69,10 +70,7 @@ export class SessionsService {
       if (now.getTime() - token.usedAt.getTime() > REUSE_GRACE_MS) {
         await this.revoke(session.id, 'token_reuse');
         await this.activity.log(session.userId, 'TOKEN_REUSE_DETECTED', ctx, { sessionId: session.id });
-        await this.notifications.create(
-          session.userId, 'SECURITY', 'A signed-in device was removed',
-          'We detected an old sign-in token being reused, so we signed that device out for your safety. If this was not you, change your password.',
-        );
+        await this.notifications.create(session.userId, 'SECURITY', notice('account.tokenReuse'));
       }
       throw invalid();
     }

@@ -1,11 +1,35 @@
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/primitives';
+import { useDateFormat } from '@/hooks/use-date-format';
 import { statusInfo } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-export function StatusBadge({ status, context, className }: { status: string; context?: 'payment' | 'refund' | 'approval' | 'task'; className?: string }) {
+type StatusContext = 'payment' | 'refund' | 'approval' | 'task';
+
+/** Status wording in the reader's language: context-specific first ("APPROVED" reads "Verified" for a payment). */
+export function useStatusLabel() {
+  const t = useTranslations('status');
+  return (status: string, context?: StatusContext) => {
+    const key = context && t.has(`context.${context}.${status}` as never) ? `context.${context}.${status}` : status;
+    return t.has(key as never) ? t(key as never) : statusInfo(status, context).label;
+  };
+}
+
+/** Labels for small enums (payment category, condition, priority…) under status.<group>.<VALUE>. */
+export function useEnumLabel() {
+  const t = useTranslations('status');
+  return (group: 'paymentCategory' | 'priority' | 'level' | 'outcome', value: string | null | undefined) => {
+    if (!value) return '';
+    const key = `${group}.${value}`;
+    return t.has(key as never) ? t(key as never) : value.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+  };
+}
+
+export function StatusBadge({ status, context, className }: { status: string; context?: StatusContext; className?: string }) {
+  const label = useStatusLabel();
   const s = statusInfo(status, context);
-  return <Badge tone={s.tone} className={className}><span className="size-1.5 rounded-full bg-current" aria-hidden />{s.label}</Badge>;
+  return <Badge tone={s.tone} className={className}><span className="size-1.5 rounded-full bg-current" aria-hidden />{label(status, context)}</Badge>;
 }
 
 /** Numeric tile for dashboards. */
@@ -42,10 +66,20 @@ export function Timeline({ items }: { items: { id: string; title: string; note?:
         <li key={e.id} className="relative">
           <span aria-hidden className={cn('absolute -left-[1.72rem] top-1 size-3 rounded-full ring-4 ring-white', e.tone === 'good' ? 'bg-leaf-500' : e.tone === 'bad' ? 'bg-coral-500' : 'bg-blue-600')} />
           <p className="text-sm font-bold">{e.title}</p>
-          <p className="text-xs text-ink-muted">{e.who ? `${e.who} · ` : ''}{new Date(e.when).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+          <TimelineWhen who={e.who} when={e.when} />
           {e.note && <p className="mt-1 whitespace-pre-line rounded-lg bg-paper px-3 py-2 text-sm text-ink-soft">{e.note}</p>}
         </li>
       ))}
     </ol>
   );
+}
+
+function TimelineWhen({ who, when }: { who?: string | null; when: string }) {
+  return <p className="text-xs text-ink-muted">{who ? `${who} · ` : ''}<LocalDateTime iso={when} /></p>;
+}
+
+/** Date and time in the reader's language (see hooks/use-date-format.ts). */
+function LocalDateTime({ iso }: { iso: string }) {
+  const fmt = useDateFormat();
+  return <>{fmt.dateTime(iso)}</>;
 }

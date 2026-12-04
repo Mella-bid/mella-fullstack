@@ -1,11 +1,13 @@
 'use client';
 
 import { Gavel, Search } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Pagination } from '@/components/dashboard/pagination';
 import { Tabs } from '@/components/ui/form-controls';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/primitives';
 import { useFetch } from '@/hooks/use-fetch';
+import { localizePath } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 import { auctionsService } from '@/services/auctions';
 import { AuctionCard } from './auction-card';
@@ -15,6 +17,8 @@ const LIMIT = 12;
 
 /** Public catalogue. `basePath` decides where a card leads (public page or the signed-in auction room). */
 export function AuctionCatalogue({ basePath = '/auctions', initialCategory }: { basePath?: string; initialCategory?: string }) {
+  const t = useTranslations('auctions');
+  const locale = useLocale();
   const [phase, setPhase] = useState<Phase>('upcoming');
   const [categoryId, setCategoryId] = useState(initialCategory ?? '');
   const categories = useFetch(() => auctionsService.categories().catch(() => []));
@@ -33,16 +37,16 @@ export function AuctionCatalogue({ basePath = '/auctions', initialCategory }: { 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <Tabs label="Auction phase" value={phase} onChange={(v) => { setPhase(v); setPage(1); }} tabs={[{ value: 'upcoming', label: 'Open for registration' }, { value: 'live', label: 'Live now' }, { value: 'ended', label: 'Ended' }]} />
+        <Tabs label={t('phaseLabel')} value={phase} onChange={(v) => { setPhase(v); setPage(1); }} tabs={(['upcoming', 'live', 'ended'] as const).map((p) => ({ value: p, label: t(`phases.${p}`) }))} />
         <form onSubmit={(e) => { e.preventDefault(); setQuery(q.trim()); setPage(1); }} className="relative w-full sm:w-72" role="search">
-          <label htmlFor="auction-search" className="sr-only">Search auctions</label>
+          <label htmlFor="auction-search" className="sr-only">{t('search')}</label>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />
-          <input id="auction-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search auctions" className="h-10 w-full rounded-[0.7rem] border border-line-strong bg-white pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" />
+          <input id="auction-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('search')} className="h-10 w-full rounded-[0.7rem] border border-line-strong bg-white pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" />
         </form>
       </div>
       {!!categories.data?.length && (
-        <div className="no-scrollbar -mx-5 mt-5 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by category">
-          {[{ id: '', name: 'All categories' }, ...categories.data].map((c) => (
+        <div className="no-scrollbar -mx-5 mt-5 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t('filterByCategory')}>
+          {[{ id: '', name: t('allCategories') }, ...categories.data].map((c) => (
             <button key={c.id || 'all'} type="button" aria-pressed={categoryId === c.id} onClick={() => chooseCategory(c.id)}
               className={cn('shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors', categoryId === c.id ? 'border-indigo-ink bg-indigo-ink text-white' : 'border-line-strong bg-white text-ink-soft hover:border-indigo-ink hover:text-indigo-ink')}>
               {c.name}
@@ -56,13 +60,13 @@ export function AuctionCatalogue({ basePath = '/auctions', initialCategory }: { 
         ) : error && !data ? <ErrorState message={error} onRetry={reload} />
           : data && data.items.length === 0 ? (
             <div className="rounded-[1.1rem] border border-line bg-white">
-              <EmptyState icon={<Gavel className="size-7" aria-hidden />} title={phase === 'live' ? 'Nothing is live right now' : phase === 'ended' ? 'No finished auctions yet' : 'No auctions are open yet'}>
-                New auctions are announced here first. Each one shows its fee, goal and dates before you register.
+              <EmptyState icon={<Gavel className="size-7" aria-hidden />} title={t(phase === 'live' ? 'emptyLive' : phase === 'ended' ? 'emptyEnded' : 'emptyUpcoming')}>
+                {t('emptyBody')}
               </EmptyState>
             </div>
           ) : (
             <>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{data?.items.map((a) => <AuctionCard key={a.id} a={a} href={`${basePath}/${a.id}`} />)}</div>
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{data?.items.map((a) => <AuctionCard key={a.id} a={a} href={localizePath(`${basePath}/${a.id}`, locale)} />)}</div>
               {data && <div className="mt-6 overflow-hidden rounded-xl border border-line bg-white"><Pagination page={page} limit={LIMIT} total={data.total} onPage={setPage} /></div>}
             </>
           )}

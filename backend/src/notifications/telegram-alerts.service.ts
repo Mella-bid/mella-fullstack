@@ -2,8 +2,10 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdo
 import { Notification, Prisma } from '@prisma/client';
 import { BotButton, TelegramBotService } from '../auth/telegram-bot.service';
 import { CloudinaryImageStore, IMAGE_STORAGE, ImageStorage } from '../common/storage/image-storage';
+import { toLanguage, type Language } from '../common/validators';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { PrismaService } from '../database/prisma.service';
+import { noticeText } from './messages';
 
 const TICK_MS = 3_000;
 /** Telegram allows about 30 messages a second; this stays well below it. */
@@ -17,8 +19,21 @@ export const WANTS_TELEGRAM_ALERTS = {
 } satisfies Prisma.UserWhereInput;
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
-const when = (d: Date) => d.toLocaleString('en-GB', { timeZone: 'Africa/Addis_Ababa', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+const when = (d: Date, lang: Language) => d.toLocaleString(lang === 'am' ? 'am-ET' : 'en-GB', { timeZone: 'Africa/Addis_Ababa', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const TEXT = {
+  en: {
+    payment: 'See payment', refund: 'See refund', auction: 'Open auction', app: 'Open Mella', register: 'Register to bid',
+    startingBid: 'Starting bid', entryFee: 'Entry fee', free: 'Free', etb: 'ETB', opens: 'Bidding opens',
+    registration: 'Registration is open', until: (d: string) => `Registration is open until ${d}`,
+  },
+  am: {
+    payment: 'ክፍያውን ይመልከቱ', refund: 'ተመላሹን ይመልከቱ', auction: 'ጨረታውን ይክፈቱ', app: 'መላን ይክፈቱ', register: 'ለመጫረት ይመዝገቡ',
+    startingBid: 'የመነሻ ዋጋ', entryFee: 'የመግቢያ ክፍያ', free: 'ነፃ', etb: 'ብር', opens: 'ጨረታው የሚከፈተው',
+    registration: 'ምዝገባ ተከፍቷል', until: (d: string) => `ምዝገባ እስከ ${d} ክፍት ነው`,
+  },
+};
 
 /**
  * Passes customers' auction, payment and refund notifications on to their Telegram. It reads saved
@@ -43,11 +58,12 @@ export class TelegramAlertsService implements OnApplicationBootstrap, OnApplicat
     if (this.timer) clearInterval(this.timer);
   }
 
-  private button(n: Notification): BotButton | undefined {
-    const [label, path] = n.type === 'PAYMENT' ? ['See payment', '/dashboard/payments']
-      : n.type === 'REFUND' ? ['See refund', '/dashboard/refunds']
-      : n.auctionId ? ['Open auction', `/dashboard/auctions/${n.auctionId}`]
-      : ['Open Mella', '/dashboard/notifications'];
+  private button(n: Notification, lang: Language): BotButton | undefined {
+    const t = TEXT[lang];
+    const [label, path] = n.type === 'PAYMENT' ? [t.payment, '/dashboard/payments']
+      : n.type === 'REFUND' ? [t.refund, '/dashboard/refunds']
+      : n.auctionId ? [t.auction, `/dashboard/auctions/${n.auctionId}`]
+      : [t.app, '/dashboard/notifications'];
     return this.openButton(label, path);
   }
 
@@ -57,24 +73,25 @@ export class TelegramAlertsService implements OnApplicationBootstrap, OnApplicat
   }
 
   /** A newly published auction: photo, description, prices and a button to register. Null once registration is over. */
-  private async card(auctionId: string) {
+  private async card(auctionId: string, lang: Language) {
+    const t = TEXT[lang];
     const a = await this.prisma.auction.findUnique({ where: { id: auctionId }, include: { images: { orderBy: { sortOrder: 'asc' }, take: 1 } } });
     const now = new Date();
     if (!a || a.status !== 'PUBLISHED' || (a.registrationClosesAt && a.registrationClosesAt <= now)) return null;
-    const etb = (n: Prisma.Decimal) => `${n.toNumber().toLocaleString('en-US')} ETB`;
+    const etb = (n: Prisma.Decimal) => `${n.toNumber().toLocaleString('en-US')} ${t.etb}`;
     const text = [
       `<b>${escape(clip(a.title, 150))}</b>`,
       escape(clip(a.summary, 400)), '',
-      `💰 Starting bid: <b>${etb(a.startingBid)}</b>`,
-      `🎟 Entry fee: <b>${a.registrationFee.isZero() ? 'Free' : etb(a.registrationFee)}</b>`,
-      `🗓 Bidding opens: ${when(a.startsAt)}`,
-      `✅ Registration is open${a.registrationClosesAt ? ` until ${when(a.registrationClosesAt)}` : ''}`,
+      `💰 ${t.startingBid}: <b>${etb(a.startingBid)}</b>`,
+      `🎟 ${t.entryFee}: <b>${a.registrationFee.isZero() ? t.free : etb(a.registrationFee)}</b>`,
+      `🗓 ${t.opens}: ${when(a.startsAt, lang)}`,
+      `✅ ${a.registrationClosesAt ? t.until(when(a.registrationClosesAt, lang)) : t.registration}`,
     ].join('\n');
     const img = a.images[0];
     const photo = !img ? undefined
       : img.storage === 'cloudinary' ? (this.storage.get('cloudinary') && CloudinaryImageStore.signedUrl(img.file, 'jpg'))
       : this.bot.siteUrl(`/api/v1/auctions/${a.id}/images/${img.id}`);
-    return { text, button: this.openButton('Register to bid', `/dashboard/auctions/${a.id}`), photo };
+    return { text, button: this.openButton(t.register, `/dashboard/auctions/${a.id}`), photo };
   }
 
   async tick(): Promise<number> {
@@ -86,16 +103,18 @@ export class TelegramAlertsService implements OnApplicationBootstrap, OnApplicat
           pushedAt: null, createdAt: { gt: new Date(Date.now() - MAX_AGE_MS) }, type: { in: ['AUCTION', 'PAYMENT', 'REFUND'] },
           user: WANTS_TELEGRAM_ALERTS,
         },
-        orderBy: { createdAt: 'desc' }, take: BATCH, include: { user: { select: { telegramId: true } } },
+        orderBy: { createdAt: 'desc' }, take: BATCH, include: { user: { select: { telegramId: true, preferredLanguage: true } } },
       });
       const sent = await Promise.all(due.map(async (n) => {
         const claimed = await this.prisma.notification.updateMany({ where: { id: n.id, pushedAt: null }, data: { pushedAt: new Date() } });
         if (claimed.count === 0) return false;
+        const lang = toLanguage(n.user.preferredLanguage);
         if (n.auctionCard && n.auctionId) {
-          const card = await this.card(n.auctionId);
+          const card = await this.card(n.auctionId, lang);
           return card ? this.bot.send(n.user.telegramId!, card.text, card.button, card.photo) : false;
         }
-        return this.bot.send(n.user.telegramId!, `<b>${escape(n.title)}</b>\n${escape(clip(n.body, 900))}`, this.button(n));
+        const { title, body } = noticeText(n, lang);
+        return this.bot.send(n.user.telegramId!, `<b>${escape(title)}</b>\n${escape(clip(body, 900))}`, this.button(n, lang));
       }));
       return sent.filter(Boolean).length;
     } finally {

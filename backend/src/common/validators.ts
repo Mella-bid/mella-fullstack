@@ -2,6 +2,12 @@ import { registerDecorator, ValidationArguments, ValidationOptions } from 'class
 import { Transform } from 'class-transformer';
 import { EMAIL_RE, PHONE_RE, TELEGRAM_RE, normalizeEmail, normalizePhone, normalizeTelegram } from './utils/normalize';
 
+/** Languages the product is offered in. Keep in step with the frontend's i18n/routing.ts. */
+export const SUPPORTED_LANGUAGES = ['en', 'am'] as const;
+export type Language = (typeof SUPPORTED_LANGUAGES)[number];
+/** A saved language, or English. */
+export const toLanguage = (v: unknown): Language => ((SUPPORTED_LANGUAGES as readonly unknown[]).includes(v) ? (v as Language) : 'en');
+
 export const TrimString = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 export const NormalizeEmail = () => Transform(({ value }) => (typeof value === 'string' ? normalizeEmail(value) : value));
 export const NormalizePhone = () => Transform(({ value }) => (typeof value === 'string' ? normalizePhone(value) : value));

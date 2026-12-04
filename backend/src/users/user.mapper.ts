@@ -24,6 +24,7 @@ export interface PublicUser {
   passwordChangedAt: Date;
   mustChangePassword: boolean;
   isStaff: boolean;
+  preferredLanguage: string | null;
 }
 
 /** The ONLY shape of a user that may leave the API. Never includes passwordHash. */
@@ -46,5 +47,6 @@ export function toPublicUser(u: UserWithRelations): PublicUser {
     passwordChangedAt: u.passwordChangedAt,
     mustChangePassword: u.mustChangePassword,
     isStaff: u.roles.some((r) => r.role.level !== 'CUSTOMER'),
+    preferredLanguage: u.preferredLanguage,
   };
 }

@@ -1,7 +1,9 @@
 'use client';
 
 import { Eye, EyeOff } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useErrorText } from '@/hooks/use-error-text';
 import { cn } from '@/lib/utils';
 
 interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -16,8 +18,10 @@ const inputBase =
   'block h-11 w-full rounded-[0.7rem] border bg-white px-3.5 text-[0.97rem] text-indigo-ink placeholder:text-ink-muted/70 transition-colors focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15 disabled:bg-paper disabled:text-ink-muted';
 
 export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
-  { label, error, hint, trailing, optional, className, id, ...rest }, ref,
+  { label, error: rawError, hint, trailing, optional, className, id, ...rest }, ref,
 ) {
+  const t = useTranslations('common');
+  const error = useErrorText()(rawError);
   const autoId = useId();
   const inputId = id ?? autoId;
   const hintId = `${inputId}-hint`;
@@ -28,7 +32,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
     <div className="w-full">
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <label htmlFor={inputId} className="text-sm font-semibold text-indigo-ink">{label}</label>
-        {optional && <span className="text-xs text-ink-muted">Optional</span>}
+        {optional && <span className="text-xs text-ink-muted">{t('optional')}</span>}
       </div>
       <div className="relative">
         <input
@@ -48,6 +52,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
 });
 
 export const PasswordField = forwardRef<HTMLInputElement, Omit<FieldProps, 'type' | 'trailing'>>(function PasswordField(props, ref) {
+  const t = useTranslations('common');
   const [visible, setVisible] = useState(false);
   return (
     <Field
@@ -59,7 +64,7 @@ export const PasswordField = forwardRef<HTMLInputElement, Omit<FieldProps, 'type
           type="button"
           onClick={() => setVisible((v) => !v)}
           className="rounded-md p-2 text-ink-muted hover:bg-paper hover:text-indigo-ink"
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={t(visible ? 'hidePassword' : 'showPassword')}
           aria-pressed={visible}
         >
           {visible ? <EyeOff className="size-[1.1rem]" aria-hidden /> : <Eye className="size-[1.1rem]" aria-hidden />}
@@ -74,7 +79,8 @@ interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'typ
   error?: string;
 }
 
-export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox({ label, error, className, id, ...rest }, ref) {
+export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox({ label, error: rawError, className, id, ...rest }, ref) {
+  const error = useErrorText()(rawError);
   const autoId = useId();
   const inputId = id ?? autoId;
   return (

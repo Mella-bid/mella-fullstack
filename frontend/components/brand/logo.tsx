@@ -1,4 +1,7 @@
-import Link from 'next/link';
+import NextLink from 'next/link';
+import { useTranslations } from 'next-intl';
+import { Link as LocaleLink } from '@/i18n/navigation';
+import { isUnprefixedPath } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 
 /** Registration-ticket mark: a notched ticket holding a hand-drawn "m". The notch is the brand motif. */
@@ -18,12 +21,15 @@ export function LogoMark({ className }: { className?: string }) {
 interface LogoProps { href?: string; className?: string; tone?: 'dark' | 'light'; showTagline?: boolean }
 
 export function Logo({ href = '/', className, tone = 'dark', showTagline = false }: LogoProps) {
+  const t = useTranslations('common');
+  // Dashboard and admin URLs carry no language prefix; public pages do.
+  const Link = isUnprefixedPath(href) ? NextLink : LocaleLink;
   return (
-    <Link href={href} className={cn('inline-flex items-center gap-2.5 rounded-lg', className)} aria-label="Mella home">
+    <Link href={href} className={cn('inline-flex items-center gap-2.5 rounded-lg', className)} aria-label={t('logoLabel')}>
       <LogoMark />
       <span className="flex flex-col leading-none">
         <span className={cn('display-wide font-display text-[1.65rem] font-extrabold tracking-tight', tone === 'dark' ? 'text-indigo-ink' : 'text-white')}>mella</span>
-        {showTagline && <span className={cn('mt-1 text-[0.7rem] font-medium', tone === 'dark' ? 'text-ink-muted' : 'text-blue-200')}>Bid. Win. Enjoy.</span>}
+        {showTagline && <span className={cn('mt-1 text-[0.7rem] font-medium', tone === 'dark' ? 'text-ink-muted' : 'text-blue-200')}>{t('tagline')}</span>}
       </span>
     </Link>
   );

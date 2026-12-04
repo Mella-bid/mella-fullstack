@@ -1,37 +1,40 @@
 'use client';
 
 import { ArrowUpRight, Bell, ChevronDown, CreditCard, Gavel, LayoutDashboard, LogOut, Menu, Settings, ShieldHalf, X } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import NextLink from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Logo } from '@/components/brand/logo';
+import { LanguageSwitcher } from '@/components/i18n/language-switcher';
 import { Avatar } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
+import { Link, usePathname } from '@/i18n/navigation';
 import { cn, firstName } from '@/lib/utils';
 import type { User } from '@/types';
 
 const LINKS = [
-  { href: '/', label: 'Home' },
-  { href: '/auctions', label: 'Auctions' },
-  { href: '/auctions?phase=live', label: 'Live now' },
-  { href: '/#how', label: 'How it works' },
-  { href: '/#about', label: 'About' },
-];
+  { href: '/', label: 'home' },
+  { href: '/auctions', label: 'auctions' },
+  { href: '/auctions?phase=live', label: 'liveNow' },
+  { href: '/#how', label: 'how' },
+  { href: '/#about', label: 'about' },
+] as const;
 
 /** Where a signed-in person can go from the account menu. Staff also get the admin workspace. */
 function accountLinks(user: User) {
   return [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/dashboard/auctions', label: 'My auctions', icon: Gavel },
-    { href: '/dashboard/payments', label: 'Payments', icon: CreditCard },
-    { href: '/dashboard/notifications', label: 'Notifications', icon: Bell },
-    { href: '/dashboard/settings/profile', label: 'Settings', icon: Settings },
-    ...(user.isStaff ? [{ href: '/admin', label: 'Admin workspace', icon: ShieldHalf }] : []),
-  ];
+    { href: '/dashboard', label: 'dashboard', icon: LayoutDashboard },
+    { href: '/dashboard/auctions', label: 'myAuctions', icon: Gavel },
+    { href: '/dashboard/payments', label: 'payments', icon: CreditCard },
+    { href: '/dashboard/notifications', label: 'notifications', icon: Bell },
+    { href: '/dashboard/settings/profile', label: 'settings', icon: Settings },
+    ...(user.isStaff ? [{ href: '/admin', label: 'admin', icon: ShieldHalf }] as const : []),
+  ] as const;
 }
 
 /** Account menu (desktop): avatar button with a dropdown. Escape or a click outside closes it. */
 function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+  const t = useTranslations('nav');
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -55,24 +58,24 @@ function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void })
         <Avatar name={user.fullName} src={user.avatarUrl} size={32} />
         <span className="max-w-[8rem] truncate text-[0.95rem] font-semibold">{firstName(user.fullName)}</span>
         <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden />
-        <span className="sr-only">Account menu</span>
+        <span className="sr-only">{t('accountMenu')}</span>
       </button>
       {open && (
-        <div id="account-menu" role="menu" aria-label="Account" className="absolute right-0 top-[calc(100%+0.5rem)] w-64 overflow-hidden rounded-2xl border border-line bg-white py-2 text-night shadow-[var(--shadow-pop)] animate-rise">
+        <div id="account-menu" role="menu" aria-label={t('account')} className="absolute right-0 top-[calc(100%+0.5rem)] w-64 overflow-hidden rounded-2xl border border-line bg-white py-2 text-night shadow-[var(--shadow-pop)] animate-rise">
           <div className="border-b border-line px-4 pb-3 pt-1">
             <p className="truncate font-bold">{user.fullName}</p>
             <p className="truncate text-sm text-ink-muted">{user.email}</p>
           </div>
           <div className="py-1">
             {accountLinks(user).map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} role="menuitem" className="flex items-center gap-3 px-4 py-2.5 text-[0.95rem] font-medium hover:bg-paper focus:bg-paper focus:outline-none">
-                <Icon className="size-4 text-ink-muted" aria-hidden />{label}
-              </Link>
+              <NextLink key={href} href={href} role="menuitem" className="flex items-center gap-3 px-4 py-2.5 text-[0.95rem] font-medium hover:bg-paper focus:bg-paper focus:outline-none">
+                <Icon className="size-4 text-ink-muted" aria-hidden />{t(label)}
+              </NextLink>
             ))}
           </div>
           <div className="border-t border-line pt-1">
             <button type="button" role="menuitem" onClick={() => { setOpen(false); onSignOut(); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[0.95rem] font-medium text-coral-700 hover:bg-coral-50 focus:bg-coral-50 focus:outline-none">
-              <LogOut className="size-4" aria-hidden />Sign out
+              <LogOut className="size-4" aria-hidden />{t('signOut')}
             </button>
           </div>
         </div>
@@ -87,6 +90,8 @@ function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void })
  * the API then confirms who it is, and again whenever the tab comes back into view.
  */
 export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
+  const t = useTranslations('nav');
+  const tc = useTranslations('common');
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const { status, user, logout, refresh } = useAuth();
@@ -120,9 +125,9 @@ export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
   if (signedIn) {
     desktopActions = (
       <>
-        <Link href="/dashboard" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-marigold-400 px-5 text-[0.95rem] font-bold text-night transition-colors hover:bg-marigold-300">
-          <LayoutDashboard className="size-4" aria-hidden />Dashboard
-        </Link>
+        <NextLink href="/dashboard" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-marigold-400 px-5 text-[0.95rem] font-bold text-night transition-colors hover:bg-marigold-300">
+          <LayoutDashboard className="size-4" aria-hidden />{t('dashboard')}
+        </NextLink>
         <AccountMenu user={user} onSignOut={signOut} />
       </>
     );
@@ -132,9 +137,9 @@ export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
   } else {
     desktopActions = (
       <>
-        <Link href="/login" className="rounded-md px-3.5 py-2 text-[0.95rem] font-semibold text-white/85 hover:text-white">Log in</Link>
+        <Link href="/login" className="rounded-md px-3.5 py-2 text-[0.95rem] font-semibold text-white/85 hover:text-white">{t('logIn')}</Link>
         <Link href="/register" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-marigold-400 px-5 text-[0.95rem] font-bold text-night transition-colors hover:bg-marigold-300">
-          Register <ArrowUpRight className="size-4" aria-hidden />
+          {t('register')} <ArrowUpRight className="size-4" aria-hidden />
         </Link>
       </>
     );
@@ -142,7 +147,7 @@ export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-night text-white">
-      <nav aria-label="Main" className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between gap-6 px-5 sm:px-8">
+      <nav aria-label={t('main')} className="mx-auto flex h-[4.25rem] max-w-7xl items-center justify-between gap-6 px-5 sm:px-8">
         <Logo tone="light" />
         <ul className="hidden items-center gap-1 lg:flex">
           {LINKS.map((l) => (
@@ -151,24 +156,25 @@ export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
                 className={cn('relative rounded-md px-3.5 py-2 text-[0.95rem] font-medium text-white/70 transition-colors hover:text-white',
                   'after:absolute after:inset-x-3.5 after:bottom-1 after:h-px after:origin-left after:scale-x-0 after:bg-marigold-400 after:transition-transform hover:after:scale-x-100',
                   current(l.href) && 'text-white after:scale-x-100')}>
-                {l.label}
+                {t(l.label)}
               </Link>
             </li>
           ))}
         </ul>
-        <div className="hidden items-center gap-2 lg:flex">{desktopActions}</div>
+        <div className="hidden items-center gap-2 lg:flex"><LanguageSwitcher signedIn={signedIn} />{desktopActions}</div>
         <div className="flex items-center gap-2 lg:hidden">
+          <LanguageSwitcher signedIn={signedIn} />
           {signedIn && (
-            <Link href="/dashboard" aria-label="Dashboard" className="rounded-full">
+            <NextLink href="/dashboard" aria-label={t('dashboard')} className="rounded-full">
               <Avatar name={user.fullName} src={user.avatarUrl} size={36} />
-            </Link>
+            </NextLink>
           )}
           <button
             type="button"
             className="grid size-11 place-items-center rounded-full border border-white/20"
             aria-expanded={open}
             aria-controls="mobile-menu"
-            aria-label={open ? 'Close menu' : 'Open menu'}
+            aria-label={t(open ? 'closeMenu' : 'openMenu')}
             onClick={() => setOpen((o) => !o)}
           >
             {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
@@ -189,28 +195,28 @@ export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
               <li key={l.href} className="border-t border-white/10">
                 <Link href={l.href} onClick={() => setOpen(false)} aria-current={current(l.href) ? 'page' : undefined}
                   className="flex items-baseline justify-between py-4 font-display text-3xl font-extrabold display-wide">
-                  {l.label}<span className="font-sans text-xs font-semibold tabular text-white/40">0{i + 1}</span>
+                  {t(l.label)}<span className="font-sans text-xs font-semibold tabular text-white/40">0{i + 1}</span>
                 </Link>
               </li>
             ))}
           </ul>
           {signedIn ? (
             <div className="mt-6">
-              <Link href="/dashboard" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full bg-marigold-400 py-3.5 text-lg font-bold text-night">Go to dashboard</Link>
+              <NextLink href="/dashboard" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full bg-marigold-400 py-3.5 text-lg font-bold text-night">{t('goToDashboard')}</NextLink>
               <ul className="mt-4 grid grid-cols-2 gap-2">
                 {accountLinks(user).slice(1).map(({ href, label, icon: Icon }) => (
-                  <li key={href}><Link href={href} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm font-semibold"><Icon className="size-4 text-white/60" aria-hidden />{label}</Link></li>
+                  <li key={href}><NextLink href={href} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm font-semibold"><Icon className="size-4 text-white/60" aria-hidden />{t(label)}</NextLink></li>
                 ))}
               </ul>
-              <button type="button" onClick={() => { setOpen(false); signOut(); }} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-white/25 py-3.5 font-semibold text-coral-500"><LogOut className="size-4" aria-hidden />Sign out</button>
+              <button type="button" onClick={() => { setOpen(false); signOut(); }} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-white/25 py-3.5 font-semibold text-coral-500"><LogOut className="size-4" aria-hidden />{t('signOut')}</button>
             </div>
           ) : (
             <div className="mt-8 grid gap-3">
-              <Link href="/register" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full bg-marigold-400 py-3.5 text-lg font-bold text-night">Register</Link>
-              <Link href="/login" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full border border-white/25 py-3.5 text-lg font-semibold">Log in</Link>
+              <Link href="/register" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full bg-marigold-400 py-3.5 text-lg font-bold text-night">{t('register')}</Link>
+              <Link href="/login" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full border border-white/25 py-3.5 text-lg font-semibold">{t('logIn')}</Link>
             </div>
           )}
-          <p className="mt-10 text-sm text-white/50">Bid. Win. Enjoy.</p>
+          <p className="mt-10 text-sm text-white/50">{tc('tagline')}</p>
         </div>
       )}
     </header>
