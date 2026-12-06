@@ -138,8 +138,8 @@ export class AdminRefundsController {
 
   @RequirePermissions('refunds.read')
   @Get(':id')
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.refunds.get(id);
+  get(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
+    return this.refunds.get(actor, id);
   }
 
   @RequirePermissions('refunds.create')

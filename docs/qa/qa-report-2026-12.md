@@ -11,7 +11,7 @@
 | Critical | 0 | 0 | 0 |
 | High | 3 | 3 | 0 |
 | Medium | 5 | 5 | 0 |
-| Low | 11 | 1 | 10 |
+| Low | 11 | 10 | 0 (L-9 kept as designed) |
 
 No critical security hole was found: authentication, authorisation, IDOR checks, CSRF origin checks, separation of duties and the concurrency guards on bids, registrations, payment decisions and finalisation all held up under direct API testing, including parallel requests.
 
@@ -124,17 +124,17 @@ Format: **ID — title** · type · severity · status.
 
 | ID | Title | Type | Where / steps | Expected → Actual | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| L-1 | Catalogue and home can show a lot's old state for ~20 s | UI/UX | Close an auction, reload `/auctions` at once | current state → the closed QA lot still showed "Registration open / opens any moment" on the first reload | Lower `revalidate` in `lib/landing-data.ts` or revalidate on status changes |
-| L-2 | Login and register pages log two 401 errors for every anonymous visitor | Improvement | Open `/login` signed out; console | no errors → `GET /auth/me` 401 + `POST /auth/refresh` 401 | Skip the session check on auth pages when the `mella_auth` marker is absent, as public pages do |
-| L-3 | New account is greeted "Welcome back" with a "last sign-in" of today | UI/UX | Register, land on the dashboard | "Welcome" → "Welcome back, … Your last sign-in before this was on Today" | Show the first-visit wording when the account was just created |
-| L-4 | Staff land on the customer dashboard after signing in | UI/UX | Sign in at `/login` as staff | `/admin` → `/dashboard` | Redirect staff to `/admin` when no `next` is given |
-| L-5 | Every admin page loads the full dashboard just for the approvals badge | Performance | Open any admin page; network | one light count → `GET /admin/dashboard` (~200 ms, many aggregates) on every page, twice on the overview | Use the existing `ApprovalsService.pendingCount` via a small endpoint |
-| L-6 | Refund detail is readable by any staff with `refunds.read` | Security (minor) | `GET /admin/refunds/:id` for a refund outside your queue | same visibility as the list → returned | Apply the list's visibility rule to `get` (payments already do) |
-| L-7 | Expired PUBLISHED lot's own page still shows the "Registration open" badge | UI/UX | Open the lot's URL directly | "closed" badge → "Registration open" (the panel now says registration is closed) | Show a "Closed" badge for PUBLISHED lots past their closing time |
-| L-8 | Bid amount accepts numeric strings such as `"1e3"` | Validation | `POST /auctions/:id/bids {"amount":"1e3"}` | 400 → accepted as 1,000 ETB | Accept JSON numbers only (the UI always sends numbers) |
-| L-9 | Fee for a lot whose registration has closed can still be paid if registered earlier | Business logic | Register before `registrationClosesAt`, pay after | probably allowed (by design?) → allowed | Confirm the policy; now refused only after the closing time (H-3) |
+| L-1 | Catalogue and home can show a lot's old state for ~20 s | UI/UX | Close an auction, reload `/auctions` at once | current state → the closed QA lot still showed "Registration open / opens any moment" on the first reload | Lower `revalidate` in `lib/landing-data.ts` or revalidate on status changes · **Fixed:** cache window lowered from 20 s to 5 s |
+| L-2 | Login and register pages log two 401 errors for every anonymous visitor | Improvement | Open `/login` signed out; console | no errors → `GET /auth/me` 401 + `POST /auth/refresh` 401 | Skip the session check on auth pages when the `mella_auth` marker is absent, as public pages do · **Fixed:** auth pages skip the check without the marker |
+| L-3 | New account is greeted "Welcome back" with a "last sign-in" of today | UI/UX | Register, land on the dashboard | "Welcome" → "Welcome back, … Your last sign-in before this was on Today" | Show the first-visit wording when the account was just created · **Fixed:** a sign-in within 10 minutes of account creation gets "Welcome to Mella" and no last-sign-in line |
+| L-4 | Staff land on the customer dashboard after signing in | UI/UX | Sign in at `/login` as staff | `/admin` → `/dashboard` | Redirect staff to `/admin` when no `next` is given · **Fixed:** staff go to `/admin` when no safe `next` is given |
+| L-5 | Every admin page loads the full dashboard just for the approvals badge | Performance | Open any admin page; network | one light count → `GET /admin/dashboard` (~200 ms, many aggregates) on every page, twice on the overview | Use the existing `ApprovalsService.pendingCount` via a small endpoint · **Fixed:** new `GET /admin/approvals/pending-count`; the admin menu uses it |
+| L-6 | Refund detail is readable by any staff with `refunds.read` | Security (minor) | `GET /admin/refunds/:id` for a refund outside your queue | same visibility as the list → returned | Apply the list's visibility rule to `get` (payments already do) · **Fixed:** `get` uses the list's visibility rule (404 outside your queue) |
+| L-7 | Expired PUBLISHED lot's own page still shows the "Registration open" badge | UI/UX | Open the lot's URL directly | "closed" badge → "Registration open" (the panel now says registration is closed) | Show a "Closed" badge for PUBLISHED lots past their closing time · **Fixed:** new "Registration closed" badge on the lot page and cards |
+| L-8 | Bid amount accepts numeric strings such as `"1e3"` | Validation | `POST /auctions/:id/bids {"amount":"1e3"}` | 400 → accepted as 1,000 ETB | Accept JSON numbers only (the UI always sends numbers) · **Fixed:** bids accept JSON numbers only |
+| L-9 | Fee for a lot whose registration has closed can still be paid if registered earlier | Business logic | Register before `registrationClosesAt`, pay after | probably allowed (by design?) → allowed | Confirm the policy; now refused only after the closing time (H-3) · **Kept as designed:** someone who registered before `registrationClosesAt` may still pay until the auction ends, so nobody loses a place they claimed in time; after the end it is refused (H-3) |
 | L-10 | Admin dashboard counts expired PUBLISHED lots as "upcoming" | UI/UX | Dashboard "Active auctions" tile | 0 upcoming → 2 upcoming | **Fixed with M-3** |
-| L-11 | Losers who never bid get outcome LOST | Inconsistency | Approved registrant with no bids, finalise | no outcome / "did not bid" → LOST | Only mark registrations with bids as LOST |
+| L-11 | Losers who never bid get outcome LOST | Inconsistency | Approved registrant with no bids, finalise | no outcome / "did not bid" → LOST | Only mark registrations with bids as LOST · **Fixed:** only registrants with bids are marked LOST and sent the "another bidder won" notice |
 
 ## 4. Workflow and edge-case results (live API runs)
 
@@ -168,6 +168,15 @@ All fixes keep the existing stack, structure and design; no features were added.
 | M-3 | Dashboard "Missed goal: cancel to refund" card; expired lots left out of "upcoming" and "Goal at risk" | `backend/src/operations/dashboard.service.ts`, `frontend/components/admin/overview.tsx`, `frontend/types/admin.ts` | e2e M-3; browser: the card lists the two expired local lots ("Closed 2 days ago · 2 payments to refund"), tile reads "0 upcoming" |
 | M-4 | Schedule fields locked once a non-rejected payment exists; `paymentCount` returned to the admin form, which locks the schedule section | `backend/src/auctions/auctions.service.ts`, `frontend/components/admin/auctions.tsx`, `frontend/types/admin.ts` | e2e M-4 (changed date refused, unchanged dates accepted) |
 | M-5 | Suspending a customer auto-voids their bids in unfinished auctions with a recorded automatic approval | `backend/src/auctions/bidding.service.ts`, `backend/src/operations/operations.module.ts`, `frontend/components/admin/operations.tsx` | e2e M-5 (suspended leader's bid voided, next bidder wins at finalise) |
+| L-1 | Public pages re-fetch auction data every 5 s instead of 20 s | `frontend/lib/landing-data.ts` | code change only (cache timing) |
+| L-2 | Auth layout passes `checkSession` from the `mella_auth` marker, like the public site | `frontend/app/[locale]/(auth)/layout.tsx` | typecheck only; not checked in the browser (the browser session was signed in, and the marker cookie is httpOnly) |
+| L-3 | First-visit greeting for a sign-in within 10 min of account creation (en + am) | `frontend/components/dashboard/overview.tsx`, `frontend/messages/*.json` | Vitest suite and typecheck; not checked in the browser (needs a fresh account) |
+| L-4 | Staff are sent to `/admin` when there is no safe `next` | `frontend/components/auth/login-form.tsx` | new Vitest test |
+| L-5 | `GET /admin/approvals/pending-count`, used by the admin menu badge | `backend/src/approvals/approvals.module.ts`, `frontend/services/admin.ts`, `frontend/components/admin/shell.tsx` | e2e L-5; browser: an admin page load calls `pending-count` and no longer `/admin/dashboard` |
+| L-6 | Refund `get` applies the queue visibility rule | `backend/src/payments/refunds.service.ts`, `backend/src/payments/payments.module.ts` | e2e L-6 (reader 404, processor 200) |
+| L-7 | `MISSED_GOAL` badge status ("Registration closed", en + am) for PUBLISHED lots past their end; the public lot page's side panel also says "Registration closed" and drops the "Register to bid" button | `frontend/lib/format.ts`, `frontend/components/auctions/auction-showcase.tsx`, `auction-card.tsx`, `public-auction-detail.tsx`, `frontend/messages/*.json` | browser on the expired local Smart TV lot: badge and panel both read "Registration closed", no register button |
+| L-8 | `IsBirr(min, coerce)`; bids use `coerce = false` | `backend/src/common/admin-dto.ts`, `backend/src/auctions/dto.ts` | e2e L-8 (`"1e3"` and `"3000"` → 400, `3000` → 201) |
+| L-11 | Finalise marks LOST and notifies only registrants with bids; customer list shows "Auction ended" for ended lots with no outcome | `backend/src/auctions/auctions.service.ts`, `frontend/components/dashboard/customer-money.tsx` | e2e L-11 |
 
 **Regression runs after the fixes**
 
@@ -175,13 +184,13 @@ All fixes keep the existing stack, structure and design; no features were added.
 | --- | --- | --- |
 | Backend `typecheck` | pass | pass |
 | Backend `test` (unit) | 92 passed | 93 passed |
-| Backend `test:e2e` | 167 passed / 14 suites | 172 passed / 15 suites (5 new in `test/qa-regressions.e2e-spec.ts`); after M-3 to M-5: **175 passed / 15 suites** (3 more in the same file) |
-| Frontend `test` (Docker) | 110 passed | 110 passed |
+| Backend `test:e2e` | 167 passed / 14 suites | 172 passed / 15 suites (5 new in `test/qa-regressions.e2e-spec.ts`); after M-3 to M-5: 175; after the Low fixes: **179 passed / 15 suites** (4 more in the same file) |
+| Frontend `test` (Docker) | 110 passed | 110 passed; after the Low fixes 111 (new staff sign-in test) |
 | Frontend `typecheck` | pass | pass |
 | Live customer + admin workflow (`flow.mjs`) | 79/94 (see §4) | 94/94 (the script itself was corrected for the reference race and the `"1e3"` case, see §4) |
 | Live business-rule scenarios (`flow2.mjs`) | 19/22 | 22/22 |
 
-After the M-3 to M-5 changes the full run was repeated: backend typecheck pass, 93 unit, 175 e2e; frontend 110 Vitest, typecheck pass. The live scripts (`flow.mjs`, `flow2.mjs`) were not re-run for M-3 to M-5; those changes are covered by the e2e tests and a browser check of the dashboard.
+After the M-3 to M-5 changes the full run was repeated: backend typecheck pass, 93 unit, 175 e2e; frontend 110 Vitest, typecheck pass. After the Low fixes: backend typecheck, 93 unit, 179 e2e; frontend 111 Vitest, typecheck: all pass. The live scripts (`flow.mjs`, `flow2.mjs`) were not re-run for M-3 to M-5 or the Low fixes; those changes are covered by the e2e tests and a browser check of the dashboard.
 
 (No unit tests were added or changed on this branch; the 92 → 93 difference between the two runs was not investigated. Both runs had zero failures.)
 
@@ -189,9 +198,11 @@ After the M-3 to M-5 changes the full run was repeated: backend typecheck pass, 
 
 Nothing Critical or High remains open.
 
-Nothing Medium remains open either: M-3, M-4 and M-5 were fixed as the owner decided (see §3).
+Nothing Medium remains open: M-3, M-4 and M-5 were fixed as the owner decided (see §3).
 
-1. **L-1 … L-11** in §3, except L-10 (fixed with M-3): UX polish, one minor staff-side visibility gap L-6, one performance item L-5.
+Nothing Low remains open: L-1 to L-11 are fixed, except L-9, which is kept as designed (see §3; change it if the business wants a hard registration close).
+
+1. Not checked in the browser: L-2 (no session calls on `/login` when signed out) and L-3 (new-account greeting); covered by code review, typecheck and tests only.
 2. Not checked in the browser: the locked schedule on the admin auction edit form (covered by the M-4 e2e test only).
 
-Also still to do outside this review: test Telegram, email codes and Cloudinary against real accounts on a staging host, drive the four-person refund chain with real staff accounts, check tablet widths, and get the Amharic text (including the new `payment.verifiedEnded` line) reviewed by a native speaker.
+Also still to do outside this review: test Telegram, email codes and Cloudinary against real accounts on a staging host, drive the four-person refund chain with real staff accounts, check tablet widths, and get the Amharic text (including the new `payment.verifiedEnded` notice, the "Registration closed" badge and the new-account greeting) reviewed by a native speaker.

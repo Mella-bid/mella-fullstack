@@ -144,9 +144,14 @@ export class RefundsService {
     });
   }
 
-  async list(actor: Actor, q: RefundListQuery) {
-    const mineOnly: Prisma.RefundWhereInput = { OR: [{ reviewerId: actor.id }, { approverId: actor.id }, { processorId: actor.id }, { completedById: actor.id }] };
-    const visibility: Prisma.RefundWhereInput = seesWholeQueue(actor) ? {} : {
+  private mineOnly(actor: Actor): Prisma.RefundWhereInput {
+    return { OR: [{ reviewerId: actor.id }, { approverId: actor.id }, { processorId: actor.id }, { completedById: actor.id }] };
+  }
+
+  /** Which refunds this staff member may see: the whole queue, or their own plus the steps they can act on. */
+  private visibility(actor: Actor): Prisma.RefundWhereInput {
+    const mineOnly = this.mineOnly(actor);
+    return seesWholeQueue(actor) ? {} : {
       OR: [
         ...(mineOnly.OR as Prisma.RefundWhereInput[]),
         { reviewerId: null, status: 'REQUESTED' },
@@ -155,6 +160,11 @@ export class RefundsService {
         ...(has(actor, 'refunds.verify_transfer') ? [{ status: 'PROCESSING' as const, transferRecordedAt: { not: null } }] : []),
       ],
     };
+  }
+
+  async list(actor: Actor, q: RefundListQuery) {
+    const mineOnly = this.mineOnly(actor);
+    const visibility = this.visibility(actor);
     const where: Prisma.RefundWhereInput = {
       AND: [
         visibility,
@@ -170,8 +180,8 @@ export class RefundsService {
     return page(items, total, q.page, q.limit);
   }
 
-  async get(id: string) {
-    const r = await this.prisma.refund.findUnique({ where: { id }, include: { ...INCLUDE, events: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { id: true, fullName: true } } } } } });
+  async get(actor: Actor, id: string) {
+    const r = await this.prisma.refund.findFirst({ where: { AND: [{ id }, this.visibility(actor)] }, include: { ...INCLUDE, events: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { id: true, fullName: true } } } } } });
     if (!r) throw notFound('Refund');
     return r;
   }

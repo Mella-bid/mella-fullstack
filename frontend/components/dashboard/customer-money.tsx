@@ -52,7 +52,7 @@ export function MyAuctions() {
                   const pay = r.payments[0];
                   const next = r.status === 'PENDING_PAYMENT'
                     ? pay && pay.status !== 'REJECTED' ? t('nextPayment', { status: statusLabel(pay.status, 'payment') }) : t('nextPay')
-                    : r.status === 'APPROVED' ? (r.auction.status === 'LIVE' ? t('nextLive') : r.outcome === 'WON' ? t('nextWon') : r.outcome === 'LOST' ? t('nextEnded') : t('nextReady')) : statusLabel(r.status);
+                    : r.status === 'APPROVED' ? (r.auction.status === 'LIVE' ? t('nextLive') : r.outcome === 'WON' ? t('nextWon') : r.outcome === 'LOST' || ['CLOSED', 'COMPLETED', 'CANCELLED'].includes(r.auction.status) ? t('nextEnded') : t('nextReady')) : statusLabel(r.status);
                   return (
                     <li key={r.id}>
                       <Link href={`/dashboard/auctions/${r.auction.id}`} className="flex items-center gap-4 px-5 py-4 hover:bg-paper sm:px-6">

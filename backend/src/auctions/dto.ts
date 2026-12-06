@@ -71,7 +71,7 @@ export class CategoryDto {
 }
 
 export class PlaceBidDto {
-  @IsBirr(1) amount: number;
+  @IsBirr(1, false) amount: number;
 }
 
 export class EligibilityDto {

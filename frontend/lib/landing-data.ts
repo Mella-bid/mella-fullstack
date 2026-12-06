@@ -8,7 +8,7 @@ const BACKEND = (process.env.MELLA_BACKEND_URL ?? 'http://127.0.0.1:4000').repla
 /** Public, read-only API call for server rendering. Cached briefly; never throws (the page degrades to empty states). */
 async function get<T>(path: string, fallback: T): Promise<T> {
   try {
-    const res = await fetch(`${BACKEND}/api/v1${path}`, { next: { revalidate: 20 }, signal: AbortSignal.timeout(6000) });
+    const res = await fetch(`${BACKEND}/api/v1${path}`, { next: { revalidate: 5 }, signal: AbortSignal.timeout(6000) });
     if (!res.ok) return fallback;
     return (await res.json()) as T;
   } catch {

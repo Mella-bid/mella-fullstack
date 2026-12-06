@@ -194,4 +194,61 @@ describe('Pre-launch QA regressions (e2e)', () => {
     const done = await t.prisma.auction.findUniqueOrThrow({ where: { id: auctionId } });
     expect(done.winnerId).toBe(b.user.id);
   });
+
+  it('L-5: the approvals badge has its own light count endpoint', async () => {
+    const admin = await createStaff(t, { role: 'SUPER_ADMIN', name: 'Super Admin' });
+    const res = await admin.agent.get('/api/v1/admin/approvals/pending-count').expect(200);
+    expect(res.body).toEqual({ count: expect.any(Number) });
+  });
+
+  it('L-6: a refund outside your queue cannot be opened by id', async () => {
+    const s = await team();
+    const auctionId = await publishedAuction(s.manager.agent);
+    const c = await registerAndSignIn(t);
+    const fee = await payFee(c, auctionId);
+    await verify(s.verifier.agent, fee.paymentId).then((r) => expect(r.status).toBe(200));
+    const payment = await t.prisma.payment.findUniqueOrThrow({ where: { id: fee.paymentId } });
+    const refund = await t.prisma.refund.create({
+      data: { paymentId: payment.id, userId: payment.userId, origin: 'CUSTOMER', reason: 'queue test', originalReference: payment.reference, originalAmount: payment.submittedAmount, requestedAmount: payment.submittedAmount, customerPhone: payment.senderPhone, destinationPhone: payment.senderPhone, requestedById: payment.userId, status: 'APPROVED', approvedAt: new Date(), approvedAmount: payment.submittedAmount },
+    });
+    const reader = await createStaff(t, { permissions: ['refunds.read'], name: 'Reader' });
+    await reader.agent.get(`/api/v1/admin/refunds/${refund.id}`).expect(404);
+    const processor = await createStaff(t, { permissions: ['refunds.read', 'refunds.process'], name: 'Processor' });
+    await processor.agent.get(`/api/v1/admin/refunds/${refund.id}`).expect(200);
+  });
+
+  it('L-8: a bid amount must be a JSON number, not a numeric string', async () => {
+    const s = await team();
+    const auctionId = await publishedAuction(s.manager.agent);
+    const c = await registerAndSignIn(t);
+    const fee = await payFee(c, auctionId);
+    await verify(s.verifier.agent, fee.paymentId).then((r) => expect(r.status).toBe(200));
+    await goLive(s.manager.agent, auctionId);
+    for (const amount of ['1e3', '3000']) {
+      const res = await c.agent.post(`/api/v1/auctions/${auctionId}/bids`).send({ amount }).expect(400);
+      expect(res.body.code).toBe('VALIDATION_FAILED');
+    }
+    await c.agent.post(`/api/v1/auctions/${auctionId}/bids`).send({ amount: 3000 }).expect(201);
+  });
+
+  it('L-11: approved registrants who never bid get no outcome at finalise', async () => {
+    const s = await team();
+    const auctionId = await publishedAuction(s.manager.agent);
+    const [winner, loser, idle] = [await registerAndSignIn(t), await registerAndSignIn(t), await registerAndSignIn(t)];
+    for (const c of [winner, loser, idle]) {
+      const fee = await payFee(c, auctionId);
+      await verify(s.verifier.agent, fee.paymentId).then((r) => expect(r.status).toBe(200));
+    }
+    await goLive(s.manager.agent, auctionId);
+    await loser.agent.post(`/api/v1/auctions/${auctionId}/bids`).send({ amount: 3000 }).expect(201);
+    await winner.agent.post(`/api/v1/auctions/${auctionId}/bids`).send({ amount: 3100 }).expect(201);
+    await s.manager.agent.post(`/api/v1/admin/auctions/${auctionId}/close`).send({ reason: 'Closing for the test' }).expect(200);
+    const before = new Date();
+    await s.manager.agent.post(`/api/v1/admin/auctions/${auctionId}/finalize`).expect(200);
+    const outcome = async (userId: string) => (await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { auctionId_userId: { auctionId, userId } } })).outcome;
+    expect(await outcome(winner.user.id)).toBe('WON');
+    expect(await outcome(loser.user.id)).toBe('LOST');
+    expect(await outcome(idle.user.id)).toBeNull();
+    expect(await t.prisma.notification.count({ where: { userId: idle.user.id, createdAt: { gte: before } } })).toBe(0);
+  });
 });

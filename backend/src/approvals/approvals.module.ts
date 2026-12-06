@@ -13,6 +13,12 @@ export class ApprovalsController {
     return this.approvals.list(actor, q);
   }
 
+  /** Light count for the admin menu badge (instead of loading the whole dashboard on every page). */
+  @Get('pending-count')
+  async pendingCount(@CurrentActor() actor: Actor) {
+    return { count: await this.approvals.pendingCount(actor) };
+  }
+
   @RecentAuth()
   @HttpCode(200)
   @Post(':id/approve')
