@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useDateFormat } from '@/hooks/use-date-format';
 import { useFetch } from '@/hooks/use-fetch';
 import { useActivityLabel, SECURITY_ACTIONS } from '@/lib/activity-labels';
+import { registrationBadgeStatus } from '@/lib/format';
 import { cn, firstName } from '@/lib/utils';
 import { activityService } from '@/services/activity';
 import { notificationsService } from '@/services/notifications';
@@ -99,7 +100,7 @@ export function Overview() {
                 <li key={r.id}>
                   <Link href={`/dashboard/auctions/${r.auction.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-paper sm:px-6">
                     <span className="min-w-0 flex-1 truncate font-semibold">{r.auction.title}</span>
-                    <StatusBadge status={r.status} />
+                    <StatusBadge status={registrationBadgeStatus(r)} />
                     <ArrowRight className="size-4 text-ink-muted" aria-hidden />
                   </Link>
                 </li>
