@@ -11,7 +11,8 @@ import { seedRbac } from './rbac';
  * complete, realistic data set by driving the real API (so audit logs, notifications, payments and
  * bids are all genuine):
  *
- *   - 1 super admin, 1 admin (head of Auction Management), 1 staff member (Finance + Registration)
+ *   - 1 super admin, 1 admin (head of Auction Management), 1 staff member (Finance + Registration),
+ *     3 refund staff (reviewer, approver, payer) so the whole refund chain can be walked
  *   - 3 customers who register, pay Telebirr fees, get verified and bid
  *   - auctions in every state: completed (winner paid), live (with bids), upcoming, cancelled
  *     with a refund, and a draft
@@ -30,6 +31,10 @@ const STAFF = [
   { key: 'superAdmin', email: 'superadmin@mella.test', phone: '+251911700001', fullName: 'Selam Tadesse', role: 'SUPER_ADMIN' },
   { key: 'admin', email: 'admin@mella.test', phone: '+251911700002', fullName: 'Dawit Bekele', role: 'ADMIN', departments: [{ key: 'AUCTIONS', position: 'HEAD' as const }] },
   { key: 'staff', email: 'staff@mella.test', phone: '+251911700011', fullName: 'Hana Girma', role: 'STAFF', departments: [{ key: 'FINANCE' }, { key: 'REGISTRATION' }] },
+  // The refund chain needs different people at each step (review → approve → transfer → confirm).
+  { key: 'refunds', email: 'refunds@mella.test', phone: '+251911700021', fullName: 'Meron Ayele', role: 'STAFF', departments: [{ key: 'REFUNDS' }] },
+  { key: 'refundApprover', email: 'refund-approver@mella.test', phone: '+251911700022', fullName: 'Yonas Haile', role: 'STAFF', departments: [{ key: 'REFUNDS' }], permissions: ['refunds.approve'] },
+  { key: 'refundPayer', email: 'refund-payer@mella.test', phone: '+251911700023', fullName: 'Tsion Worku', role: 'STAFF', departments: [{ key: 'FINANCE' }], permissions: ['refunds.read', 'refunds.process'] },
 ] as const;
 
 const CUSTOMERS = [
@@ -129,12 +134,16 @@ async function main() {
         const dept = await prisma.department.findUniqueOrThrow({ where: { key: d.key } });
         memberships.push({ departmentId: dept.id, position: ('position' in d ? d.position : 'MEMBER') as 'HEAD' | 'MEMBER' });
       }
-      await prisma.user.create({
+      const created = await prisma.user.create({
         data: {
           email: s.email, phone: s.phone, fullName: s.fullName, passwordHash, termsAcceptedAt: new Date(), mustChangePassword: false,
           profile: { create: {} }, roles: { create: { roleId: role.id } }, departmentMemberships: { create: memberships },
         },
       });
+      for (const key of 'permissions' in s ? s.permissions : []) {
+        const perm = await prisma.permission.findUniqueOrThrow({ where: { key } });
+        await prisma.userPermission.create({ data: { userId: created.id, permissionId: perm.id, reason: 'Showcase refund role' } });
+      }
       const c = new Client(s.email, origin);
       await c.post('/auth/login', { identifier: s.email, password: SHOWCASE_PASSWORD });
       await c.post('/admin/reauth', { password: SHOWCASE_PASSWORD });
