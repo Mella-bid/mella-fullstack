@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AppConfig, CONFIG } from './config/configuration';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { CommonModule } from './common/common.module';
 import { RolesGuard } from './common/guards/roles.guard';
+import { AppThrottlerGuard, throttlerOptions } from './common/rate-limit';
 import { UsersModule } from './users/users.module';
 import { ActivityModule } from './activity/activity.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -26,10 +27,8 @@ import { OperationsModule } from './operations/operations.module';
     AppConfigModule,
     ThrottlerModule.forRootAsync({
       inject: [CONFIG],
-      useFactory: (c: AppConfig) => ({
-        throttlers: [{ name: 'default', ttl: 60_000, limit: c.throttleLimit }],
-        skipIf: () => c.isTest, // tests exercise the lockout instead of the per-IP limiter
-      }),
+      // Per user when signed in, per IP otherwise, with higher limits for public reads (see common/rate-limit.ts).
+      useFactory: (c: AppConfig) => throttlerOptions(c),
     }),
     DatabaseModule,
     CommonModule,
@@ -49,7 +48,7 @@ import { OperationsModule } from './operations/operations.module';
   ],
   providers: [
     // Order matters: rate-limit → authenticate → authorise.
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

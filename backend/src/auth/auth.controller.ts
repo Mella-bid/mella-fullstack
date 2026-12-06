@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { AuthRateLimit } from '../common/rate-limit';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { PasswordResetService } from './password-reset.service';
@@ -24,7 +24,7 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @AuthRateLimit({ perAccount: 5, perIp: 30 })
   @Post('register')
   async register(@Body() dto: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const r = await this.auth.register(dto, getRequestContext(req));
@@ -33,7 +33,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @AuthRateLimit({ perAccount: 10 })
   @HttpCode(200)
   @Post('login')
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -44,7 +44,7 @@ export class AuthController {
 
   /** Always answers the same, before looking the account up: it never reveals who has an account. */
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @AuthRateLimit({ perAccount: 10 })
   @HttpCode(200)
   @Post('forgot-password')
   forgotPassword(@Body() dto: ForgotPasswordDto) {
@@ -53,7 +53,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @AuthRateLimit({ perAccount: 10 })
   @HttpCode(200)
   @Post('reset-password')
   resetPassword(@Body() dto: ResetPasswordDto, @Req() req: Request) {
@@ -62,7 +62,7 @@ export class AuthController {
 
   /** One-tap sign-in inside the Telegram Mini App (customers with a linked Telegram account). */
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @AuthRateLimit({ perAccount: 10 })
   @HttpCode(200)
   @Post('telegram')
   async telegram(@Body() dto: TelegramInitDataDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -72,7 +72,8 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  // Keyed by refresh token, so everyone behind a shared IP can stay signed in.
+  @AuthRateLimit({ perAccount: 30, perIp: 600 })
   @HttpCode(200)
   @Post('refresh')
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
