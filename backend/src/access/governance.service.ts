@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, RoleLevel } from '@prisma/client';
+import { Prisma, RoleLevel, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { hashPassword } from '../auth/auth.service';
 import { Actor } from '../common/decorators';
-import { assertNotSelf, conflict, forbid, invalid, notFound, page } from '../common/errors';
+import { assertNotSelf, conflict, forbid, invalid, notFound, page, statusFilter } from '../common/errors';
 import { AccessService } from './access.service';
 import { has } from './access.types';
 import { canDelegate, MONEY_HANDLING, outranks, PERMISSION_BY_KEY, PERMISSIONS, REQUIRES, SUPER_ADMIN_DELEGATION, SYSTEM_ONLY, withDependents, withRequirements } from './catalog';
@@ -101,7 +101,7 @@ export class GovernanceService {
   async listStaff(q: { page: number; limit: number; q?: string; status?: string }) {
     const where: Prisma.UserWhereInput = {
       ...staffWhere,
-      ...(q.status ? { status: q.status as any } : {}),
+      ...(q.status ? { status: statusFilter(q.status, UserStatus) } : {}),
       ...(q.q ? { OR: [{ fullName: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q, mode: 'insensitive' } }, { phone: { contains: q.q } }] } : {}),
     };
     const [items, total] = await this.prisma.$transaction([

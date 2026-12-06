@@ -7,7 +7,7 @@ import { ActivityService } from '../activity/activity.service';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { Actor } from '../common/decorators';
 import { RequestContext } from '../common/utils/request-context';
-import { conflict, forbid, invalid, notFound, page } from '../common/errors';
+import { conflict, forbid, invalid, notFound, page, statusFilter } from '../common/errors';
 import { has, seesWholeQueue } from '../access/access.types';
 import { AccessService } from '../access/access.service';
 import { provider, RiskFlag, RISK_FLAGS } from './providers';
@@ -106,7 +106,9 @@ export class PaymentsService implements OnModuleInit {
           const reg = await tx.auctionRegistration.findFirst({ where: { id: dto.registrationId, userId }, include: { auction: true } });
           if (!reg) throw notFound('Registration');
           if (reg.status !== 'PENDING_PAYMENT') throw invalid('This registration does not need a payment.', 'INVALID_STATE');
-          if (['CANCELLED', 'COMPLETED', 'CLOSED'].includes(reg.auction.status)) throw invalid('This auction is no longer taking registrations.', 'INVALID_STATE');
+          if (['CANCELLED', 'COMPLETED', 'CLOSED'].includes(reg.auction.status) || reg.auction.endsAt <= new Date()) {
+            throw invalid('This auction is no longer taking registrations.', 'INVALID_STATE');
+          }
           const active = await tx.payment.count({ where: { registrationId: reg.id, status: { not: 'REJECTED' } } });
           if (active) throw conflict('A payment for this registration is already being verified.', 'PAYMENT_EXISTS');
           expected = reg.auction.registrationFee;
@@ -197,7 +199,7 @@ export class PaymentsService implements OnModuleInit {
     const where: Prisma.PaymentWhereInput = {
       AND: [
         this.visibility(actor),
-        q.status ? { status: q.status as PaymentStatus } : {},
+        q.status ? { status: statusFilter(q.status, PaymentStatus) } : {},
         q.category ? { category: q.category } : {},
         q.assigned === 'me' ? { assignedToId: actor.id } : q.assigned === 'unassigned' ? { assignedToId: null } : {},
         q.flagged === 'true' ? { NOT: { riskFlags: { isEmpty: true } } } : {},
@@ -315,6 +317,10 @@ export class PaymentsService implements OnModuleInit {
         if (p.auction && ['CANCELLED'].includes(p.auction.status)) {
           await this.refunds.openSystemRefund(tx, u, 'AUCTION_CANCELLED', `Fee verified after “${p.auction.title}” was cancelled`, actor.id);
           message = notice('payment.verifiedCancelled', { reference: p.reference });
+        } else if (p.auction && ['CLOSED', 'COMPLETED'].includes(p.auction.status)) {
+          // Bidding is over: the fee can no longer buy a place, so it goes back instead of approving the bidder.
+          await this.refunds.openSystemRefund(tx, u, 'STAFF', `Fee verified after bidding on “${p.auction.title}” had ended`, actor.id);
+          message = notice('payment.verifiedEnded', { reference: p.reference });
         } else if (reg.status === 'PENDING_PAYMENT') {
           const customer = await tx.user.findUniqueOrThrow({ where: { id: p.userId }, select: { status: true } });
           // A verified fee approves the bidder at once, unless this lot needs a manual eligibility

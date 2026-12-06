@@ -150,4 +150,37 @@ First run before fixes. Failures marked † were caused by the test script itsel
 
 ## 5. Fixes and verification
 
-_Filled in after the fixes; see §6._
+All fixes keep the existing stack, structure and design; no features were added.
+
+| ID | Change | Files | Verified by |
+| --- | --- | --- | --- |
+| H-1 | Bidding refused with `REFUND_OPEN` while a non-rejected refund exists for the registration's fee; refund approval refused with `HAS_BIDS` when the registration has bids and the auction was not cancelled | `backend/src/auctions/bidding.service.ts`, `backend/src/payments/refunds.service.ts` | e2e `qa-regressions` H-1 (fails on old code, passes now); live re-run REF-4, REF-5 |
+| H-2 | Verifying a fee for a CLOSED or COMPLETED auction opens a refund and sends the new `payment.verifiedEnded` notice; the registration is not approved | `backend/src/payments/payments.service.ts`, `backend/src/notifications/messages.ts` | e2e H-2 (fails on old code, passes now); live PAY-20 |
+| H-3 | Public list (both query paths) leaves out PUBLISHED lots past their closing time; fee submission refused after the closing time; auction room offers registration/payment only inside the registration window | `backend/src/auctions/bidding.service.ts`, `backend/src/payments/payments.service.ts`, `frontend/components/auctions/auction-room.tsx` | e2e H-3 (fails on old code, passes now); browser: the expired Smart TV lot no longer appears under "All open", and its room shows "Registration for this auction is closed." with no pay form |
+| M-1 | New `statusFilter()` helper validates `status` against the Prisma enum in the 8 admin lists → 400 `VALIDATION_FAILED` | `backend/src/common/errors.ts` + 7 services | e2e M-1 (fails on old code, passes now); live VAL-1 ×7 |
+| M-2 | Withdraw runs in a transaction that locks the registration row | `backend/src/auctions/bidding.service.ts` | e2e M-2 passes (the race is timing-dependent and did not reproduce on the old code either, so this test guards against regressions rather than proving the fix) |
+
+**Regression runs after the fixes**
+
+| Suite | Before | After |
+| --- | --- | --- |
+| Backend `typecheck` | pass | pass |
+| Backend `test` (unit) | 92 passed | 93 passed |
+| Backend `test:e2e` | 167 passed / 14 suites | 172 passed / 15 suites (5 new in `test/qa-regressions.e2e-spec.ts`) |
+| Frontend `test` (Docker) | 110 passed | 110 passed |
+| Frontend `typecheck` | pass | pass |
+| Live customer + admin workflow (`flow.mjs`) | 79/94 (see §4) | 94/94 (the script itself was corrected for the reference race and the `"1e3"` case, see §4) |
+| Live business-rule scenarios (`flow2.mjs`) | 19/22 | 22/22 |
+
+(No unit tests were added or changed on this branch; the 92 → 93 difference between the two runs was not investigated. Both runs had zero failures.)
+
+## 6. Remaining open issues
+
+Nothing Critical or High remains open. Open, in priority order:
+
+1. **M-3** Missed-goal lots need a refund policy and a staff prompt (product decision).
+2. **M-4** Decide whether dates may change after customers paid; at least refuse past dates.
+3. **M-5** Decide how a suspended leading bidder is handled at finalisation.
+4. **L-1 … L-11** in §3 (UX polish, one minor staff-side visibility gap L-6, one performance item L-5).
+
+Also still to do outside this review: test Telegram, email codes and Cloudinary against real accounts on a staging host, drive the four-person refund chain with real staff accounts, check tablet widths, and get the Amharic text (including the new `payment.verifiedEnded` line) reviewed by a native speaker.

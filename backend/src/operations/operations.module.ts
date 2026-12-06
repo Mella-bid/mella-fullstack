@@ -6,7 +6,7 @@ import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { Actor, CurrentActor, RecentAuth, RequirePermissions, StaffOnly } from '../common/decorators';
 import { AdminListQuery, Note, ToDate } from '../common/admin-dto';
-import { assertNotSelf, forbid, notFound, page } from '../common/errors';
+import { assertNotSelf, forbid, notFound, page, statusFilter } from '../common/errors';
 import { has } from '../access/access.types';
 import { AccessService } from '../access/access.service';
 import { DashboardService } from './dashboard.service';
@@ -32,7 +32,7 @@ export class CustomersService {
   async list(q: AdminListQuery) {
     const where: Prisma.UserWhereInput = {
       ...customerWhere,
-      ...(q.status ? { status: q.status as UserStatus } : {}),
+      ...(q.status ? { status: statusFilter(q.status, UserStatus) } : {}),
       ...(q.q ? { OR: [{ fullName: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q, mode: 'insensitive' } }, { phone: { contains: q.q } }] } : {}),
     };
     const [items, total] = await this.prisma.$transaction([

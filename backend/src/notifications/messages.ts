@@ -124,6 +124,10 @@ export const MESSAGES = {
     en: ['Payment verified', 'Your Telebirr payment {reference} was verified. The auction was cancelled, so a refund has been opened for you.'],
     am: ['ክፍያው ተረጋግጧል', 'የቴሌብር ክፍያዎ {reference} ተረጋግጧል። ጨረታው ስለተሰረዘ ተመላሽ ተከፍቶልዎታል።'],
   },
+  'payment.verifiedEnded': {
+    en: ['Payment verified', 'Your Telebirr payment {reference} was verified, but bidding on this auction had already ended, so a refund has been opened for you.'],
+    am: ['ክፍያው ተረጋግጧል', 'የቴሌብር ክፍያዎ {reference} ተረጋግጧል፤ ሆኖም የዚህ ጨረታ ጫረታ ቀድሞ ስለተጠናቀቀ ተመላሽ ተከፍቶልዎታል።'],
+  },
   'payment.verifiedBid': {
     en: ['Payment verified', 'Your Telebirr payment {reference} was verified. You can bid as soon as bidding opens.'],
     am: ['ክፍያው ተረጋግጧል', 'የቴሌብር ክፍያዎ {reference} ተረጋግጧል። ጨረታው እንደተከፈተ መጫረት ይችላሉ።'],
