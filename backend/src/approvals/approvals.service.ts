@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { ApprovalRequest, ApprovalType, Prisma } from '@prisma/client';
+import { ApprovalRequest, ApprovalStatus, ApprovalType, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { Actor } from '../common/decorators';
-import { conflict, forbid, invalid, notFound, page } from '../common/errors';
+import { conflict, forbid, invalid, notFound, page, statusFilter } from '../common/errors';
 import { has } from '../access/access.types';
 import { AccessService } from '../access/access.service';
 
@@ -49,7 +49,7 @@ export class ApprovalsService {
   async list(actor: Actor, q: { page: number; limit: number; status?: string }) {
     const decidable = (Object.keys(APPROVER_PERMISSION) as ApprovalType[]).filter((t) => has(actor, APPROVER_PERMISSION[t]));
     const where: Prisma.ApprovalRequestWhereInput = {
-      ...(q.status ? { status: q.status as any } : {}),
+      ...(q.status ? { status: statusFilter(q.status, ApprovalStatus) } : {}),
       OR: [{ requestedById: actor.id }, ...(decidable.length ? [{ type: { in: decidable } }] : [])],
     };
     const [items, total] = await this.prisma.$transaction([

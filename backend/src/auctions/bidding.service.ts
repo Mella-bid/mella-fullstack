@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
-import { AuctionStatus, Prisma } from '@prisma/client';
+import { AuctionStatus, DisputeStatus, Prisma, RegistrationStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { AccessService } from '../access/access.service';
@@ -9,7 +9,7 @@ import { ApprovalsService } from '../approvals/approvals.service';
 import { RefundsService } from '../payments/refunds.service';
 import { Actor } from '../common/decorators';
 import { RequestContext } from '../common/utils/request-context';
-import { conflict, forbid, invalid, notFound, page } from '../common/errors';
+import { conflict, forbid, invalid, notFound, page, statusFilter } from '../common/errors';
 import { has, seesWholeQueue } from '../access/access.types';
 import { AuctionsService, CONFIRMED_REGISTRATION } from './auctions.service';
 import { notice } from '../notifications/messages';
@@ -92,8 +92,11 @@ export class BiddingService implements OnModuleInit {
           : phase === 'active' ? ['LIVE', 'PAUSED', 'PUBLISHED']
             : phase === 'ended' ? ['CLOSED', 'COMPLETED']
               : PUBLIC_STATUSES.filter((s) => s !== 'CANCELLED');
+    const now = new Date();
     const where: Prisma.AuctionWhereInput = {
       status: { in: statuses },
+      // A lot whose closing time passed before bidding ever opened (goal missed) is not open for anyone.
+      NOT: { status: 'PUBLISHED', endsAt: { lte: now } },
       ...(q.categoryId ? { categoryId: q.categoryId } : {}),
       ...(q.q ? { title: { contains: q.q, mode: 'insensitive' } } : {}),
     };
@@ -112,6 +115,7 @@ export class BiddingService implements OnModuleInit {
       const ids = await this.prisma.$queryRaw<{ id: string }[]>`
         SELECT a.id FROM "Auction" a
         WHERE a.status::text = ANY(${statuses as string[]}::text[])
+          AND NOT (a.status = 'PUBLISHED' AND a."endsAt" <= ${now})
           ${q.categoryId ? Prisma.sql`AND a."categoryId" = ${q.categoryId}::uuid` : Prisma.empty}
           ${q.q ? Prisma.sql`AND position(lower(${q.q}) in lower(a.title)) > 0` : Prisma.empty}
         ORDER BY ${PUBLIC_SORT_SQL[q.sort]}, a.id
@@ -187,10 +191,15 @@ export class BiddingService implements OnModuleInit {
   }
 
   async withdraw(userId: string, auctionId: string, ctx: RequestContext) {
-    const r = await this.prisma.auctionRegistration.findUnique({ where: { auctionId_userId: { auctionId, userId } }, include: { payments: { where: { status: { not: 'REJECTED' } } } } });
-    if (!r) throw notFound('Registration');
-    if (r.status !== 'PENDING_PAYMENT' || r.payments.length) throw invalid('You can only withdraw before submitting a payment. After paying, request a refund instead.', 'CANNOT_WITHDRAW');
-    await this.prisma.auctionRegistration.update({ where: { id: r.id }, data: { status: 'WITHDRAWN' } });
+    // Locks the registration like payment submission does, so a withdrawal and a payment cannot interleave.
+    await this.prisma.$transaction(async (tx) => {
+      const found = await tx.auctionRegistration.findUnique({ where: { auctionId_userId: { auctionId, userId } }, select: { id: true } });
+      if (!found) throw notFound('Registration');
+      await tx.$queryRaw`SELECT id FROM "AuctionRegistration" WHERE id = ${found.id}::uuid FOR UPDATE`;
+      const r = await tx.auctionRegistration.findUniqueOrThrow({ where: { id: found.id }, include: { payments: { where: { status: { not: 'REJECTED' } } } } });
+      if (r.status !== 'PENDING_PAYMENT' || r.payments.length) throw invalid('You can only withdraw before submitting a payment. After paying, request a refund instead.', 'CANNOT_WITHDRAW');
+      await tx.auctionRegistration.update({ where: { id: r.id }, data: { status: 'WITHDRAWN' } });
+    });
     await this.activity.log(userId, 'AUCTION_REGISTRATION_WITHDRAWN', ctx, { auctionId });
     return { ok: true };
   }
@@ -235,6 +244,10 @@ export class BiddingService implements OnModuleInit {
       if (now < a.startsAt || now >= a.endsAt) throw invalid('Bidding is not open right now.', 'BIDDING_CLOSED');
       const reg = await tx.auctionRegistration.findUnique({ where: { auctionId_userId: { auctionId, userId } } });
       if (!reg || reg.status !== 'APPROVED') throw forbid('Your registration for this auction must be approved before you can bid.', 'NOT_ELIGIBLE');
+      // A fee that is being refunded no longer pays for this registration.
+      if (await tx.refund.count({ where: { status: { not: 'REJECTED' }, payment: { registrationId: reg.id } } })) {
+        throw forbid('A refund of your registration fee is in progress, so you cannot bid in this auction.', 'REFUND_OPEN');
+      }
 
       const bid = new Prisma.Decimal(amount);
       const minimum = a.currentBidAmount ? a.currentBidAmount.add(a.minIncrement) : a.startingBid;
@@ -290,7 +303,7 @@ export class BiddingService implements OnModuleInit {
 
   async adminRegistrations(actor: Actor, q: { page: number; limit: number; status?: string; auctionId?: string; q?: string }) {
     const where: Prisma.AuctionRegistrationWhereInput = {
-      ...(q.status ? { status: q.status as any } : {}),
+      ...(q.status ? { status: statusFilter(q.status, RegistrationStatus) } : {}),
       ...(q.auctionId ? { auctionId: q.auctionId } : {}),
       ...(q.q ? { user: { OR: [{ fullName: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q, mode: 'insensitive' } }, { phone: { contains: q.q } }] } } : {}),
     };
@@ -388,7 +401,7 @@ export class BiddingService implements OnModuleInit {
 
   async adminDisputes(actor: Actor, q: { page: number; limit: number; status?: string }) {
     const where: Prisma.BidDisputeWhereInput = {
-      ...(q.status ? { status: q.status as any } : {}),
+      ...(q.status ? { status: statusFilter(q.status, DisputeStatus) } : {}),
       ...(seesWholeQueue(actor) ? {} : { OR: [{ assignedToId: null }, { assignedToId: actor.id }] }),
     };
     const [items, total] = await this.prisma.$transaction([

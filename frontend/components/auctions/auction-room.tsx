@@ -187,7 +187,12 @@ export function AuctionRoom({ id }: { id: string }) {
   const s = standing.data ?? { registration: null, myHighestBid: null, isLeading: false, auctionPayment: null };
   const reg = s.registration;
   const isWinner = a.status === 'COMPLETED' && reg?.outcome === 'WON';
-  const canRegister = ['PUBLISHED', 'LIVE', 'PAUSED'].includes(a.status) && (!reg || reg.status === 'WITHDRAWN');
+  // Same window the API enforces: a lot past its closing time (or registration deadline) takes no new entrants or fees.
+  const now = Date.now();
+  const beforeEnd = new Date(a.endsAt).getTime() > now;
+  const registrationOpen = ['PUBLISHED', 'LIVE', 'PAUSED'].includes(a.status) && beforeEnd
+    && (!a.registrationClosesAt || new Date(a.registrationClosesAt).getTime() > now);
+  const canRegister = registrationOpen && (!reg || reg.status === 'WITHDRAWN');
   const me = reg ? { number: reg.bidderNumber, username: user?.telegramUsername } : null;
 
   const free = Number(a.registrationFee) <= 0;
@@ -239,7 +244,7 @@ export function AuctionRoom({ id }: { id: string }) {
   } else if (reg.status === 'PENDING_PAYMENT') {
     const active = reg.payments.find((p) => p.status !== 'REJECTED');
     const rejected = reg.payments.find((p) => p.status === 'REJECTED');
-    panel = active ? <PaymentStatusNote p={active as Payment} /> : (
+    panel = active ? <PaymentStatusNote p={active as Payment} /> : !beforeEnd || !['PUBLISHED', 'LIVE', 'PAUSED'].includes(a.status) ? <p className="text-sm text-ink-soft">{t('closed')}</p> : (
       <div className="space-y-5">
         {rejected && <FormAlert>{t('rejectedPayment', { reference: rejected.reference, note: (rejected as Payment).verificationNotes ?? t('checkDetails') })}</FormAlert>}
         <TelebirrInstructions amount={a.registrationFee} />

@@ -6,7 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { ActivityService } from '../activity/activity.service';
 import { Actor } from '../common/decorators';
 import { RequestContext } from '../common/utils/request-context';
-import { conflict, forbid, invalid, notFound, page } from '../common/errors';
+import { conflict, forbid, invalid, notFound, page, statusFilter } from '../common/errors';
 import { has, seesWholeQueue } from '../access/access.types';
 import { provider } from './providers';
 import {
@@ -158,7 +158,7 @@ export class RefundsService {
     const where: Prisma.RefundWhereInput = {
       AND: [
         visibility,
-        q.status ? { status: q.status as RefundStatus } : {},
+        q.status ? { status: statusFilter(q.status, RefundStatus) } : {},
         q.mine === 'me' ? mineOnly : {},
         q.q ? { OR: [{ originalReference: { contains: q.q.toUpperCase() } }, { user: { fullName: { contains: q.q, mode: 'insensitive' } } }, { destinationPhone: { contains: q.q } }] } : {},
       ],
@@ -226,6 +226,11 @@ export class RefundsService {
     return this.prisma.$transaction(async (tx) => {
       const r = await this.lock(tx, id);
       await this.assertApprover(actor, r, tx);
+      // A registration fee stops being refundable once it was used to bid (unless the auction was cancelled).
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId }, select: { registrationId: true, auction: { select: { status: true } } } });
+      if (payment.registrationId && payment.auction?.status !== 'CANCELLED' && (await tx.bid.count({ where: { registrationId: payment.registrationId } }))) {
+        throw invalid('The customer has bid with this registration, so its fee cannot be refunded. Reject the refund instead.', 'HAS_BIDS');
+      }
       const amount = new Prisma.Decimal(dto.approvedAmount);
       if (amount.gt(r.originalAmount)) throw invalid('The approved amount cannot exceed the original payment.', 'VALIDATION_FAILED', { approvedAmount: [`At most ${r.originalAmount.toString()} ETB.`] });
       const u = await tx.refund.update({ where: { id }, data: { status: 'APPROVED', approverId: actor.id, approvedAt: new Date(), approvedAmount: amount, approvalNote: dto.note } });

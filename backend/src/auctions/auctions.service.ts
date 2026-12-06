@@ -6,7 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { RefundsService } from '../payments/refunds.service';
 import { Actor } from '../common/decorators';
-import { conflict, invalid, notFound, page } from '../common/errors';
+import { conflict, invalid, notFound, page, statusFilter } from '../common/errors';
 import { storeImage, UploadedImage } from '../common/images';
 import { IMAGE_STORAGE, ImageStorage } from '../common/storage/image-storage';
 import { WANTS_TELEGRAM_ALERTS } from '../notifications/telegram-alerts.service';
@@ -48,7 +48,7 @@ export class AuctionsService implements OnModuleInit {
 
   async list(q: AuctionListQuery) {
     const where: Prisma.AuctionWhereInput = {
-      ...(q.status ? { status: q.status as AuctionStatus } : {}),
+      ...(q.status ? { status: statusFilter(q.status, AuctionStatus) } : {}),
       ...(q.categoryId ? { categoryId: q.categoryId } : {}),
       ...(q.q ? { title: { contains: q.q, mode: 'insensitive' } } : {}),
     };
