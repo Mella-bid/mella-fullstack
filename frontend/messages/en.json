@@ -176,7 +176,11 @@
       "pastHours": "{n, plural, one {# hour} other {# hours}} ago",
       "pastMinutes": "{n, plural, one {# minute} other {# minutes}} ago",
       "soon": "in under a minute",
-      "justNow": "just now"
+      "justNow": "just now",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "yesterday": "Yesterday",
+      "dayTime": "{day}, {time}"
     },
     "detail": {
       "back": "All auctions",

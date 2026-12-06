@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useSyncExternalStore } from 'react';
-import { ADDIS_TZ, ethiopianClockText } from '@/lib/time';
+import { ADDIS_TZ, ethiopianClock, ethiopianPeriodText } from '@/lib/time';
 
 /**
  * Dates, times and "3 hours ago" in the reader's language and in the reader's own time zone.
@@ -34,8 +34,12 @@ export function useDateFormat() {
     const dateOpts: Intl.DateTimeFormatOptions = { day: 'numeric', month: am ? 'long' : 'short', year: 'numeric', timeZone: tz };
     const clock: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hour12: true };
     const dateF = new Intl.DateTimeFormat(tag, dateOpts);
-    const dateTimeF = new Intl.DateTimeFormat(tag, { weekday: 'short', ...dateOpts, ...clock, ...(away ? { timeZoneName: 'short' } : {}) });
     const timeF = new Intl.DateTimeFormat(tag, { ...clock, second: '2-digit', timeZone: tz });
+    const dayF = new Intl.DateTimeFormat(tag, { weekday: 'short', day: 'numeric', month: am ? 'long' : 'short', timeZone: tz });
+    const dayYearF = new Intl.DateTimeFormat(tag, { weekday: 'short', day: 'numeric', month: am ? 'long' : 'short', year: 'numeric', timeZone: tz });
+    const hourF = new Intl.DateTimeFormat(tag, { hour: 'numeric', hour12: true, timeZone: tz });
+    const hourMinF = new Intl.DateTimeFormat(tag, { ...clock, timeZone: tz });
+    const ymd = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz });
     const upper = (s: string) => (am ? s : s.replace(/\b(am|pm)\b/, (x) => x.toUpperCase()));
 
     /** "in 3 hours" / "2 days ago". */
@@ -50,14 +54,24 @@ export function useDateFormat() {
     };
 
     /**
-     * A date and time for people to plan around: "Sat 13 Dec 2026, 3:00 PM" in their own zone (with
-     * the zone's name when it is not Addis Ababa time). Amharic readers also get the Ethiopian clock,
-     * "(ከቀኑ 9:00)", which is always Addis Ababa time.
+     * A short date and time in the reader's own zone: "Today, 3 PM", "Tomorrow, 9:30 AM",
+     * "Wed 2 Dec, 3 PM" (the year only when it is not this year). No zone name: it is their own clock.
+     * Amharic readers in Ethiopia also get the local clock, "(ከቀኑ 9)".
      */
     const dateTime = (iso: string) => {
-      const main = upper(dateTimeF.format(new Date(iso)));
-      if (!am) return main;
-      return `${main} (${away ? 'አዲስ አበባ ' : ''}${ethiopianClockText(iso)})`;
+      const d = new Date(iso);
+      const key = ymd.format(d);
+      const today = ymd.format(new Date());
+      const shift = (days: number) => ymd.format(new Date(Date.now() + days * 86_400_000));
+      const day = key === today ? t('today') : key === shift(1) ? t('tomorrow') : key === shift(-1) ? t('yesterday')
+        : (key.slice(0, 4) === today.slice(0, 4) ? dayF : dayYearF).format(d);
+      // Whole hours read "3 PM"; minutes are checked in the reader's zone (some zones are off by half an hour).
+      const whole = hourMinF.formatToParts(d).find((p) => p.type === 'minute')?.value === '00';
+      const time = upper((whole ? hourF : hourMinF).format(d));
+      const text = t('dayTime', { day, time });
+      if (!am || away) return text;
+      const e = ethiopianClock(iso);
+      return `${text} (${ethiopianPeriodText(e.period)} ${e.hour}${e.minute ? `:${String(e.minute).padStart(2, '0')}` : ''})`;
     };
 
     return {

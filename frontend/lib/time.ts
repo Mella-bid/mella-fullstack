@@ -46,6 +46,9 @@ export function ethiopianClock(iso: string): { hour: number; minute: number; per
   return { hour, minute: m, period };
 }
 
+/** "ከቀኑ" (in the day) and the like. */
+export const ethiopianPeriodText = (p: EthiopianPeriod) => PERIOD_AM[p];
+
 /** "ከቀኑ 9:00" for 3:00 PM in Addis Ababa. */
 export function ethiopianClockText(iso: string): string {
   const { hour, minute, period } = ethiopianClock(iso);

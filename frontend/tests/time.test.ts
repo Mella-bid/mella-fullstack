@@ -32,3 +32,10 @@ describe('Ethiopian clock', () => {
     expect(ethiopianClock(at('00:00'))).toEqual({ hour: 6, minute: 0, period: 'night' });
   });
 });
+
+describe('staff date helper', () => {
+  it('writes AM/PM in capitals, in Addis Ababa time', async () => {
+    const { formatDate } = await import('@/lib/utils');
+    expect(formatDate('2026-12-13T12:00:00.000Z', true)).toBe('13 Dec 2026, 3:00 PM');
+  });
+});

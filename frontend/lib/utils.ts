@@ -20,7 +20,7 @@ export function formatDate(iso: string, withTime = false): string {
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Addis_Ababa',
     ...(withTime ? { hour: 'numeric', minute: '2-digit', hour12: true } : {}),
-  }).format(d).replace(/(am|pm)/, (s) => s.toUpperCase());
+  }).format(d).replace(/\b(am|pm)\b/, (s) => s.toUpperCase());
 }
 
 export function timeAgo(iso: string, now = Date.now()): string {
