@@ -230,6 +230,7 @@
     "DRAFT": "Draft",
     "PUBLISHED": "Registration open",
     "MISSED_GOAL": "Registration closed",
+    "WON": "Won",
     "LIVE": "Live",
     "PAUSED": "Paused",
     "CLOSED": "Closed · awaiting results",
