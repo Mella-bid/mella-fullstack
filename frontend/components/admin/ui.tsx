@@ -12,6 +12,7 @@ import { useAdmin } from '@/hooks/use-admin';
 import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
 import { errorMessage } from '@/lib/forms';
+import { fromAddisInput } from '@/lib/time';
 import { cn } from '@/lib/utils';
 
 /** Hides a page from people without the permission. The API refuses them regardless. */
@@ -124,7 +125,8 @@ export function ActionDialog({ open, onClose, title, description, fields, submit
         if (f.type === 'checkbox') out[f.name] = !!v;
         else if (v === '' || v === undefined) continue;
         else if (f.type === 'number') out[f.name] = Number(v);
-        else if (f.type === 'datetime-local') out[f.name] = new Date(v).toISOString();
+        // Staff enter every time in Addis Ababa time, whatever their device is set to.
+        else if (f.type === 'datetime-local') out[f.name] = fromAddisInput(v);
         else out[f.name] = v;
       }
       await onSubmit(out);
@@ -152,7 +154,7 @@ export function ActionDialog({ open, onClose, title, description, fields, submit
           if (f.type === 'textarea') return <TextareaField key={f.name} label={f.label} hint={f.hint} rows={f.rows ?? 3} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} error={err} optional={!f.required} />;
           if (f.type === 'select') return <SelectField key={f.name} label={f.label} hint={f.hint} options={f.options} placeholder={f.placeholder ?? 'Choose…'} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} error={err} />;
           if (f.type === 'checkbox') return <Checkbox key={f.name} label={f.label} checked={!!values[f.name]} onChange={(e) => set(f.name, e.target.checked)} error={err} />;
-          return <Field key={f.name} label={f.label} type={f.type} hint={f.hint} placeholder={f.placeholder} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} error={err} optional={!f.required} className={f.mono ? 'font-mono uppercase' : undefined} step={f.type === 'number' ? '0.01' : undefined} />;
+          return <Field key={f.name} label={f.type === 'datetime-local' && !f.label.includes('Addis') ? `${f.label} (Addis Ababa time)` : f.label} type={f.type} hint={f.hint} placeholder={f.placeholder} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} error={err} optional={!f.required} className={f.mono ? 'font-mono uppercase' : undefined} step={f.type === 'number' ? '0.01' : undefined} />;
         })}
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>

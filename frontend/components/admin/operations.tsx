@@ -14,7 +14,8 @@ import { useAdmin } from '@/hooks/use-admin';
 import { useFetch } from '@/hooks/use-fetch';
 import { useToast } from '@/hooks/use-toast';
 import { errorMessage } from '@/lib/forms';
-import { CATEGORY_LABEL, etb, fromLocalInput, humanize, PRIORITY_TONE, toLocalInput } from '@/lib/format';
+import { CATEGORY_LABEL, etb, humanize, PRIORITY_TONE } from '@/lib/format';
+import { fromAddisInput, toAddisInput } from '@/lib/time';
 import { cn, formatDate, timeAgo } from '@/lib/utils';
 import { adminService } from '@/services/admin';
 import type { Approval, Dispute, Task, TaskPriority, TaskStatus } from '@/types/admin';
@@ -187,8 +188,8 @@ function TaskDrawer({ id, onClose, onChanged }: { id: string; onClose: () => voi
             {t.canManage && <SelectField label="Department" value={t.department?.id ?? ''} disabled={busy} placeholder="No department" onChange={(e) => update({ departmentId: e.target.value || null }, 'Department changed.')} options={pickers.departmentOptions} />}
             {t.canManage && <SelectField label="Priority" value={t.priority} disabled={busy} onChange={(e) => update({ priority: e.target.value }, 'Priority updated.')} options={PRIORITIES.map((p) => ({ value: p, label: humanize(p) }))} />}
             {t.canManage && (
-              <Field key={t.dueAt ?? 'none'} label="Deadline" type="datetime-local" defaultValue={toLocalInput(t.dueAt)} disabled={busy} optional
-                onBlur={(e) => { if (e.target.value !== toLocalInput(t.dueAt)) void update({ dueAt: e.target.value ? fromLocalInput(e.target.value) : null }, 'Deadline updated.'); }} />
+              <Field key={t.dueAt ?? 'none'} label="Deadline (Addis Ababa time)" type="datetime-local" defaultValue={toAddisInput(t.dueAt)} disabled={busy} optional
+                onBlur={(e) => { if (e.target.value !== toAddisInput(t.dueAt)) void update({ dueAt: e.target.value ? fromAddisInput(e.target.value) : null }, 'Deadline updated.'); }} />
             )}
           </div>
           {t.canManage && <p className="text-xs text-ink-muted">Assigning a task never grants permissions. If it names a permission, only people who already hold it can be chosen.</p>}

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowRight, ChevronLeft, ChevronRight, ShieldCheck } from 'l
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Countdown } from '@/components/landing/countdown';
+import { ClockLabel, ClockValue } from './clock';
 import { etb } from '@/lib/format';
 import { countdownOf, priceOf } from '@/lib/marketplace';
 import { cn } from '@/lib/utils';
@@ -104,7 +104,7 @@ export function HeroBanner({ lots, liveTotal, openTotal }: { lots: PublicAuction
             <p className="flex flex-wrap items-center gap-2 text-[0.78rem] font-bold uppercase tracking-[0.2em]">
               {live
                 ? <span className="inline-flex items-center gap-1.5 rounded-full bg-coral-500 px-2.5 py-1 text-white"><span className="size-1.5 rounded-full bg-white animate-pulse-dot" aria-hidden />{t('liveNow')}</span>
-                : <span className="text-marigold-300">{t('openingSoon')}</span>}
+                : <span className="text-marigold-300">{t('openForRegistration')}</span>}
               {a.category && <span className="text-white/50">{a.category.name}</span>}
             </p>
             <h1 className="mt-4 font-display text-[clamp(2.1rem,5.2vw,3.9rem)] font-black leading-[1.02]">
@@ -114,7 +114,7 @@ export function HeroBanner({ lots, liveTotal, openTotal }: { lots: PublicAuction
 
             <dl className="mt-7 grid max-w-lg grid-cols-2 gap-4 rounded-2xl border border-white/15 bg-white/5 p-4 backdrop-blur">
               <div><dt className="text-xs font-semibold uppercase tracking-wider text-white/55">{tm(`price.${price.label}`)}</dt><dd className="mt-0.5 whitespace-nowrap font-display text-xl font-extrabold tabular sm:text-3xl">{etb(price.amount)}</dd></div>
-              {clock && <div><dt className="text-xs font-semibold uppercase tracking-wider text-white/55">{tm(`clock.${clock.label}`)}</dt><dd className="mt-0.5 whitespace-nowrap font-display text-xl font-extrabold tabular sm:text-3xl"><Countdown to={clock.to} endedLabel={tm('now')} /></dd></div>}
+              {clock && <div><dt className="text-xs font-semibold uppercase tracking-wider text-white/55"><ClockLabel clock={clock} /></dt><dd className={cn('mt-0.5 font-display font-extrabold tabular', clock.label === 'waiting' ? 'text-lg sm:text-xl' : 'whitespace-nowrap text-xl sm:text-3xl')}><ClockValue clock={clock} /></dd></div>}
               <div className="col-span-2 border-t border-white/10 pt-3 text-sm text-white/65">
                 {Number(a.registrationFee) > 0 ? tm.rich('entryFee', { amount: etb(a.registrationFee), b: (c) => c }) : tm('freeEntry')}
                 {a.bidCount > 0 && ` · ${tm('bids', { count: a.bidCount })}`}

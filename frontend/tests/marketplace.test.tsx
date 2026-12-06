@@ -40,8 +40,13 @@ describe('marketplace helpers', () => {
     const l = lot({ status: 'LIVE' });
     expect(countdownOf(l)).toEqual({ label: 'ends', to: l.endsAt });
     expect(countdownOf(lot({ status: 'COMPLETED' }))).toBeNull();
-    // Past its opening time but still waiting for registrations: no countdown stuck at zero.
-    expect(countdownOf(lot({ startsAt: new Date(Date.now() - 60_000).toISOString() }))).toBeNull();
+    // Past its opening time but still waiting for registrations: how many more, not a countdown stuck at zero.
+    const past = new Date(Date.now() - 60_000).toISOString();
+    expect(countdownOf(lot({ startsAt: past, registrationGoal: 5, confirmedRegistrations: 2 }))).toEqual({ label: 'waiting', needed: 3 });
+    expect(countdownOf(lot({ startsAt: past, registrationGoal: 2, confirmedRegistrations: 2 }))).toEqual({ label: 'waiting', needed: 0 });
+    expect(countdownOf(lot({ status: 'PAUSED' }))).toBeNull();
+    // Closing time passed before the goal was met: it will never open.
+    expect(countdownOf(lot({ startsAt: past, endsAt: past }))).toBeNull();
   });
 
   it('features live lots first, then the next to open, and only lots with a photo', () => {

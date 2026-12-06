@@ -1,7 +1,7 @@
 import { Clock, Gavel, ImageOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { Countdown } from '@/components/landing/countdown';
+import { ClockLabel, ClockValue } from './clock';
 import { etb } from '@/lib/format';
 import { countdownOf, priceOf } from '@/lib/marketplace';
 import { cn } from '@/lib/utils';
@@ -41,7 +41,7 @@ export function MarketCard({ a, href = `/auctions/${a.id}`, priority }: { a: Pub
         <div className="absolute left-3 top-3"><StatusPill status={a.status} /></div>
         {clock && (
           <div className={cn('absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold tabular shadow-sm backdrop-blur', live ? 'bg-night/85 text-white' : 'bg-white/90 text-night')}>
-            <Clock className="size-3.5" aria-hidden /><span className="font-semibold opacity-75">{t(`clock.${clock.label}`)}</span><Countdown to={clock.to} endedLabel={t('now')} />
+            <Clock className="size-3.5" aria-hidden /><span className="font-semibold opacity-75"><ClockLabel clock={clock} /></span><ClockValue clock={clock} />
           </div>
         )}
       </div>
