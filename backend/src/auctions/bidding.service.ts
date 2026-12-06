@@ -397,6 +397,33 @@ export class BiddingService implements OnModuleInit {
     await tx.notification.create({ data: { userId: bid.userId, type: 'AUCTION', ...notice('auction.bidVoided', { title: a.title, amount: bid.amount.toString(), reason }) } });
   }
 
+  /**
+   * A suspended or deactivated customer cannot win: every valid bid of theirs in an auction whose result is
+   * not final yet is voided at once, and each auction's leading bid is recomputed. The suspension itself
+   * already needed `customers.manage` and a fresh password, so each void is recorded as an approval that
+   * was decided by the person who changed the account status.
+   */
+  async voidBidsOfInactiveCustomer(tx: Prisma.TransactionClient, userId: string, actor: Actor, statusReason: string) {
+    const bids = await tx.bid.findMany({
+      where: { userId, void: null, auction: { status: { in: ['LIVE', 'PAUSED', 'CLOSED'] } } },
+      orderBy: { sequence: 'desc' }, select: { id: true, auctionId: true, amount: true, sequence: true },
+    });
+    const reason = `Account suspended: ${statusReason}`;
+    for (const b of bids) {
+      // A pending manual void request for the same bid would fail later (already void): withdraw it.
+      await tx.approvalRequest.updateMany({ where: { type: 'BID_VOID', entityType: 'Bid', entityId: b.id, status: 'PENDING' }, data: { status: 'CANCELLED', decidedAt: new Date(), decisionNote: 'Bid voided automatically when the account was suspended.' } });
+      const now = new Date();
+      const approval = await tx.approvalRequest.create({
+        data: {
+          type: 'BID_VOID', status: 'APPROVED', entityType: 'Bid', entityId: b.id, reason, requestedById: actor.id, decidedById: actor.id, decidedAt: now, executedAt: now,
+          decisionNote: 'Voided automatically because the customer’s account was suspended.', payload: { auctionId: b.auctionId, amount: b.amount.toString(), sequence: b.sequence, automatic: true },
+        },
+      });
+      await this.performVoid(tx, b.id, reason, approval.id, actor);
+    }
+    return bids.length;
+  }
+
   // ---------------------------------------------------------------- admin: disputes
 
   async adminDisputes(actor: Actor, q: { page: number; limit: number; status?: string }) {

@@ -167,7 +167,9 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
   const setTime = (k: 'startsAt' | 'endsAt' | 'registrationClosesAt') => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const locked = auction && auction.status !== 'DRAFT';
   const moneyLocked = locked && ((auction?.registrationCount ?? 0) > 0 || auction?.status !== 'PUBLISHED' || (auction?.confirmedRegistrations ?? 0) > 0);
-  const scheduleLocked = locked && auction?.status !== 'PUBLISHED';
+  // Dates are fixed once bidding has started or any customer has paid (a payment that was not rejected).
+  const schedulePaid = (auction?.paymentCount ?? 0) > 0;
+  const scheduleLocked = locked && (auction?.status !== 'PUBLISHED' || schedulePaid);
 
   async function save() {
     setBusy(true); setErrors({}); setFormError(null);
@@ -235,7 +237,7 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
         </div>
       </SectionCard>
 
-      <SectionCard title="Schedule" description={scheduleLocked ? 'Locked once bidding has started.' : 'All times are Addis Ababa time (EAT), whatever your device is set to. Customers see them in their own time.'}>
+      <SectionCard title="Schedule" description={scheduleLocked ? (schedulePaid && auction?.status === 'PUBLISHED' ? 'Locked: a customer has paid against these dates.' : 'Locked once bidding has started.') : 'All times are Addis Ababa time (EAT), whatever your device is set to. Customers see them in their own time.'}>
         <div className="grid gap-6 p-5 md:grid-cols-2 xl:grid-cols-3">
           <AddisTimeField label="Bidding opens" value={f.startsAt} onChange={setTime('startsAt')} error={errors.startsAt} disabled={scheduleLocked} picks={opensPicks()} />
           <AddisTimeField label="Bidding closes" value={f.endsAt} onChange={setTime('endsAt')} error={errors.endsAt} disabled={scheduleLocked} picks={afterOpening(f.startsAt)}

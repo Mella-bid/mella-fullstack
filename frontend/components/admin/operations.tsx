@@ -355,7 +355,7 @@ export function CustomerDetail({ id }: { id: string }) {
         )}
       </div>
       <ActionDialog open={dialog} onClose={() => setDialog(false)} title={suspend ? 'Suspend this customer' : 'Reactivate this customer'}
-        description={suspend ? 'They are signed out everywhere and cannot sign in or bid until reactivated.' : undefined}
+        description={suspend ? 'They are signed out everywhere and cannot sign in or bid until reactivated. Their bids in auctions without a final result are voided at once and cannot be restored.' : undefined}
         fields={[{ name: 'reason', label: 'Reason (sent to the customer and recorded)', type: 'textarea', required: true }]} submitLabel={suspend ? 'Suspend' : 'Reactivate'} variant={suspend ? 'danger' : 'primary'}
         onSubmit={async (v) => { await adminService.customerStatus(id, suspend ? 'SUSPENDED' : 'ACTIVE', v.reason); void reload(); }} />
     </Gate>
