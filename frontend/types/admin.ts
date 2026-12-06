@@ -74,7 +74,7 @@ export interface AdminPayment extends Payment {
 export interface AdminAuction extends Omit<PublicAuction, 'images'> {
   description: string; specifications: Spec[]; categoryId: string | null; createdBy?: PersonRef; winner?: PersonRef | null;
   images?: { id: string; sortOrder: number; url: string }[]; registrationStats?: Partial<Record<RegistrationStatus, number>>;
-  openDisputes?: number; pendingApproval?: { id: string; type: string; reason: string; createdAt: string } | null;
+  openDisputes?: number; pendingApproval?: { id: string; type: string; reason: string; createdAt: string } | null; paymentCount?: number;
   registrationCount?: number; publishedAt: string | null; closedAt: string | null; completedAt: string | null; cancelledAt: string | null; pausedAt: string | null;
   winnerId: string | null; winningBidId: string | null; currentBidId: string | null; updatedAt: string;
 }
@@ -160,7 +160,7 @@ export interface DashboardData {
   customers?: { total: number; verified: number; newThisWeek: number };
   registrations?: { awaitingPayment: number; awaitingEligibility: number; approved: number; pending: number };
   payments?: { pending: number; flagged: number; infoRequired: number; assignedToMe: number };
-  auctions?: { active: number; upcoming: number; completed: number; drafts: number; totalBids: number; winningBidders: number; goalAtRisk: { id: string; title: string; startsAt: string; registrationGoal: number; confirmed: number }[] };
+  auctions?: { active: number; upcoming: number; completed: number; drafts: number; totalBids: number; winningBidders: number; goalAtRisk: { id: string; title: string; startsAt: string; registrationGoal: number; confirmed: number }[]; missedGoal: { id: string; title: string; endsAt: string; registrationGoal: number; payments: number }[] };
   refunds?: { pending: number; completed: number; completedAmount: number; awaitingMe: number };
   finance?: FinanceSummary;
   departments?: { id: string; key: string; name: string; members: number; actionsLast7Days: number; openTasks: number }[];

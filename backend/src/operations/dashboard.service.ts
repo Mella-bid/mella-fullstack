@@ -45,15 +45,18 @@ export class DashboardService {
       out.payments = { pending, flagged, infoRequired, assignedToMe };
     }
     if (can('auctions.read', 'reports.read')) {
-      const soon = new Date(Date.now() + 48 * 3_600_000);
-      const [active, upcoming, completed, totalBids, winners, drafts, atRisk] = await Promise.all([
+      const now = new Date();
+      const soon = new Date(now.getTime() + 48 * 3_600_000);
+      const [active, upcoming, completed, totalBids, winners, drafts, atRisk, missed] = await Promise.all([
         this.prisma.auction.count({ where: { status: { in: ['LIVE', 'PAUSED'] } } }),
-        this.prisma.auction.count({ where: { status: 'PUBLISHED' } }),
+        this.prisma.auction.count({ where: { status: 'PUBLISHED', endsAt: { gt: now } } }),
         this.prisma.auction.count({ where: { status: 'COMPLETED' } }),
         this.prisma.bid.count({ where: { void: null } }),
         this.prisma.auction.count({ where: { status: 'COMPLETED', winnerId: { not: null } } }),
         this.prisma.auction.count({ where: { status: 'DRAFT' } }),
-        this.prisma.auction.findMany({ where: { status: 'PUBLISHED', startsAt: { lte: soon } }, select: { id: true, title: true, startsAt: true, registrationGoal: true }, orderBy: { startsAt: 'asc' }, take: 10 }),
+        this.prisma.auction.findMany({ where: { status: 'PUBLISHED', startsAt: { lte: soon }, endsAt: { gt: now } }, select: { id: true, title: true, startsAt: true, registrationGoal: true }, orderBy: { startsAt: 'asc' }, take: 10 }),
+        // Closing time passed before the goal was met: bidding never opened. Cancelling refunds every paid fee.
+        this.prisma.auction.findMany({ where: { status: 'PUBLISHED', endsAt: { lte: now } }, select: { id: true, title: true, endsAt: true, registrationGoal: true, _count: { select: { payments: { where: { status: { not: 'REJECTED' } } } } } }, orderBy: { endsAt: 'asc' }, take: 20 }),
       ]);
       const counts = atRisk.length
         ? new Map((await this.prisma.auctionRegistration.groupBy({ by: ['auctionId'], where: { auctionId: { in: atRisk.map((a) => a.id) }, status: { in: ['PAYMENT_VERIFIED', 'APPROVED'] } }, _count: { _all: true } })).map((r) => [r.auctionId, r._count._all]))
@@ -61,6 +64,7 @@ export class DashboardService {
       out.auctions = {
         active, upcoming, completed, drafts, totalBids, winningBidders: winners,
         goalAtRisk: atRisk.map((a) => ({ ...a, confirmed: counts.get(a.id) ?? 0 })).filter((a) => a.confirmed < a.registrationGoal),
+        missedGoal: missed.map(({ _count, ...a }) => ({ ...a, payments: _count.payments })),
       };
     }
     if (can('refunds.read', 'reports.read')) {

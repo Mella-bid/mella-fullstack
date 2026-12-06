@@ -1,6 +1,6 @@
 # Mella pre-launch QA report — December 2026
 
-**Date:** 6 December 2026 · **Branch:** `qa/pre-launch-2026-12` (from `main` at `5782eba`)
+**Date:** 6 December 2026 · **Branch:** `qa/pre-launch-2026-12` (from `main` at `5782eba`, merged as `e6c5971`); follow-up decisions M-3 to M-5 on `qa/decisions-m3-m5`
 **Environment:** local Docker stack (`docker-compose.yml`, http://localhost:3000), backend tests against the disposable `mella-test-pg` database. Production (Vercel / Render) and its database were **not** touched.
 **Data:** existing local showcase accounts (`test-accounts.local.md`) plus new `qa-*@mella.test` customers and `QA lot …` / `QA2 lot …` auctions created by the test scripts. All payment references are made-up test values; no real money moved.
 
@@ -10,8 +10,8 @@
 | --- | --- | --- | --- |
 | Critical | 0 | 0 | 0 |
 | High | 3 | 3 | 0 |
-| Medium | 5 | 2 | 3 |
-| Low | 11 | 0 | 11 |
+| Medium | 5 | 5 | 0 |
+| Low | 11 | 1 | 10 |
 
 No critical security hole was found: authentication, authorisation, IDOR checks, CSRF origin checks, separation of duties and the concurrency guards on bids, registrations, payment decisions and finalisation all held up under direct API testing, including parallel requests.
 
@@ -68,7 +68,7 @@ Format: **ID — title** · type · severity · status.
 - **Expected:** a lot whose closing time has passed is not offered; the customer cannot pay for it.
 - **Actual:** the lot is featured as "Open for registration", the room shows the Telebirr instructions and *Register and submit payment*. A customer who follows the instructions sends money in Telebirr first, then gets "Registration for this auction has closed". A customer who had registered earlier can still submit a fee for it (`POST /me/payments` accepted it).
 - **Fix:** the public list leaves out PUBLISHED lots whose closing time has passed (all phases except "Ended"); the auction room only offers registration and payment while the registration window is open; the API refuses fee submissions once the auction's closing time has passed.
-- **Still open (see M-3):** someone has to cancel such lots so paid fees are refunded.
+- **Follow-up (M-3, now fixed):** staff are prompted on the dashboard to cancel such lots so paid fees are refunded.
 
 ### Medium
 
@@ -91,28 +91,34 @@ Format: **ID — title** · type · severity · status.
 - **Fix:** withdraw now runs in a transaction that locks the registration row, like payment submission.
 
 #### M-3 — Missed goal: the customer promise "your fee is refunded" depends on a manual cancel nobody is prompted to do
-*Business-logic gap · Medium · Open*
+*Business-logic gap · Medium · Fixed (owner's decision: prompt staff)*
 
 - **Steps:** a PUBLISHED lot reaches its closing time without meeting its goal.
 - **Expected (as the site promises on the login page and auction page):** fees are refunded.
 - **Actual:** the scheduler deliberately leaves such lots alone; they stay PUBLISHED. The staff dashboard lists them under "Goal at risk" with "Opens 4 days ago", and counts them as "upcoming". Refunds only happen if someone cancels the auction.
-- **Recommendation:** decide the policy. Either the scheduler files an AUCTION_CANCEL approval automatically for lots past their closing time, or the dashboard shows them as "Missed goal — cancel to refund" with a direct action. (Not changed: this is a product decision.)
+- **Recommendation:** decide the policy. Either the scheduler files an AUCTION_CANCEL approval automatically for lots past their closing time, or the dashboard shows them as "Missed goal — cancel to refund" with a direct action.
+- **Decision:** prompt staff.
+- **Fix:** the admin dashboard has a new "Missed goal: cancel to refund" card listing PUBLISHED lots past their closing time, with the number of payments to refund and a link to the lot, where staff use the existing cancel action (four-eyes approval, which refunds every verified fee). Such lots no longer count as "upcoming" or appear under "Goal at risk" (this also fixes L-10).
 
 #### M-4 — Dates of a published auction can be changed after customers have paid
-*Inconsistency · Medium · Open*
+*Inconsistency · Medium · Fixed (owner's decision: no date changes after a customer paid)*
 
 - **Steps:** publish an auction, let a customer pay the fee, then `PATCH /admin/auctions/:id` with a new `startsAt` / `endsAt` (even in the past).
 - **Expected (per the API's own message "Fees, prices and dates are locked once customers have registered"):** dates are locked, or at least cannot move into the past.
 - **Actual:** fees and prices are locked, but dates stay editable while PUBLISHED, including an opening date in the past (the scheduler then opens bidding at once).
 - **Recommendation:** decide whether rescheduling after payment is allowed. If yes, reword the message and refuse past dates; if no, add the schedule fields to the lock.
+- **Decision:** no date may change once a customer has paid.
+- **Fix:** `startsAt`, `endsAt` and `registrationClosesAt` are refused with `AUCTION_LOCKED` once the lot has any non-rejected payment (and, as before, once it has left PUBLISHED). Dates sent back unchanged (compared to the minute) still save, so other text edits work. The admin form greys out the schedule with "Locked: a customer has paid against these dates." Note: **resuming a paused auction can still extend `endsAt`**; that is kept on purpose as an operational control for the time lost while paused.
 
 #### M-5 — Suspended customer can still be named winner
-*Business-logic gap · Medium · Open*
+*Business-logic gap · Medium · Fixed (owner's decision: void automatically)*
 
 - **Steps:** suspend a customer who holds the highest bid, then close and finalise.
 - **Expected:** policy decision: their bids are voided or they are skipped.
 - **Actual:** finalisation picks the highest non-voided bid regardless of account status (found in code review; suspension does revoke their sessions, so they cannot bid further).
 - **Recommendation:** document that staff must void a suspended bidder's bids (existing four-eyes void), or warn on the finalise screen.
+- **Decision:** void automatically.
+- **Fix:** setting a customer to any non-active status voids, in the same transaction, all their bids in LIVE, PAUSED or CLOSED auctions (newest first, so the highest bid moves to the next bidder). Each void is recorded as an APPROVED `BID_VOID` approval marked `automatic`, any pending manual void request for those bids is cancelled, and the count is added to the audit entry. The suspend dialog warns that this cannot be undone; reactivating the account does not restore the bids. Completed auctions are not touched.
 
 ### Low
 
@@ -127,7 +133,7 @@ Format: **ID — title** · type · severity · status.
 | L-7 | Expired PUBLISHED lot's own page still shows the "Registration open" badge | UI/UX | Open the lot's URL directly | "closed" badge → "Registration open" (the panel now says registration is closed) | Show a "Closed" badge for PUBLISHED lots past their closing time |
 | L-8 | Bid amount accepts numeric strings such as `"1e3"` | Validation | `POST /auctions/:id/bids {"amount":"1e3"}` | 400 → accepted as 1,000 ETB | Accept JSON numbers only (the UI always sends numbers) |
 | L-9 | Fee for a lot whose registration has closed can still be paid if registered earlier | Business logic | Register before `registrationClosesAt`, pay after | probably allowed (by design?) → allowed | Confirm the policy; now refused only after the closing time (H-3) |
-| L-10 | Admin dashboard counts expired PUBLISHED lots as "upcoming" | UI/UX | Dashboard "Active auctions" tile | 0 upcoming → 2 upcoming | Part of M-3 |
+| L-10 | Admin dashboard counts expired PUBLISHED lots as "upcoming" | UI/UX | Dashboard "Active auctions" tile | 0 upcoming → 2 upcoming | **Fixed with M-3** |
 | L-11 | Losers who never bid get outcome LOST | Inconsistency | Approved registrant with no bids, finalise | no outcome / "did not bid" → LOST | Only mark registrations with bids as LOST |
 
 ## 4. Workflow and edge-case results (live API runs)
@@ -159,6 +165,9 @@ All fixes keep the existing stack, structure and design; no features were added.
 | H-3 | Public list (both query paths) leaves out PUBLISHED lots past their closing time; fee submission refused after the closing time; auction room offers registration/payment only inside the registration window | `backend/src/auctions/bidding.service.ts`, `backend/src/payments/payments.service.ts`, `frontend/components/auctions/auction-room.tsx` | e2e H-3 (fails on old code, passes now); browser: the expired Smart TV lot no longer appears under "All open", and its room shows "Registration for this auction is closed." with no pay form |
 | M-1 | New `statusFilter()` helper validates `status` against the Prisma enum in the 8 admin lists → 400 `VALIDATION_FAILED` | `backend/src/common/errors.ts` + 7 services | e2e M-1 (fails on old code, passes now); live VAL-1 ×7 |
 | M-2 | Withdraw runs in a transaction that locks the registration row | `backend/src/auctions/bidding.service.ts` | e2e M-2 passes (the race is timing-dependent and did not reproduce on the old code either, so this test guards against regressions rather than proving the fix) |
+| M-3 | Dashboard "Missed goal: cancel to refund" card; expired lots left out of "upcoming" and "Goal at risk" | `backend/src/operations/dashboard.service.ts`, `frontend/components/admin/overview.tsx`, `frontend/types/admin.ts` | e2e M-3; browser: the card lists the two expired local lots ("Closed 2 days ago · 2 payments to refund"), tile reads "0 upcoming" |
+| M-4 | Schedule fields locked once a non-rejected payment exists; `paymentCount` returned to the admin form, which locks the schedule section | `backend/src/auctions/auctions.service.ts`, `frontend/components/admin/auctions.tsx`, `frontend/types/admin.ts` | e2e M-4 (changed date refused, unchanged dates accepted) |
+| M-5 | Suspending a customer auto-voids their bids in unfinished auctions with a recorded automatic approval | `backend/src/auctions/bidding.service.ts`, `backend/src/operations/operations.module.ts`, `frontend/components/admin/operations.tsx` | e2e M-5 (suspended leader's bid voided, next bidder wins at finalise) |
 
 **Regression runs after the fixes**
 
@@ -166,21 +175,23 @@ All fixes keep the existing stack, structure and design; no features were added.
 | --- | --- | --- |
 | Backend `typecheck` | pass | pass |
 | Backend `test` (unit) | 92 passed | 93 passed |
-| Backend `test:e2e` | 167 passed / 14 suites | 172 passed / 15 suites (5 new in `test/qa-regressions.e2e-spec.ts`) |
+| Backend `test:e2e` | 167 passed / 14 suites | 172 passed / 15 suites (5 new in `test/qa-regressions.e2e-spec.ts`); after M-3 to M-5: **175 passed / 15 suites** (3 more in the same file) |
 | Frontend `test` (Docker) | 110 passed | 110 passed |
 | Frontend `typecheck` | pass | pass |
 | Live customer + admin workflow (`flow.mjs`) | 79/94 (see §4) | 94/94 (the script itself was corrected for the reference race and the `"1e3"` case, see §4) |
 | Live business-rule scenarios (`flow2.mjs`) | 19/22 | 22/22 |
 
+After the M-3 to M-5 changes the full run was repeated: backend typecheck pass, 93 unit, 175 e2e; frontend 110 Vitest, typecheck pass. The live scripts (`flow.mjs`, `flow2.mjs`) were not re-run for M-3 to M-5; those changes are covered by the e2e tests and a browser check of the dashboard.
+
 (No unit tests were added or changed on this branch; the 92 → 93 difference between the two runs was not investigated. Both runs had zero failures.)
 
 ## 6. Remaining open issues
 
-Nothing Critical or High remains open. Open, in priority order:
+Nothing Critical or High remains open.
 
-1. **M-3** Missed-goal lots need a refund policy and a staff prompt (product decision).
-2. **M-4** Decide whether dates may change after customers paid; at least refuse past dates.
-3. **M-5** Decide how a suspended leading bidder is handled at finalisation.
-4. **L-1 … L-11** in §3 (UX polish, one minor staff-side visibility gap L-6, one performance item L-5).
+Nothing Medium remains open either: M-3, M-4 and M-5 were fixed as the owner decided (see §3).
+
+1. **L-1 … L-11** in §3, except L-10 (fixed with M-3): UX polish, one minor staff-side visibility gap L-6, one performance item L-5.
+2. Not checked in the browser: the locked schedule on the admin auction edit form (covered by the M-4 e2e test only).
 
 Also still to do outside this review: test Telegram, email codes and Cloudinary against real accounts on a staging host, drive the four-person refund chain with real staff accounts, check tablet widths, and get the Amharic text (including the new `payment.verifiedEnded` line) reviewed by a native speaker.

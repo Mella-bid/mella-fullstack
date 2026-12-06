@@ -83,10 +83,11 @@ export class AuctionsService implements OnModuleInit {
       },
     });
     if (!a) throw notFound('Auction');
-    const [byStatus, openDisputes, pendingApproval] = await Promise.all([
+    const [byStatus, openDisputes, pendingApproval, paymentCount] = await Promise.all([
       this.prisma.auctionRegistration.groupBy({ by: ['status'], where: { auctionId: id }, _count: { _all: true } }),
       this.prisma.bidDispute.count({ where: { auctionId: id, status: { in: ['OPEN', 'UNDER_REVIEW'] } } }),
       this.prisma.approvalRequest.findFirst({ where: { entityType: 'Auction', entityId: id, status: 'PENDING' }, select: { id: true, type: true, reason: true, createdAt: true } }),
+      this.prisma.payment.count({ where: { auctionId: id, status: { not: 'REJECTED' } } }),
     ]);
     const registrationStats = Object.fromEntries(byStatus.map((r) => [r.status, r._count._all]));
     return {
@@ -96,6 +97,8 @@ export class AuctionsService implements OnModuleInit {
       confirmedRegistrations: (registrationStats.PAYMENT_VERIFIED ?? 0) + (registrationStats.APPROVED ?? 0),
       openDisputes,
       pendingApproval,
+      /** Dates are locked once this is above zero (payments that were not rejected). */
+      paymentCount,
     };
   }
 
@@ -148,11 +151,18 @@ export class AuctionsService implements OnModuleInit {
     const touched = Object.keys(dto).filter((k) => (dto as any)[k] !== undefined);
     const registrations = await this.prisma.auctionRegistration.count({ where: { auctionId: id, status: { notIn: ['WITHDRAWN'] } } });
     if (a.status !== 'DRAFT') {
-      // Terms customers paid against are frozen once anyone has registered or bidding has started.
+      // Terms customers paid against are frozen: fees and prices once anyone has registered, dates once anyone
+      // has paid (a payment that was not rejected), and everything once bidding has started.
       const lockedMoney = registrations > 0 || a.status !== 'PUBLISHED';
-      const blocked = touched.filter((k) => (lockedMoney && (MONEY_FIELDS as readonly string[]).includes(k)) || (a.status !== 'PUBLISHED' && (SCHEDULE_FIELDS as readonly string[]).includes(k)));
+      const paid = await this.prisma.payment.count({ where: { auctionId: id, status: { not: 'REJECTED' } } });
+      const lockedDates = paid > 0 || a.status !== 'PUBLISHED';
+      // Forms send every date back; only a date that actually changes counts as an edit.
+      // Compared to the minute: the admin form edits times in whole minutes.
+      const time = (v: unknown) => (v instanceof Date ? Math.floor(v.getTime() / 60_000) : v ?? null);
+      const dateChanged = (k: string) => time((dto as any)[k]) !== time((a as any)[k]);
+      const blocked = touched.filter((k) => (lockedMoney && (MONEY_FIELDS as readonly string[]).includes(k)) || (lockedDates && (SCHEDULE_FIELDS as readonly string[]).includes(k) && dateChanged(k)));
       if (blocked.length) {
-        throw invalid('Fees, prices and dates are locked once customers have registered or bidding has started.', 'TERMS_LOCKED', Object.fromEntries(blocked.map((k) => [k, ['Locked for this auction.']])));
+        throw invalid('Fees and prices are locked once customers have registered, dates once a customer has paid, and everything once bidding has started.', 'TERMS_LOCKED', Object.fromEntries(blocked.map((k) => [k, ['Locked for this auction.']])));
       }
     }
     if (dto.categoryId !== undefined) await this.assertCategory(dto.categoryId);

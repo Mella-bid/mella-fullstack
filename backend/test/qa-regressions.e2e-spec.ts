@@ -130,4 +130,68 @@ describe('Pre-launch QA regressions (e2e)', () => {
       expect(r.status === 'WITHDRAWN' && r.payments.length > 0).toBe(false);
     }
   });
+
+  it('M-3: lots past their closing time without reaching the goal are listed for staff to cancel', async () => {
+    const s = await team();
+    const admin = await createStaff(t, { role: 'SUPER_ADMIN', name: 'Super Admin' });
+    const auctionId = await publishedAuction(s.manager.agent, { registrationGoal: 5 });
+    const c = await registerAndSignIn(t);
+    await payFee(c, auctionId);
+    await t.prisma.auction.update({ where: { id: auctionId }, data: { startsAt: new Date(Date.now() - 3 * 3_600_000), endsAt: new Date(Date.now() - 3_600_000) } });
+
+    const d = await admin.agent.get('/api/v1/admin/dashboard').expect(200);
+    expect(d.body.auctions.missedGoal).toEqual([expect.objectContaining({ id: auctionId, payments: 1 })]);
+    expect(d.body.auctions.goalAtRisk.map((a: { id: string }) => a.id)).not.toContain(auctionId);
+    expect(d.body.auctions.upcoming).toBe(0);
+  });
+
+  it('M-4: dates are locked once a customer has paid, but saving them unchanged still works', async () => {
+    const s = await team();
+    const auctionId = await publishedAuction(s.manager.agent);
+    const later = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+    // Before anyone paid, the schedule can still move.
+    await s.manager.agent.patch(`/api/v1/admin/auctions/${auctionId}`).send({ startsAt: later(2), endsAt: later(5) }).expect(200);
+
+    const c = await registerAndSignIn(t);
+    await payFee(c, auctionId);
+    const res = await s.manager.agent.patch(`/api/v1/admin/auctions/${auctionId}`).send({ endsAt: later(8) }).expect(400);
+    expect(res.body.code).toBe('TERMS_LOCKED');
+    expect(res.body.fieldErrors.endsAt).toBeDefined();
+
+    // The admin form sends every field back: unchanged dates and new text are fine.
+    const a = await s.manager.agent.get(`/api/v1/admin/auctions/${auctionId}`).expect(200);
+    expect(a.body.paymentCount).toBe(1);
+    await s.manager.agent.patch(`/api/v1/admin/auctions/${auctionId}`).send({ title: 'Espresso machine (serviced)', startsAt: a.body.startsAt, endsAt: a.body.endsAt }).expect(200);
+  });
+
+  it('M-5: suspending a customer voids their bids in unfinished auctions and recomputes the leader', async () => {
+    const s = await team();
+    const admin = await createStaff(t, { role: 'SUPER_ADMIN', name: 'Super Admin' });
+    const auctionId = await publishedAuction(s.manager.agent);
+    const a = await registerAndSignIn(t);
+    const b = await registerAndSignIn(t);
+    for (const c of [a, b]) {
+      const fee = await payFee(c, auctionId);
+      await verify(s.verifier.agent, fee.paymentId).then((r) => expect(r.status).toBe(200));
+    }
+    await goLive(s.manager.agent, auctionId);
+    await a.agent.post(`/api/v1/auctions/${auctionId}/bids`).send({ amount: 3000 }).expect(201);
+    await b.agent.post(`/api/v1/auctions/${auctionId}/bids`).send({ amount: 3100 }).expect(201);
+    await a.agent.post(`/api/v1/auctions/${auctionId}/bids`).send({ amount: 3200 }).expect(201);
+
+    const res = await admin.agent.patch(`/api/v1/admin/customers/${a.user.id}/status`).send({ status: 'SUSPENDED', reason: 'Fraudulent payment details' }).expect(200);
+    expect(res.body.bidsVoided).toBe(2);
+    const auction = await t.prisma.auction.findUniqueOrThrow({ where: { id: auctionId } });
+    expect(auction.currentBidAmount?.toString()).toBe('3100');
+    expect(await t.prisma.bidVoid.count({ where: { bid: { userId: a.user.id } } })).toBe(2);
+
+    await s.manager.agent.post(`/api/v1/admin/auctions/${auctionId}/close`).send({ reason: 'Closing for the test' }).expect(200);
+    const fin = await admin.agent.post(`/api/v1/admin/auctions/${auctionId}/finalize`);
+    if (fin.status === 403) {
+      // The super admin may not hold auctions.results: finalise as the auction manager instead.
+      await s.manager.agent.post(`/api/v1/admin/auctions/${auctionId}/finalize`).expect(200);
+    } else expect(fin.status).toBe(200);
+    const done = await t.prisma.auction.findUniqueOrThrow({ where: { id: auctionId } });
+    expect(done.winnerId).toBe(b.user.id);
+  });
 });

@@ -83,6 +83,18 @@ export function AdminOverview() {
           </SectionCard>
         )}
         <div className="space-y-6">
+          {d.auctions && (d.auctions.missedGoal?.length ?? 0) > 0 && (
+            <SectionCard title="Missed goal: cancel to refund" description="Bidding never opened before the closing time. Customers were promised their fee back: open each lot and cancel it, which refunds every verified fee.">
+              <ul className="divide-y divide-line">
+                {d.auctions.missedGoal?.map((a) => (
+                  <li key={a.id}><Link href={`/admin/auctions/${a.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-paper">
+                    <span className="min-w-0"><span className="block truncate font-semibold">{a.title}</span><span className="text-xs text-ink-muted">Closed {relative(a.endsAt)} · {a.payments} {a.payments === 1 ? 'payment' : 'payments'} to refund</span></span>
+                    <span className="shrink-0 rounded-full bg-coral-50 px-2.5 py-0.5 text-xs font-bold text-coral-700">Cancel</span>
+                  </Link></li>
+                ))}
+              </ul>
+            </SectionCard>
+          )}
           {d.auctions && (
             <SectionCard title="Goal at risk" description="Opening within 48 hours with too few verified registrations.">
               {d.auctions.goalAtRisk.length === 0 ? <p className="px-5 py-6 text-sm text-ink-muted">Nothing at risk right now.</p> : (

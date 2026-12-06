@@ -11,6 +11,8 @@ import { has } from '../access/access.types';
 import { AccessService } from '../access/access.service';
 import { DashboardService } from './dashboard.service';
 import { CreateTaskDto, TaskCommentDto, TaskListQuery, TasksService, UpdateTaskDto } from './tasks.service';
+import { AuctionsModule } from '../auctions/auctions.module';
+import { BiddingService } from '../auctions/bidding.service';
 import { notice } from '../notifications/messages';
 
 class RangeQuery {
@@ -27,7 +29,7 @@ const customerWhere: Prisma.UserWhereInput = { deletedAt: null, roles: { every: 
 
 @Injectable()
 export class CustomersService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly access: AccessService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly access: AccessService, private readonly bidding: BiddingService) {}
 
   async list(q: AdminListQuery) {
     const where: Prisma.UserWhereInput = {
@@ -71,11 +73,16 @@ export class CustomersService {
     if ((await this.access.profile(id)).level !== 'CUSTOMER') throw forbid('Use staff management for staff accounts.');
     return this.prisma.$transaction(async (tx) => {
       const u = await tx.user.update({ where: { id }, data: { status: dto.status }, select: { id: true, status: true } });
-      if (dto.status !== 'ACTIVE') await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'account_status_changed' } });
-      await this.audit.record(actor, { action: 'customer.status_changed', entityType: 'User', entityId: id, departmentKey: 'REGISTRATION', before: { status: target.status }, after: { status: dto.status }, metadata: { reason: dto.reason } }, tx);
+      let bidsVoided = 0;
+      if (dto.status !== 'ACTIVE') {
+        await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'account_status_changed' } });
+        // A suspended customer cannot win: their bids in auctions without a final result are voided.
+        bidsVoided = await this.bidding.voidBidsOfInactiveCustomer(tx, id, actor, dto.reason);
+      }
+      await this.audit.record(actor, { action: 'customer.status_changed', entityType: 'User', entityId: id, departmentKey: 'REGISTRATION', before: { status: target.status }, after: { status: dto.status }, metadata: { reason: dto.reason, bidsVoided } }, tx);
       await tx.notification.create({ data: { userId: id, type: 'ACCOUNT', ...notice(dto.status === 'ACTIVE' ? 'account.reactivated' : 'account.suspended', { reason: dto.reason }) } });
-      return u;
-    });
+      return { ...u, bidsVoided };
+    }, { timeout: 20_000 });
   }
 }
 
@@ -151,5 +158,5 @@ export class OperationsController {
   }
 }
 
-@Module({ providers: [DashboardService, TasksService, CustomersService], controllers: [OperationsController] })
+@Module({ imports: [AuctionsModule], providers: [DashboardService, TasksService, CustomersService], controllers: [OperationsController] })
 export class OperationsModule {}
