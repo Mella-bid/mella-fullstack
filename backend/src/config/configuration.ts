@@ -26,7 +26,12 @@ export interface AppConfig {
   avatarMaxBytes: number;
   loginMaxAttempts: number;
   loginLockMinutes: number;
+  /** Requests a minute per route: per user when signed in, per IP otherwise. */
   throttleLimit: number;
+  /** Requests a minute per route and IP for public read-only pages (catalogue, auction pages, bid lists). */
+  throttlePublicReadLimit: number;
+  /** Ceiling per route and IP for sign-in style routes, shared by every account behind that IP. */
+  throttleAuthIpLimit: number;
   /** Staff sessions: hard maximum lifetime and idle timeout. */
   adminSessionHours: number;
   adminIdleMinutes: number;
@@ -96,6 +101,8 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     loginMaxAttempts: num(env.LOGIN_MAX_ATTEMPTS, 5),
     loginLockMinutes: num(env.LOGIN_LOCK_MINUTES, 15),
     throttleLimit: num(env.THROTTLE_LIMIT, 120),
+    throttlePublicReadLimit: num(env.THROTTLE_PUBLIC_READ_LIMIT, 600),
+    throttleAuthIpLimit: num(env.THROTTLE_AUTH_IP_LIMIT, 100),
     adminSessionHours: num(env.ADMIN_SESSION_HOURS, 8),
     adminIdleMinutes: num(env.ADMIN_IDLE_MINUTES, 30),
     reauthWindowMinutes: num(env.REAUTH_WINDOW_MINUTES, 10),
