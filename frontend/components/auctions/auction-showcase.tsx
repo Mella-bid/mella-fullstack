@@ -9,13 +9,12 @@ import { useDateFormat } from '@/hooks/use-date-format';
 import { etb } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { PublicAuction, PublicBid } from '@/types/admin';
-import { GoalBar, useTimingLine } from './auction-card';
+import { GoalBar, TimingLine } from './auction-card';
 
 /** Gallery + key facts shared by the public auction page and the customer's auction room. */
 export function AuctionShowcase({ a }: { a: PublicAuction }) {
   const t = useTranslations('auctions');
   const ts = useTranslations('auctions.showcase');
-  const timingLine = useTimingLine();
   const when = useDateFormat().dateTime;
   const images = a.images ?? [];
   const [active, setActive] = useState(0);
@@ -69,7 +68,7 @@ export function AuctionShowcase({ a }: { a: PublicAuction }) {
         </dl>
         <div className="mt-5 [&_*]:!text-blue-100"><GoalBar confirmed={a.confirmedRegistrations} goal={a.registrationGoal} /></div>
         <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-blue-100">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-white"><CalendarClock className="size-4" aria-hidden />{timingLine(a)}</span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-white"><CalendarClock className="size-4" aria-hidden /><span className="tabular"><TimingLine a={a} /></span></span>
           <span>{ts('opens', { date: when(a.startsAt) })}</span>
           <span>{ts('closes', { date: when(a.endsAt) })}</span>
           {a.registrationClosesAt && <span>{ts('registrationCloses', { date: when(a.registrationClosesAt) })}</span>}

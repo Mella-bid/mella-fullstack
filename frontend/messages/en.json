@@ -162,12 +162,11 @@
     "goalProgress": "{confirmed} of {goal} registrations",
     "goalLabel": "Registrations toward the goal",
     "timing": {
-      "opens": "Bidding opens {when}",
-      "closes": "Closes {when}",
       "paused": "Bidding paused",
       "closed": "Bidding closed · results pending",
       "ended": "Ended {when}",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "missed": "Registration goal not reached"
     },
     "relative": {
       "futureDays": "in {n, plural, one {# day} other {# days}}",
@@ -177,7 +176,11 @@
       "pastHours": "{n, plural, one {# hour} other {# hours}} ago",
       "pastMinutes": "{n, plural, one {# minute} other {# minutes}} ago",
       "soon": "in under a minute",
-      "justNow": "just now"
+      "justNow": "just now",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "yesterday": "Yesterday",
+      "dayTime": "{day}, {time}"
     },
     "detail": {
       "back": "All auctions",
@@ -879,11 +882,15 @@
     },
     "clock": {
       "ends": "Ends in",
-      "opens": "Opens in"
+      "opens": "Opens in",
+      "waiting": "Opens after",
+      "needed": "{count, plural, one {# more registration} other {# more registrations}}",
+      "soon": "Opens",
+      "anyMoment": "any moment"
     },
     "pill": {
       "LIVE": "Live",
-      "PUBLISHED": "Opening soon",
+      "PUBLISHED": "Registration open",
       "PAUSED": "Paused",
       "CLOSED": "Closed",
       "COMPLETED": "Sold"
@@ -900,7 +907,6 @@
     "create": "Create an account",
     "featured": "Featured auctions",
     "slide": "{n} of {total}: {title}",
-    "openingSoon": "Opening soon",
     "bidNow": "Bid now",
     "register": "Register to bid",
     "browseAll": "Browse all auctions",

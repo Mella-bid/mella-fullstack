@@ -17,11 +17,13 @@ import { usePolling } from '@/hooks/use-polling';
 import { useToast } from '@/hooks/use-toast';
 import { ApiError } from '@/lib/api';
 import { errorMessage } from '@/lib/forms';
-import { CONDITIONS, etb, fromLocalInput, statusInfo, toLocalInput } from '@/lib/format';
+import { CONDITIONS, etb, statusInfo } from '@/lib/format';
+import { fromAddisInput, toAddisInput } from '@/lib/time';
 import { formatDate } from '@/lib/utils';
 import { adminService } from '@/services/admin';
 import { auctionsService } from '@/services/auctions';
 import type { AdminAuction, AuctionStatus, Category, Spec } from '@/types/admin';
+import { AddisTimeField, type QuickPick } from './addis-time-field';
 import { ActionDialog, AdminHeader, DataTable, Gate, SearchBox, SectionCard, Toolbar, useAction } from './ui';
 
 const STATUSES: AuctionStatus[] = ['DRAFT', 'PUBLISHED', 'LIVE', 'PAUSED', 'CLOSED', 'COMPLETED', 'CANCELLED'];
@@ -127,10 +129,29 @@ function toForm(a?: AdminAuction): FormState {
   return {
     title: a?.title ?? '', summary: a?.summary ?? '', description: a?.description ?? '', categoryId: a?.categoryId ?? '', condition: a?.condition ?? 'USED_GOOD', location: a?.location ?? '',
     startingBid: a?.startingBid ?? '', minIncrement: a?.minIncrement ?? '', registrationFee: a?.registrationFee ?? '', registrationGoal: a ? String(a.registrationGoal) : '',
-    registrationClosesAt: toLocalInput(a?.registrationClosesAt), startsAt: toLocalInput(a?.startsAt), endsAt: toLocalInput(a?.endsAt), specifications: a?.specifications ?? [],
+    registrationClosesAt: toAddisInput(a?.registrationClosesAt), startsAt: toAddisInput(a?.startsAt), endsAt: toAddisInput(a?.endsAt), specifications: a?.specifications ?? [],
     requireEligibilityReview: !!a?.requireEligibilityReview,
   };
 }
+
+// Quick picks for the schedule, all in Addis Ababa time.
+const HOUR = 3_600_000;
+/** Today in Addis Ababa plus `days`, at `hour`:00. */
+function addisDayAt(days: number, hour: number) {
+  return `${toAddisInput(new Date(Date.now() + days * 24 * HOUR).toISOString()).slice(0, 10)}T${String(hour).padStart(2, '0')}:00`;
+}
+const shift = (v: string, ms: number) => toAddisInput(new Date(new Date(fromAddisInput(v)!).getTime() + ms).toISOString());
+const opensPicks = (): QuickPick[] => [
+  { label: 'Tomorrow 9 AM', value: addisDayAt(1, 9) }, { label: 'Tomorrow 3 PM', value: addisDayAt(1, 15) },
+  { label: 'In 3 days, 3 PM', value: addisDayAt(3, 15) }, { label: 'In a week, 3 PM', value: addisDayAt(7, 15) },
+];
+const afterOpening = (start: string): QuickPick[] => (start ? [
+  { label: '2 hours after opening', value: shift(start, 2 * HOUR) }, { label: '1 day after', value: shift(start, 24 * HOUR) },
+  { label: '3 days after', value: shift(start, 72 * HOUR) }, { label: '1 week after', value: shift(start, 168 * HOUR) },
+] : []);
+const beforeOpening = (start: string): QuickPick[] => (start ? [
+  { label: 'At opening', value: start }, { label: '6 hours before opening', value: shift(start, -6 * HOUR) }, { label: '1 day before', value: shift(start, -24 * HOUR) },
+] : []);
 
 export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSaved: (a: AdminAuction) => void }) {
   const toast = useToast();
@@ -143,6 +164,7 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof FormState) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const setTime = (k: 'startsAt' | 'endsAt' | 'registrationClosesAt') => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const locked = auction && auction.status !== 'DRAFT';
   const moneyLocked = locked && ((auction?.registrationCount ?? 0) > 0 || auction?.status !== 'PUBLISHED' || (auction?.confirmedRegistrations ?? 0) > 0);
   const scheduleLocked = locked && auction?.status !== 'PUBLISHED';
@@ -154,7 +176,7 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
       specifications: f.specifications.filter((s) => s.label.trim() && s.value.trim()),
     };
     if (!moneyLocked) Object.assign(body, { startingBid: Number(f.startingBid), minIncrement: Number(f.minIncrement), registrationFee: Number(f.registrationFee), registrationGoal: Number(f.registrationGoal), requireEligibilityReview: f.requireEligibilityReview });
-    if (!scheduleLocked) Object.assign(body, { startsAt: fromLocalInput(f.startsAt), endsAt: fromLocalInput(f.endsAt), registrationClosesAt: f.registrationClosesAt ? fromLocalInput(f.registrationClosesAt) : null });
+    if (!scheduleLocked) Object.assign(body, { startsAt: fromAddisInput(f.startsAt), endsAt: fromAddisInput(f.endsAt), registrationClosesAt: f.registrationClosesAt ? fromAddisInput(f.registrationClosesAt) : null });
     try {
       const saved = auction ? await adminService.updateAuction(auction.id, body) : await adminService.createAuction(body);
       toast.success(auction ? 'Auction updated.' : 'Draft created. Add photos, then publish.');
@@ -213,11 +235,13 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
         </div>
       </SectionCard>
 
-      <SectionCard title="Schedule" description={scheduleLocked ? 'Locked once bidding has started.' : 'Times are in your local time zone.'}>
-        <div className="grid gap-4 p-5 sm:grid-cols-3">
-          <Field label="Bidding opens" type="datetime-local" value={f.startsAt} onChange={set('startsAt')} error={errors.startsAt} disabled={scheduleLocked} />
-          <Field label="Bidding closes" type="datetime-local" value={f.endsAt} onChange={set('endsAt')} error={errors.endsAt} disabled={scheduleLocked} />
-          <Field label="Registration closes" type="datetime-local" optional value={f.registrationClosesAt} onChange={set('registrationClosesAt')} error={errors.registrationClosesAt} disabled={scheduleLocked} />
+      <SectionCard title="Schedule" description={scheduleLocked ? 'Locked once bidding has started.' : 'All times are Addis Ababa time (EAT), whatever your device is set to. Customers see them in their own time.'}>
+        <div className="grid gap-6 p-5 md:grid-cols-2 xl:grid-cols-3">
+          <AddisTimeField label="Bidding opens" value={f.startsAt} onChange={setTime('startsAt')} error={errors.startsAt} disabled={scheduleLocked} picks={opensPicks()} />
+          <AddisTimeField label="Bidding closes" value={f.endsAt} onChange={setTime('endsAt')} error={errors.endsAt} disabled={scheduleLocked} picks={afterOpening(f.startsAt)}
+            warning={f.startsAt && f.endsAt && f.endsAt <= f.startsAt ? 'Bidding closes before it opens.' : undefined} />
+          <AddisTimeField label="Registration closes" optional value={f.registrationClosesAt} onChange={setTime('registrationClosesAt')} error={errors.registrationClosesAt} disabled={scheduleLocked} picks={beforeOpening(f.startsAt)}
+            warning={f.registrationClosesAt && f.endsAt && f.registrationClosesAt > f.endsAt ? 'Registration closes after bidding has ended.' : undefined} />
         </div>
       </SectionCard>
       <div className="flex justify-end"><Button size="lg" onClick={save} loading={busy}>{auction ? 'Save changes' : 'Create draft'}</Button></div>
@@ -411,7 +435,7 @@ export function AdminAuctionDetail({ id }: { id: string }) {
       </div>
 
       <ActionDialog open={dialog === 'pause'} onClose={() => setDialog(null)} title="Pause bidding" fields={[{ name: 'reason', label: 'Reason (recorded in the audit trail)', type: 'textarea', required: true }]} submitLabel="Pause" onSubmit={async (v) => { await adminService.auctionAction(id, 'pause', v); void reload(); }} />
-      <ActionDialog open={dialog === 'resume'} onClose={() => setDialog(null)} title="Resume bidding" description="Optionally extend the closing time to make up for the pause." fields={[{ name: 'endsAt', label: 'New closing time', type: 'datetime-local', defaultValue: toLocalInput(a.endsAt) }]} submitLabel="Resume" onSubmit={async (v) => { await adminService.auctionAction(id, 'resume', v.endsAt && v.endsAt !== new Date(a.endsAt).toISOString() ? v : {}); void reload(); }} />
+      <ActionDialog open={dialog === 'resume'} onClose={() => setDialog(null)} title="Resume bidding" description="Optionally extend the closing time to make up for the pause." fields={[{ name: 'endsAt', label: 'New closing time (Addis Ababa time)', type: 'datetime-local', defaultValue: toAddisInput(a.endsAt) }]} submitLabel="Resume" onSubmit={async (v) => { const endsAt = v.endsAt as string | undefined; await adminService.auctionAction(id, 'resume', endsAt && endsAt !== new Date(a.endsAt).toISOString() ? { endsAt } : {}); void reload(); }} />
       <ActionDialog open={dialog === 'close'} onClose={() => setDialog(null)} title="Close bidding early" fields={[{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]} submitLabel="Close bidding" variant="danger" onSubmit={async (v) => { await adminService.auctionAction(id, 'close', v); void reload(); }} />
       <ActionDialog open={dialog === 'cancel'} onClose={() => setDialog(null)} title="Cancel this auction"
         description={a.confirmedRegistrations || a.bidCount ? 'People have paid or bid, so a second approver must agree. On approval every verified fee is opened for refund.' : 'Nobody has paid yet, so the auction is cancelled immediately.'}

@@ -162,12 +162,11 @@
     "goalProgress": "ከ{goal} ምዝገባዎች {confirmed}",
     "goalLabel": "ወደ ግቡ የተደረጉ ምዝገባዎች",
     "timing": {
-      "opens": "ጨረታው የሚከፈተው {when}",
-      "closes": "የሚዘጋው {when}",
       "paused": "ጨረታው ለጊዜው ቆሟል",
       "closed": "ጨረታው ተዘግቷል · ውጤት በመጠባበቅ ላይ",
       "ended": "ያበቃው {when}",
-      "cancelled": "ተሰርዟል"
+      "cancelled": "ተሰርዟል",
+      "missed": "የምዝገባ ግቡ አልተሳካም"
     },
     "relative": {
       "futureDays": "በ{n} {n, plural, one {ቀን} other {ቀናት}} ውስጥ",
@@ -177,7 +176,11 @@
       "pastHours": "ከ{n} {n, plural, one {ሰዓት} other {ሰዓታት}} በፊት",
       "pastMinutes": "ከ{n} {n, plural, one {ደቂቃ} other {ደቂቃዎች}} በፊት",
       "soon": "ከአንድ ደቂቃ ባነሰ ጊዜ ውስጥ",
-      "justNow": "አሁን"
+      "justNow": "አሁን",
+      "today": "ዛሬ",
+      "tomorrow": "ነገ",
+      "yesterday": "ትናንት",
+      "dayTime": "{day}፣ {time}"
     },
     "detail": {
       "back": "ሁሉም ጨረታዎች",
@@ -879,11 +882,15 @@
     },
     "clock": {
       "ends": "ለመዝጋት የቀረው",
-      "opens": "ለመክፈት የቀረው"
+      "opens": "ለመክፈት የቀረው",
+      "waiting": "የሚከፈተው",
+      "needed": "{count} ተጨማሪ ምዝገባ ሲገኝ",
+      "soon": "የሚከፈተው",
+      "anyMoment": "በማንኛውም ደቂቃ"
     },
     "pill": {
       "LIVE": "በቀጥታ",
-      "PUBLISHED": "በቅርቡ ይከፈታል",
+      "PUBLISHED": "ምዝገባ ክፍት ነው",
       "PAUSED": "ለጊዜው ቆሟል",
       "CLOSED": "ተዘግቷል",
       "COMPLETED": "ተሽጧል"
@@ -900,7 +907,6 @@
     "create": "መለያ ይክፈቱ",
     "featured": "ተመራጭ ጨረታዎች",
     "slide": "{n} ከ{total}፦ {title}",
-    "openingSoon": "በቅርቡ የሚከፈት",
     "bidNow": "አሁን ይጫረቱ",
     "register": "ለመጫረት ይመዝገቡ",
     "browseAll": "ሁሉንም ጨረታዎች ያስሱ",

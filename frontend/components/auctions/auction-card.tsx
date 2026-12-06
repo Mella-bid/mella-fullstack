@@ -4,7 +4,9 @@ import { Gavel, ImageOff, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/ui/status';
+import { ClockLabel, ClockValue } from '@/components/marketplace/clock';
 import { etb } from '@/lib/format';
+import { countdownOf } from '@/lib/marketplace';
 import type { PublicAuction } from '@/types/admin';
 
 /** Goal progress, the brand's core idea: an auction only runs once enough people have registered. */
@@ -40,23 +42,24 @@ export function useRelative() {
   };
 }
 
-/** One line on where an auction stands: "Bidding opens in 3 days", "Closes in 2 hours". */
-export function useTimingLine() {
+/**
+ * One line on where an auction stands, with the same live clock as the marketplace:
+ * "Opens in 2d 04h 15m", "Ends in 03:12:08", "Opens after 3 more registrations", "Bidding paused".
+ */
+export function TimingLine({ a }: { a: Pick<PublicAuction, 'status' | 'startsAt' | 'endsAt' | 'confirmedRegistrations' | 'registrationGoal'> }) {
   const t = useTranslations('auctions.timing');
   const relative = useRelative();
-  return (a: Pick<PublicAuction, 'status' | 'startsAt' | 'endsAt'>) => {
-    if (a.status === 'PUBLISHED') return t('opens', { when: relative(a.startsAt) });
-    if (a.status === 'LIVE') return t('closes', { when: relative(a.endsAt) });
-    if (a.status === 'PAUSED') return t('paused');
-    if (a.status === 'CLOSED') return t('closed');
-    if (a.status === 'COMPLETED') return t('ended', { when: relative(a.endsAt) });
-    return t('cancelled');
-  };
+  const clock = countdownOf(a);
+  if (clock) return <><ClockLabel clock={clock} />{' '}<ClockValue clock={clock} /></>;
+  if (a.status === 'PUBLISHED') return <>{t('missed')}</>;
+  if (a.status === 'PAUSED') return <>{t('paused')}</>;
+  if (a.status === 'CLOSED') return <>{t('closed')}</>;
+  if (a.status === 'COMPLETED') return <>{t('ended', { when: relative(a.endsAt) })}</>;
+  return <>{t(a.status === 'CANCELLED' ? 'cancelled' : 'paused')}</>;
 }
 
 export function AuctionCard({ a, href }: { a: PublicAuction; href: string }) {
   const t = useTranslations('auctions');
-  const timingLine = useTimingLine();
   return (
     <Link href={href} className="group flex flex-col overflow-hidden rounded-[1.1rem] border border-line bg-white transition-[box-shadow,border-color] hover:border-blue-300 hover:shadow-[var(--shadow-pop)]">
       <div className="relative aspect-[4/3] bg-paper-deep">
@@ -75,7 +78,7 @@ export function AuctionCard({ a, href }: { a: PublicAuction; href: string }) {
           <div><dt className="text-xs text-ink-muted">{t('registrationFee')}</dt><dd className="font-bold tabular">{etb(a.registrationFee)}</dd></div>
         </dl>
         <div className="mt-4"><GoalBar confirmed={a.confirmedRegistrations} goal={a.registrationGoal} /></div>
-        <p className="mt-auto flex items-center gap-1.5 pt-4 text-xs font-semibold text-ink-muted"><Gavel className="size-3.5" aria-hidden />{timingLine(a)}{a.bidCount > 0 && ` · ${t('bidCount', { count: a.bidCount })}`}</p>
+        <p className="mt-auto flex items-center gap-1.5 pt-4 text-xs font-semibold text-ink-muted"><Gavel className="size-3.5" aria-hidden /><TimingLine a={a} />{a.bidCount > 0 && ` · ${t('bidCount', { count: a.bidCount })}`}</p>
       </div>
     </Link>
   );

@@ -14,12 +14,13 @@ export function firstName(name: string): string {
 
 export const formatEtb = (n: number) => `${new Intl.NumberFormat('en-US').format(n)} ETB`;
 
+/** Staff-facing dates, always in Addis Ababa time: "13 Dec 2026, 3:00 PM". */
 export function formatDate(iso: string, withTime = false): string {
   const d = new Date(iso);
   return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric',
-    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
-  }).format(d);
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Addis_Ababa',
+    ...(withTime ? { hour: 'numeric', minute: '2-digit', hour12: true } : {}),
+  }).format(d).replace(/\b(am|pm)\b/, (s) => s.toUpperCase());
 }
 
 export function timeAgo(iso: string, now = Date.now()): string {

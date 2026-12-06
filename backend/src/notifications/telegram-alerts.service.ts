@@ -19,7 +19,17 @@ export const WANTS_TELEGRAM_ALERTS = {
 } satisfies Prisma.UserWhereInput;
 
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
-const when = (d: Date, lang: Language) => d.toLocaleString(lang === 'am' ? 'am-ET' : 'en-GB', { timeZone: 'Africa/Addis_Ababa', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+/** The Ethiopian clock counts hours from sunrise: 3:00 PM in Addis Ababa is "ከቀኑ 9:00". */
+export function ethiopianClock(d: Date) {
+  const t = new Date(d.getTime() + 3 * 3_600_000);
+  const h = t.getUTCHours();
+  const period = h >= 6 && h < 12 ? 'ከጠዋቱ' : h >= 12 && h < 18 ? 'ከቀኑ' : h >= 18 ? 'ከምሽቱ' : 'ከሌሊቱ';
+  return `${period} ${(h + 6) % 12 || 12}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
+}
+const when = (d: Date, lang: Language) => {
+  const text = d.toLocaleString(lang === 'am' ? 'am-ET' : 'en-GB', { timeZone: 'Africa/Addis_Ababa', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  return lang === 'am' ? `${text} (${ethiopianClock(d)})` : text;
+};
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const TEXT = {

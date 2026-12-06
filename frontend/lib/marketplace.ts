@@ -63,15 +63,22 @@ export function priceOf(a: Pick<PublicAuction, 'status' | 'currentBidAmount' | '
   return { label: 'starting', amount: a.startingBid };
 }
 
+export type AuctionClock =
+  | { label: 'ends' | 'opens'; to: string }
+  /** Past its opening time, waiting for `needed` more registrations (0: opening any moment). */
+  | { label: 'waiting'; needed: number };
+
 /**
- * The countdown a card shows: to closing while live, to opening before that, none once finished.
- * None either when the opening time has passed but bidding has not opened (it waits for the
- * registration goal): a countdown stuck at zero would be misleading.
+ * What a card shows about time: a countdown to closing while live, to opening before that, nothing
+ * once finished. When the opening time has passed but bidding has not opened, it is waiting for the
+ * registration goal: then it says how many more registrations are needed instead of a clock stuck at zero.
  */
-export function countdownOf(a: Pick<PublicAuction, 'status' | 'startsAt' | 'endsAt'>, now = Date.now()): { label: 'ends' | 'opens'; to: string } | null {
+export function countdownOf(a: Pick<PublicAuction, 'status' | 'startsAt' | 'endsAt'> & Partial<Pick<PublicAuction, 'confirmedRegistrations' | 'registrationGoal'>>, now = Date.now()): AuctionClock | null {
   if (a.status === 'LIVE') return { label: 'ends', to: a.endsAt };
-  if (a.status === 'PUBLISHED' && new Date(a.startsAt).getTime() > now) return { label: 'opens', to: a.startsAt };
-  return null;
+  // Its closing time passed before the goal was met: bidding will never open, so no clock at all.
+  if (a.status !== 'PUBLISHED' || new Date(a.endsAt).getTime() <= now) return null;
+  if (new Date(a.startsAt).getTime() > now) return { label: 'opens', to: a.startsAt };
+  return { label: 'waiting', needed: Math.max(0, (a.registrationGoal ?? 0) - (a.confirmedRegistrations ?? 0)) };
 }
 
 /**
