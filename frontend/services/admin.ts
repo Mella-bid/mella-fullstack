@@ -61,6 +61,7 @@ export const adminService = {
   disputes: (q: Q) => api<Page<Dispute>>(`/admin/disputes${qs(q)}`),
   disputeAction: (id: string, action: 'claim' | 'resolve' | 'dismiss', body?: unknown) => post<Dispute>(`/admin/disputes/${id}/${action}`, body),
   approvals: (q: Q) => api<Page<Approval>>(`/admin/approvals${qs(q)}`),
+  approvalsPendingCount: () => api<{ count: number }>('/admin/approvals/pending-count'),
   decideApproval: (id: string, action: 'approve' | 'reject' | 'cancel', note?: string) => post<Approval>(`/admin/approvals/${id}/${action}`, { note }),
 
   // tasks

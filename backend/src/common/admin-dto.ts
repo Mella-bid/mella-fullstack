@@ -3,9 +3,10 @@ import { IsDate, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Ma
 import { PaginationDto } from './pagination.dto';
 import { TrimString } from './validators';
 
-/** Money in birr: positive, at most two decimals, capped well above any real auction. */
-export const IsBirr = (min = 1) => (target: object, key: string) => {
-  Type(() => Number)(target, key);
+/** Money in birr: positive, at most two decimals, capped well above any real auction.
+ *  `coerce: false` accepts JSON numbers only (no "1e3"-style strings), for customer-facing amounts. */
+export const IsBirr = (min = 1, coerce = true) => (target: object, key: string) => {
+  if (coerce) Type(() => Number)(target, key);
   IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false }, { message: 'Enter an amount in birr, with at most two decimals.' })(target, key);
   Min(min, { message: `The amount must be at least ${min} birr.` })(target, key);
   Max(100_000_000, { message: 'That amount is too large.' })(target, key);

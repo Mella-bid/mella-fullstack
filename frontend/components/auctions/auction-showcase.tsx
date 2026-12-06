@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Card, CardHeader } from '@/components/ui/primitives';
 import { StatusBadge } from '@/components/ui/status';
 import { useDateFormat } from '@/hooks/use-date-format';
-import { etb } from '@/lib/format';
+import { auctionBadgeStatus, etb } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { PublicAuction, PublicBid } from '@/types/admin';
 import { GoalBar, TimingLine } from './auction-card';
@@ -46,7 +46,7 @@ export function AuctionShowcase({ a }: { a: PublicAuction }) {
 
       <div>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={a.status} />
+          <StatusBadge status={auctionBadgeStatus(a)} />
           {a.category && <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700"><Tag className="size-3.5" aria-hidden />{a.category.name}</span>}
           <span className="text-xs font-semibold text-ink-muted">{t.has(`conditions.${a.condition}` as never) ? t(`conditions.${a.condition}` as never) : a.condition}</span>
           {a.location && <span className="inline-flex items-center gap-1 text-xs text-ink-muted"><MapPin className="size-3.5" aria-hidden />{a.location}</span>}

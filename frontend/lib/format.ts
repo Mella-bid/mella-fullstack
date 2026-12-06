@@ -20,6 +20,7 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   CLOSED: { label: 'Closed · awaiting results', tone: 'marigold' },
   COMPLETED: { label: 'Completed', tone: 'neutral' },
   CANCELLED: { label: 'Cancelled', tone: 'coral' },
+  MISSED_GOAL: { label: 'Registration closed', tone: 'neutral' }, // PUBLISHED but past its closing time (see auctionBadgeStatus)
   // registrations
   PENDING_PAYMENT: { label: 'Awaiting payment', tone: 'marigold' },
   PAYMENT_VERIFIED: { label: 'Fee verified · eligibility review', tone: 'blue' },
@@ -54,6 +55,11 @@ const CONTEXT: Record<string, Record<string, { label: string; tone: Tone }>> = {
   approval: { APPROVED: { label: 'Approved', tone: 'leaf' }, CANCELLED: { label: 'Withdrawn', tone: 'neutral' } },
   task: { CANCELLED: { label: 'Cancelled', tone: 'neutral' } },
 };
+
+/** Badge status for a public lot: a PUBLISHED lot past its closing time never opened and takes no more registrations. */
+export function auctionBadgeStatus(a: { status: string; endsAt: string }, now = Date.now()) {
+  return a.status === 'PUBLISHED' && new Date(a.endsAt).getTime() <= now ? 'MISSED_GOAL' : a.status;
+}
 
 export function statusInfo(status: string, context?: keyof typeof CONTEXT) {
   return (context && CONTEXT[context]?.[status]) || STATUS[status] || { label: humanize(status), tone: 'neutral' as Tone };

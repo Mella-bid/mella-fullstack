@@ -229,6 +229,7 @@
   "status": {
     "DRAFT": "Draft",
     "PUBLISHED": "Registration open",
+    "MISSED_GOAL": "Registration closed",
     "LIVE": "Live",
     "PAUSED": "Paused",
     "CLOSED": "Closed · awaiting results",
@@ -525,6 +526,7 @@
     },
     "overview": {
       "welcome": "Welcome back, {name}",
+      "welcomeNew": "Welcome to Mella, {name}",
       "lastSignIn": "Your last sign-in before this was on {date}.",
       "ready": "Your account is ready.",
       "browse": "Browse the open auctions or check on the ones you have joined.",

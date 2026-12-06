@@ -23,7 +23,8 @@ export function PublicAuctionDetail({ id }: { id: string }) {
   if (auction.loading && !auction.data) return <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8"><Skeleton className="h-[28rem]" /></div>;
   if (auction.error || !auction.data) return <div className="mx-auto max-w-3xl px-5 py-16 sm:px-8"><ErrorState message={auction.error ?? t('notFound')} onRetry={auction.reload} /></div>;
   const a = auction.data;
-  const open = ['PUBLISHED', 'LIVE', 'PAUSED'].includes(a.status);
+  // A lot past its closing time takes no more registrations, even if it never opened (missed goal).
+  const open = ['PUBLISHED', 'LIVE', 'PAUSED'].includes(a.status) && new Date(a.endsAt).getTime() > Date.now();
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-12">

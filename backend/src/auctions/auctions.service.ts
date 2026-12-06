@@ -325,9 +325,11 @@ export class AuctionsService implements OnModuleInit {
       });
       if (top) {
         await tx.auctionRegistration.update({ where: { id: top.registrationId }, data: { outcome: 'WON' } });
-        await tx.auctionRegistration.updateMany({ where: { auctionId: id, status: 'APPROVED', id: { not: top.registrationId } }, data: { outcome: 'LOST' } });
+        // Only registrants who actually bid lose; approved registrants who never bid keep no outcome.
+        const lost = { auctionId: id, status: 'APPROVED' as const, id: { not: top.registrationId }, bids: { some: {} } };
+        await tx.auctionRegistration.updateMany({ where: lost, data: { outcome: 'LOST' } });
         await tx.notification.create({ data: { userId: top.userId, auctionId: id, type: 'AUCTION', ...notice('auction.won', { title: a.title, amount: top.amount.toString() }) } });
-        const losers = await tx.auctionRegistration.findMany({ where: { auctionId: id, status: 'APPROVED', id: { not: top.registrationId } }, select: { userId: true } });
+        const losers = await tx.auctionRegistration.findMany({ where: lost, select: { userId: true } });
         if (losers.length) await tx.notification.createMany({ data: losers.map((l) => ({ userId: l.userId, auctionId: id, type: 'AUCTION' as const, ...notice('auction.lost', { title: a.title }) })) });
       }
       await this.audit.record(actor, { action: 'auction.finalized', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', before: { status: a.status }, after: { status: 'COMPLETED', winnerId: top?.userId ?? null, winningBidId: top?.id ?? null, winningAmount: top?.amount ?? null } }, tx);

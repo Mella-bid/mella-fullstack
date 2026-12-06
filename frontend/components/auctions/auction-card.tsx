@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/ui/status';
 import { ClockLabel, ClockValue } from '@/components/marketplace/clock';
-import { etb } from '@/lib/format';
+import { auctionBadgeStatus, etb } from '@/lib/format';
 import { countdownOf } from '@/lib/marketplace';
 import type { PublicAuction } from '@/types/admin';
 
@@ -67,7 +67,7 @@ export function AuctionCard({ a, href }: { a: PublicAuction; href: string }) {
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={a.coverImageUrl} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
           : <div className="grid size-full place-items-center text-ink-muted"><ImageOff className="size-8" aria-hidden /></div>}
-        <div className="absolute left-3 top-3"><StatusBadge status={a.status} className="bg-white/95 shadow-sm" /></div>
+        <div className="absolute left-3 top-3"><StatusBadge status={auctionBadgeStatus(a)} className="bg-white/95 shadow-sm" /></div>
       </div>
       <div className="flex flex-1 flex-col p-5">
         {a.category && <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">{a.category.name}</p>}

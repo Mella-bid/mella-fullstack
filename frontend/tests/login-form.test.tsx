@@ -39,6 +39,15 @@ describe('LoginForm', () => {
     expect(replace).toHaveBeenCalledWith('/dashboard');
   });
 
+  it('sends staff to the admin workspace when there is no ?next=', async () => {
+    login.mockResolvedValue(makeUser({ isStaff: true }));
+    render(<LoginForm />);
+    await userEvent.type(screen.getByLabelText('Email or phone number'), 'staff@example.com');
+    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'correct-horse-9');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/admin'));
+  });
+
   it('honours a safe ?next= and ignores an open-redirect attempt', async () => {
     login.mockResolvedValue(makeUser());
     query = new URLSearchParams('next=/dashboard/activity');

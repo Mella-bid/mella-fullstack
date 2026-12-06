@@ -33,14 +33,16 @@ export function Overview() {
   ];
   const doneCount = checklist.filter((c) => c.done).length;
 
+  // A sign-in within minutes of creating the account is the first visit, not a return.
+  const isNew = !user.lastLoginAt || new Date(user.lastLoginAt).getTime() - new Date(user.createdAt).getTime() < 10 * 60_000;
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-[1.4rem] bg-blue-600 p-6 text-white sm:p-9" aria-labelledby="welcome-title">
         <span aria-hidden className="font-ethiopic pointer-events-none absolute -right-4 -top-10 select-none text-[13rem] font-black leading-none text-blue-500/70">መላ</span>
         <div className="relative">
-          <h1 id="welcome-title" className="display-wide text-3xl font-extrabold leading-tight sm:text-4xl">{t('welcome', { name: firstName(user.fullName) })}</h1>
+          <h1 id="welcome-title" className="display-wide text-3xl font-extrabold leading-tight sm:text-4xl">{t(isNew ? 'welcomeNew' : 'welcome', { name: firstName(user.fullName) })}</h1>
           <p className="mt-2 max-w-lg text-blue-100">
-            {user.lastLoginAt ? t('lastSignIn', { date: fmt.dateTime(user.lastLoginAt) }) : t('ready')} {t('browse')}
+            {user.lastLoginAt && !isNew ? t('lastSignIn', { date: fmt.dateTime(user.lastLoginAt) }) : t('ready')} {t('browse')}
           </p>
         </div>
       </section>

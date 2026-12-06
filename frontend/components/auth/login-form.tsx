@@ -20,9 +20,10 @@ export function LoginForm() {
   const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
-  const { login, status } = useAuth();
+  const { login, status, user: current } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
-  const next = safeNext(params.get('next'));
+  // Without a ?next=, staff go to their workspace and customers to their dashboard.
+  const nextFor = (u: { isStaff?: boolean } | null) => safeNext(params.get('next'), u?.isStaff ? '/admin' : '/dashboard');
 
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -30,13 +31,13 @@ export function LoginForm() {
   });
 
   // Already signed in (for example a returning visitor): skip the form.
-  useEffect(() => { if (status === 'authenticated') router.replace(next); }, [status, next, router]);
+  useEffect(() => { if (status === 'authenticated') router.replace(nextFor(current)); }, [status, current, router]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function onSubmit(values: LoginValues) {
     setFormError(null);
     try {
       const user = await login(values);
-      router.replace(syncAccountLanguage(user, locale, next));
+      router.replace(syncAccountLanguage(user, locale, nextFor(user)));
     } catch (e) {
       if (!applyApiErrors(e, setError)) setFormError(errorMessage(e));
     }

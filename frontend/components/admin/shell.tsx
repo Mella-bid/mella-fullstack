@@ -120,7 +120,7 @@ function Frame({ children }: { children: ReactNode }) {
   const [approvals, setApprovals] = useState(0);
 
   const loadCounts = useCallback(() => {
-    adminService.dashboard().then((d) => setApprovals(d.myWork.approvalsWaiting)).catch(() => undefined);
+    adminService.approvalsPendingCount().then((d) => setApprovals(d.count)).catch(() => undefined);
   }, []);
   useEffect(() => { if (status === 'ready' && !me?.user.mustChangePassword) loadCounts(); }, [status, me, loadCounts, pathname]);
   useEffect(() => { setDrawer(false); }, [pathname]);
