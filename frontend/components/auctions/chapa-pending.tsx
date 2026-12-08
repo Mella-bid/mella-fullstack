@@ -6,12 +6,14 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { errorMessage } from '@/lib/forms';
+import { useChapaFailureText } from '@/components/dashboard/chapa-return';
 import { paymentsService } from '@/services/auctions';
 
 /** An online checkout was started but not confirmed yet: let the customer check it again. */
 export function ChapaPending({ txRef, onSettled }: { txRef: string; onSettled: () => void }) {
   const t = useTranslations('room.payOnline');
   const toast = useToast();
+  const failureText = useChapaFailureText();
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
 
@@ -20,6 +22,8 @@ export function ChapaPending({ txRef, onSettled }: { txRef: string; onSettled: (
     try {
       const r = await paymentsService.checkChapa(txRef);
       setWaiting(r.status === 'AWAITING_PAYMENT');
+      // It did not go through: say why before the page swaps back to the payment options.
+      if (r.status === 'EXPIRED') toast.error(failureText(r.failure ?? { kind: 'FAILED', reason: null })!);
       onSettled();
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   }

@@ -734,7 +734,22 @@
       "checkAgain": "Check again",
       "continue": "Continue payment",
       "backToAuction": "Back to the auction",
-      "myPayments": "My payments"
+      "myPayments": "My payments",
+      "failedCancelled": "Payment cancelled",
+      "failedBlocked": "Payment blocked",
+      "failedExpired": "Payment not finished",
+      "reason": "Reason: {reason}",
+      "reasons": {
+        "INSUFFICIENT_FUNDS": "There was not enough money in the account or wallet you paid from.",
+        "USER_CANCELLED": "The payment was cancelled before it was completed.",
+        "CANCELLED": "The payment was cancelled before it was completed.",
+        "INVALID_PHONE": "The phone number entered at checkout was not accepted.",
+        "PROCESSING_FAILED": "Chapa could not process the payment.",
+        "BLOCKED": "Chapa blocked this payment. Try another payment method.",
+        "EXPIRED": "The checkout was not finished in time.",
+        "UNAVAILABLE": "Online payment could not be started.",
+        "FAILED": "The payment was declined."
+      }
     }
   },
   "room": {

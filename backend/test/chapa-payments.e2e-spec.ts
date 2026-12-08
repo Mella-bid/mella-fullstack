@@ -194,6 +194,33 @@ describe('Chapa online payments (e2e)', () => {
     expect((await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: c.registrationId } })).status).toBe('APPROVED');
   });
 
+  it('tells the customer why a payment did not go through', async () => {
+    const declined = await startedCheckout();
+    verifyResult = () => ({ status: 'failed', chapaStatus: 'FAILED', reason: 'INSUFFICIENT_FUNDS', reference: 'CH1' });
+    const r1 = await declined.agent.post('/api/v1/me/payments/chapa/check').send({ txRef: declined.txRef }).expect(200);
+    expect(r1.body).toMatchObject({ status: 'EXPIRED', failure: { kind: 'FAILED', reason: 'INSUFFICIENT_FUNDS' } });
+    // Asking again gives the same answer, from what was recorded.
+    const again = await declined.agent.post('/api/v1/me/payments/chapa/check').send({ txRef: declined.txRef }).expect(200);
+    expect(again.body.failure).toEqual({ kind: 'FAILED', reason: 'INSUFFICIENT_FUNDS' });
+
+    const cancelled = await startedCheckout();
+    verifyResult = () => ({ status: 'failed', chapaStatus: 'CANCELLED', reference: 'CH2' });
+    const r2 = await cancelled.agent.post('/api/v1/me/payments/chapa/check').send({ txRef: cancelled.txRef }).expect(200);
+    expect(r2.body.failure).toEqual({ kind: 'CANCELLED', reason: null });
+
+    const abandoned = await startedCheckout();
+    await t.prisma.payment.updateMany({ where: { reference: abandoned.txRef }, data: { createdAt: new Date(Date.now() - 2 * 3_600_000) } });
+    verifyResult = () => ({ status: 'missing' });
+    const r3 = await abandoned.agent.post('/api/v1/me/payments/chapa/check').send({ txRef: abandoned.txRef }).expect(200);
+    expect(r3.body).toMatchObject({ status: 'EXPIRED', failure: { kind: 'EXPIRED', reason: null } });
+
+    // A paid or open payment has no failure.
+    const ok = await startedCheckout();
+    verifyResult = () => ({ status: 'pending', chapaStatus: 'PENDING', reference: 'CH3' });
+    const r4 = await ok.agent.post('/api/v1/me/payments/chapa/check').send({ txRef: ok.txRef }).expect(200);
+    expect(r4.body).toMatchObject({ status: 'AWAITING_PAYMENT', failure: null });
+  });
+
   it('closes the attempt when Chapa refuses to start a checkout', async () => {
     const auctionId = await publishedAuction();
     const c = await registerAndSignIn(t);
@@ -202,6 +229,10 @@ describe('Chapa online payments (e2e)', () => {
     (chapa.initialize as jest.Mock).mockRejectedValueOnce(new ChapaError('down'));
     const r = await c.agent.post('/api/v1/me/payments/chapa').send({ category: 'REGISTRATION_FEE', registrationId: reg.body.id }).expect(503);
     expect(r.body.code).toBe('PAYMENT_PROVIDER_UNAVAILABLE');
-    expect((await t.prisma.payment.findFirstOrThrow({ where: { registrationId: reg.body.id } })).status).toBe('EXPIRED');
+    const p = await t.prisma.payment.findFirstOrThrow({ where: { registrationId: reg.body.id } });
+    expect(p.status).toBe('EXPIRED');
+    // The customer is never shown the internal error text.
+    const check = await c.agent.post('/api/v1/me/payments/chapa/check').send({ txRef: p.reference }).expect(200);
+    expect(check.body.failure).toEqual({ kind: 'UNAVAILABLE', reason: null });
   });
 });

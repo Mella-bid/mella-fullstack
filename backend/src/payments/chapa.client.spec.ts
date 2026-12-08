@@ -126,7 +126,7 @@ describe('ChapaClient against v2 responses', () => {
 
   it('reads a paid checkout with its amount in birr, Chapa reference and method', async () => {
     reply(200, verifyData({ status: 'SUCCESS', chapa_reference: 'CH0Vn2VASWCi', payment_method: 'telebirr' }));
-    expect(await client.verify(REF)).toEqual({ status: 'success', amount: '100.00', fee: '0.00', currency: 'ETB', reference: 'CH0Vn2VASWCi', method: 'telebirr', reason: undefined });
+    expect(await client.verify(REF)).toEqual({ status: 'success', amount: '100.00', fee: '0.00', currency: 'ETB', reference: 'CH0Vn2VASWCi', method: 'telebirr', chapaStatus: 'SUCCESS', reason: undefined });
     // Seen in the sandbox: a 250 ETB checkout where the customer paid Chapa's 2.5% on top.
     reply(200, verifyData({ status: 'SUCCESS', chapa_reference: 'HCCHUCGWGKwS', amount: 25625, service_fee: 625, payment_method: '' }));
     expect(await client.verify(REF)).toMatchObject({ status: 'success', amount: '256.25', fee: '6.25', method: undefined });
@@ -135,7 +135,7 @@ describe('ChapaClient against v2 responses', () => {
   it('reads failed, cancelled and blocked as failed, and an unknown payment as missing', async () => {
     for (const status of ['FAILED', 'CANCELLED', 'BLOCKED']) {
       reply(200, verifyData({ status, chapa_reference: 'CH1', reason: 'declined' }));
-      expect(await client.verify(REF)).toMatchObject({ status: 'failed', reason: 'declined' });
+      expect(await client.verify(REF)).toMatchObject({ status: 'failed', chapaStatus: status, reason: 'declined' });
     }
     reply(404, { status: 'error', message: 'Payment not found', error: { code: 'NOT_FOUND', details: null } });
     expect((await client.verify(REF)).status).toBe('missing');

@@ -150,10 +150,26 @@ export class ChapaPaymentsService implements OnApplicationBootstrap, OnApplicati
     }
     const full = await this.prisma.payment.findUniqueOrThrow({ where: { id: current.id }, include: { auction: { select: { id: true, title: true } } } });
     return {
+      failure: full.status === 'EXPIRED' ? await this.failureOf(full.id) : null,
       paymentId: full.id, txRef: full.reference, status: full.status, category: full.category,
       amount: full.submittedAmount, expectedAmount: full.expectedAmount, paymentMethod: full.paymentMethod,
       auction: full.auction, registrationId: full.registrationId, checkoutUrl: full.status === 'AWAITING_PAYMENT' ? full.checkoutUrl : null,
     };
+  }
+
+  /**
+   * Why an online payment did not go through, for the customer: Chapa's status and reason when Chapa
+   * reported a failure, or EXPIRED when the checkout was simply never finished. Internal errors
+   * (Chapa refusing to open a checkout) are reported as UNAVAILABLE, never with their raw text.
+   */
+  private async failureOf(paymentId: string): Promise<{ kind: 'FAILED' | 'CANCELLED' | 'BLOCKED' | 'EXPIRED' | 'UNAVAILABLE'; reason: string | null }> {
+    const e = await this.prisma.paymentEvent.findFirst({
+      where: { paymentId, type: { in: ['CHECKOUT_FAILED', 'CHECKOUT_EXPIRED'] } }, orderBy: { createdAt: 'desc' },
+    });
+    const chapaStatus = String((e?.metadata as { chapaStatus?: unknown } | null)?.chapaStatus ?? '').toUpperCase();
+    if (!e || !chapaStatus) return { kind: e?.type === 'CHECKOUT_FAILED' ? 'UNAVAILABLE' : 'EXPIRED', reason: null };
+    const kind = chapaStatus === 'CANCELLED' ? 'CANCELLED' : chapaStatus === 'BLOCKED' ? 'BLOCKED' : e.type === 'CHECKOUT_FAILED' ? 'FAILED' : 'EXPIRED';
+    return { kind, reason: e.note ?? null };
   }
 
   /**
@@ -179,7 +195,7 @@ export class ChapaPaymentsService implements OnApplicationBootstrap, OnApplicati
     if (!giveUp) return p;
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.payment.updateMany({ where: { id: p.id, status: 'AWAITING_PAYMENT' }, data: { status: 'EXPIRED' } });
-      if (count) await this.payments.event(tx, p.id, null, v.status === 'failed' ? 'CHECKOUT_FAILED' : 'CHECKOUT_EXPIRED', 'AWAITING_PAYMENT', 'EXPIRED', v.reason ?? null, { chapaStatus: v.status, source });
+      if (count) await this.payments.event(tx, p.id, null, v.status === 'failed' ? 'CHECKOUT_FAILED' : 'CHECKOUT_EXPIRED', 'AWAITING_PAYMENT', 'EXPIRED', v.reason ?? null, { chapaStatus: v.chapaStatus ?? v.status, source });
       return tx.payment.findUniqueOrThrow({ where: { id: p.id } });
     });
   }

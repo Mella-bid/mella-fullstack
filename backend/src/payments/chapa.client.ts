@@ -22,6 +22,9 @@ export interface ChapaVerification {
   /** Chapa's own reference for the charge. */
   reference?: string;
   method?: string;
+  /** Chapa's own status word (SUCCESS, FAILED, CANCELLED, BLOCKED, PENDING, INCOMPLETE, AUTH_NEEDED). */
+  chapaStatus?: string;
+  /** Why it failed, as Chapa says it (a code such as INSUFFICIENT_FUNDS, or a sentence). */
   reason?: string;
 }
 
@@ -159,7 +162,8 @@ export class ChapaClient {
       currency: typeof d.currency === 'string' ? d.currency.toUpperCase() : undefined,
       reference,
       method: typeof d.payment_method === 'string' && d.payment_method ? d.payment_method : undefined,
-      reason: typeof d.reason === 'string' ? d.reason : undefined,
+      chapaStatus: raw || undefined,
+      reason: typeof d.reason === 'string' && d.reason.trim() ? d.reason.trim().slice(0, 300) : undefined,
     };
   }
 }
