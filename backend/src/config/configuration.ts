@@ -40,6 +40,25 @@ export interface AppConfig {
   auctionImageMaxBytes: number;
   /** Telebirr transfers older than this are flagged as suspicious when submitted. */
   paymentMaxAgeDays: number;
+  /**
+   * Chapa online payments. Unset (no secret key): the "Pay online" option is off and only manual
+   * Telebirr is offered. A live key is refused unless CHAPA_ALLOW_LIVE=true.
+   */
+  chapa?: ChapaConfig;
+}
+
+export interface ChapaConfig {
+  secretKey: string;
+  /** Secret hash set in Chapa's dashboard (Settings → Webhooks); signs webhook calls. Unset: webhooks are ignored. */
+  webhookSecret?: string;
+  baseUrl: string;
+  /** Where the browser returns after checkout (the Mella website). Chapa only accepts https; an http address is left out. */
+  appUrl: string;
+  /** This API's public address, for Chapa's callback. Unset: no callback (fine locally; the return page confirms). */
+  publicApiUrl?: string;
+  testMode: boolean;
+  /** An unpaid checkout is given up (EXPIRED) after this many minutes. */
+  checkoutMinutes: number;
 }
 
 export const CONFIG = 'MELLA_CONFIG';
@@ -70,10 +89,21 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
   if (telegramBotToken && !/^\d{5,15}:[A-Za-z0-9_-]{30,}$/.test(telegramBotToken)) {
     problems.push('TELEGRAM_BOT_TOKEN does not look like a bot token from @BotFather (123456789:ABC…)');
   }
+  const chapaKey = env.CHAPA_SECRET_KEY?.trim() || undefined;
+  if (chapaKey && !/^CHAPA_(TEST|LIVE)_[A-Za-z0-9_]{10,}$/.test(chapaKey)) {
+    problems.push('CHAPA_SECRET_KEY does not look like a Chapa private key (CHAPA_TEST_… or CHAPA_LIVE_…, from dashboard.chapa.global → Settings → API)');
+  }
+  if (chapaKey && !chapaKey.startsWith('CHAPA_TEST_') && env.CHAPA_ALLOW_LIVE !== 'true') {
+    problems.push('CHAPA_SECRET_KEY is a LIVE key. Set CHAPA_ALLOW_LIVE=true to take real payments, or use a CHAPA_TEST_ key');
+  }
   if (problems.length) {
     throw new Error(`Invalid environment configuration:\n - ${problems.join('\n - ')}`);
   }
 
+  const corsOrigins = (env.CORS_ORIGINS ?? 'http://localhost:3000')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
   const sameSite = (env.COOKIE_SAMESITE ?? 'lax') as 'lax' | 'strict' | 'none';
   return {
     nodeEnv,
@@ -85,10 +115,7 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     accessTokenTtlSeconds: num(env.ACCESS_TOKEN_TTL_SECONDS, 900),
     rememberSessionDays: num(env.REMEMBER_SESSION_DAYS, 30),
     defaultSessionHours: num(env.DEFAULT_SESSION_HOURS, 24),
-    corsOrigins: (env.CORS_ORIGINS ?? 'http://localhost:3000')
-      .split(',')
-      .map((o) => o.trim().replace(/\/$/, ''))
-      .filter(Boolean),
+    corsOrigins,
     cookieDomain: env.COOKIE_DOMAIN || undefined,
     cookieSecure: env.COOKIE_SECURE !== undefined && env.COOKIE_SECURE !== '' ? env.COOKIE_SECURE === 'true' : isProd,
     cookieSameSite: sameSite,
@@ -108,6 +135,17 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     reauthWindowMinutes: num(env.REAUTH_WINDOW_MINUTES, 10),
     auctionImageMaxBytes: num(env.AUCTION_IMAGE_MAX_BYTES, 5 * 1024 * 1024),
     paymentMaxAgeDays: num(env.PAYMENT_MAX_AGE_DAYS, 14),
+    chapa: chapaKey
+      ? {
+          secretKey: chapaKey,
+          webhookSecret: env.CHAPA_WEBHOOK_SECRET?.trim() || undefined,
+          baseUrl: (env.CHAPA_BASE_URL?.trim() || 'https://api.chapa.global').replace(/\/$/, ''),
+          appUrl: (env.APP_URL?.trim() || corsOrigins[0] || 'http://localhost:3000').replace(/\/$/, ''),
+          publicApiUrl: env.PUBLIC_API_URL?.trim().replace(/\/$/, '') || undefined,
+          testMode: chapaKey.startsWith('CHAPA_TEST_'),
+          checkoutMinutes: num(env.CHAPA_CHECKOUT_MINUTES, 60),
+        }
+      : undefined,
   };
 }
 

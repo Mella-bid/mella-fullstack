@@ -136,6 +136,30 @@ export const MESSAGES = {
     en: ['Payment verified', 'Your Telebirr payment {reference} was verified. Your bidding eligibility is now being reviewed.'],
     am: ['ክፍያው ተረጋግጧል', 'የቴሌብር ክፍያዎ {reference} ተረጋግጧል። የመጫረት ብቁነትዎ አሁን እየተገመገመ ነው።'],
   },
+  'payment.chapaVerified': {
+    en: ['Payment confirmed', 'Your online payment {reference} was confirmed by Chapa.'],
+    am: ['ክፍያው ተረጋግጧል', 'የኦንላይን ክፍያዎ {reference} በቻፓ ተረጋግጧል።'],
+  },
+  'payment.chapaVerifiedCancelled': {
+    en: ['Payment confirmed', 'Your online payment {reference} was confirmed. The auction was cancelled, so a refund has been opened for you.'],
+    am: ['ክፍያው ተረጋግጧል', 'የኦንላይን ክፍያዎ {reference} ተረጋግጧል። ጨረታው ስለተሰረዘ ተመላሽ ተከፍቶልዎታል።'],
+  },
+  'payment.chapaVerifiedEnded': {
+    en: ['Payment confirmed', 'Your online payment {reference} was confirmed, but bidding on this auction had already ended, so a refund has been opened for you.'],
+    am: ['ክፍያው ተረጋግጧል', 'የኦንላይን ክፍያዎ {reference} ተረጋግጧል፤ ሆኖም የዚህ ጨረታ ጫረታ ቀድሞ ስለተጠናቀቀ ተመላሽ ተከፍቶልዎታል።'],
+  },
+  'payment.chapaVerifiedBid': {
+    en: ['Payment confirmed', 'Your online payment {reference} was confirmed. You can bid as soon as bidding opens.'],
+    am: ['ክፍያው ተረጋግጧል', 'የኦንላይን ክፍያዎ {reference} ተረጋግጧል። ጨረታው እንደተከፈተ መጫረት ይችላሉ።'],
+  },
+  'payment.chapaVerifiedReview': {
+    en: ['Payment confirmed', 'Your online payment {reference} was confirmed. Your bidding eligibility is now being reviewed.'],
+    am: ['ክፍያው ተረጋግጧል', 'የኦንላይን ክፍያዎ {reference} ተረጋግጧል። የመጫረት ብቁነትዎ አሁን እየተገመገመ ነው።'],
+  },
+  'payment.chapaHeld': {
+    en: ['Payment received, being checked', 'We received your online payment {reference}. Our finance team needs to check it before it counts. We will let you know.'],
+    am: ['ክፍያው ደርሷል፤ እየተመረመረ ነው', 'የኦንላይን ክፍያዎ {reference} ደርሶናል። ከመቆጠሩ በፊት የፋይናንስ ቡድናችን ማረጋገጥ አለበት። ውጤቱን እናሳውቅዎታለን።'],
+  },
   'payment.rejected': {
     en: ['Payment could not be verified', 'We could not verify Telebirr transaction {reference}: {note}'],
     am: ['ክፍያውን ማረጋገጥ አልተቻለም', 'የቴሌብር ግብይት {reference}ን ማረጋገጥ አልቻልንም፦ {note}'],

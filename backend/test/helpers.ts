@@ -18,7 +18,7 @@ export interface TestApp {
 
 export async function createTestApp(extraControllers: Type<unknown>[] = []): Promise<TestApp> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: extraControllers }).compile();
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication({ logger: false, rawBody: true });
   configureApp(app, loadConfiguration());
   await app.init();
   const prisma = app.get(PrismaService);

@@ -22,9 +22,10 @@ import { haptic } from '@/lib/telegram-runtime';
 import { cn } from '@/lib/utils';
 import { auctionsService, paymentsService } from '@/services/auctions';
 import { ShareAuctionButton } from '@/components/telegram/share-auction-button';
-import type { Payment, PublicAuction, Standing } from '@/types/admin';
+import { isLivePayment, type Payment, type PublicAuction, type Standing } from '@/types/admin';
 import { AuctionShowcase, BidHistory } from './auction-showcase';
-import { PaymentForm, TelebirrInstructions } from './payment-form';
+import { PayOptions } from './payment-form';
+import { ChapaPending } from './chapa-pending';
 
 /** Most lots: register & pay -> verification -> bid. Lots needing a manual review add an eligibility step. */
 const stepsFor = (review: boolean) => (review ? ['pay', 'verification', 'eligibility', 'bid'] as const : ['pay', 'verification', 'bid'] as const);
@@ -32,7 +33,7 @@ const stepsFor = (review: boolean) => (review ? ['pay', 'verification', 'eligibi
 function stepIndex(s: Standing, review: boolean): number {
   const r = s.registration;
   if (!r || r.status === 'WITHDRAWN') return 0;
-  if (r.status === 'PENDING_PAYMENT') return r.payments.some((p) => p.status !== 'REJECTED') ? 1 : 0;
+  if (r.status === 'PENDING_PAYMENT') return r.payments.some(isLivePayment) ? 1 : 0;
   if (r.status === 'PAYMENT_VERIFIED') return review ? 2 : 1;
   return review ? 3 : 2;
 }
@@ -235,20 +236,20 @@ export function AuctionRoom({ id }: { id: string }) {
     panel = (
       <div className="space-y-5">
         <p className="text-sm text-ink-soft">{t('payIntro', { fee: etb(a.registrationFee) })} {review ? t('payIntroReview') : t('payIntroBid')}</p>
-        <TelebirrInstructions amount={a.registrationFee} />
-        <PaymentForm category="REGISTRATION_FEE" beforeSubmit={ensureRegistration} amount={a.registrationFee} onSubmitted={refresh} submitLabel={t('registerAndPay')} />
+        <PayOptions category="REGISTRATION_FEE" beforeSubmit={ensureRegistration} amount={a.registrationFee} onSubmitted={refresh} submitLabel={t('registerAndPay')} />
       </div>
     );
   } else if (!reg) {
     panel = <p className="text-sm text-ink-soft">{t('closed')}</p>;
   } else if (reg.status === 'PENDING_PAYMENT') {
-    const active = reg.payments.find((p) => p.status !== 'REJECTED');
+    const active = reg.payments.find(isLivePayment);
     const rejected = reg.payments.find((p) => p.status === 'REJECTED');
+    const awaiting = reg.payments.find((p) => p.status === 'AWAITING_PAYMENT');
     panel = active ? <PaymentStatusNote p={active as Payment} /> : !beforeEnd || !['PUBLISHED', 'LIVE', 'PAUSED'].includes(a.status) ? <p className="text-sm text-ink-soft">{t('closed')}</p> : (
       <div className="space-y-5">
+        {awaiting && <ChapaPending txRef={awaiting.reference} onSettled={refresh} />}
         {rejected && <FormAlert>{t('rejectedPayment', { reference: rejected.reference, note: (rejected as Payment).verificationNotes ?? t('checkDetails') })}</FormAlert>}
-        <TelebirrInstructions amount={a.registrationFee} />
-        <PaymentForm category="REGISTRATION_FEE" registrationId={reg.id} amount={a.registrationFee} onSubmitted={refresh} />
+        <PayOptions category="REGISTRATION_FEE" registrationId={reg.id} amount={a.registrationFee} onSubmitted={refresh} />
         <button type="button" onClick={withdraw} disabled={busy} className="text-sm font-semibold text-ink-muted underline underline-offset-2 hover:text-coral-700">{t('withdraw')}</button>
       </div>
     );
@@ -262,9 +263,12 @@ export function AuctionRoom({ id }: { id: string }) {
     panel = (
       <div className="space-y-4">
         <p className="flex items-center gap-2 rounded-xl bg-leaf-50 px-4 py-3 font-bold text-leaf-700"><Trophy className="size-5" aria-hidden />{t('won', { amount: etb(a.winningAmount) })}</p>
-        {s.auctionPayment && s.auctionPayment.status !== 'REJECTED'
+        {s.auctionPayment && isLivePayment(s.auctionPayment)
           ? <PaymentStatusNote p={s.auctionPayment} />
-          : <><TelebirrInstructions amount={a.winningAmount ?? '0'} /><PaymentForm category="AUCTION_PAYMENT" auctionId={a.id} amount={a.winningAmount ?? '0'} onSubmitted={refresh} /></>}
+          : <>
+              {s.auctionPayment?.status === 'AWAITING_PAYMENT' && <ChapaPending txRef={s.auctionPayment.reference} onSettled={refresh} />}
+              <PayOptions category="AUCTION_PAYMENT" auctionId={a.id} amount={a.winningAmount ?? '0'} onSubmitted={refresh} />
+            </>}
       </div>
     );
   } else if (a.status === 'COMPLETED') {

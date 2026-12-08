@@ -30,6 +30,8 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   WITHDRAWN: { label: 'Withdrawn', tone: 'neutral' },
   REFUNDED: { label: 'Refunded', tone: 'neutral' },
   // payments
+  AWAITING_PAYMENT: { label: 'Not paid yet', tone: 'neutral' },
+  EXPIRED: { label: 'Not completed', tone: 'neutral' },
   PENDING_VERIFICATION: { label: 'Pending verification', tone: 'marigold' },
   UNDER_REVIEW: { label: 'Under review', tone: 'blue' },
   INFO_REQUIRED: { label: 'Information required', tone: 'coral' },

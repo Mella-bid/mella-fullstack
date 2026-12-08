@@ -36,7 +36,17 @@ export interface PaymentSubmission {
   note?: string;
 }
 
+export interface ChapaCheckout { paymentId: string; txRef: string; checkoutUrl: string; status: string }
+export interface ChapaCheck {
+  paymentId: string; txRef: string; status: Payment['status']; category: PaymentCategory; amount: string; expectedAmount: string;
+  paymentMethod: string | null; auction: { id: string; title: string } | null; registrationId: string | null; checkoutUrl: string | null;
+}
+
 export const paymentsService = {
+  methods: () => api<{ chapa: boolean; chapaTestMode: boolean }>('/payments/methods'),
+  startChapa: (body: { category: PaymentSubmission['category']; registrationId?: string; auctionId?: string }) =>
+    api<ChapaCheckout>('/me/payments/chapa', { method: 'POST', body }),
+  checkChapa: (txRef: string) => api<ChapaCheck>('/me/payments/chapa/check', { method: 'POST', body: { txRef } }),
   mine: () => api<Payment[]>('/me/payments'),
   submit: (body: PaymentSubmission) => api<Payment>('/me/payments', { method: 'POST', body }),
   update: (id: string, body: { reference?: string; senderPhone?: string; amount?: number; transactionDate?: string; response: string }) =>

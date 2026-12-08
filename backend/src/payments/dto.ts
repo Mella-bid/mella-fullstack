@@ -1,5 +1,5 @@
 import { Equals, IsBoolean, IsDate, IsEnum, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
-import { PaymentCategory } from '@prisma/client';
+import { PaymentCategory, PaymentProvider } from '@prisma/client';
 import { IsBirr, Note, ToDate } from '../common/admin-dto';
 import { PaginationDto } from '../common/pagination.dto';
 import { IsPhoneNumber, NormalizePhone, TrimString } from '../common/validators';
@@ -32,6 +32,7 @@ export class PaymentListQuery extends PaginationDto {
   @IsOptional() @IsIn(['me', 'unassigned', 'any']) assigned?: 'me' | 'unassigned' | 'any';
   @IsOptional() @TrimString() @IsString() @MaxLength(80) q?: string;
   @IsOptional() @IsIn(['true', 'false']) flagged?: 'true' | 'false';
+  @IsOptional() @IsEnum(PaymentProvider) provider?: PaymentProvider;
 }
 
 /** The verifier attests each check was made against the real Telebirr statement. */

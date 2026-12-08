@@ -754,12 +754,18 @@ enum PaymentCategory {
   OTHER
 }
 
-// How money arrived. Only TELEBIRR_MANUAL exists today; gateway providers slot in here later.
+// How money arrived. TELEBIRR_MANUAL: the customer types in a transfer number and finance checks it.
+// CHAPA: paid through Chapa's hosted checkout and confirmed with Chapa's verify API.
 enum PaymentProvider {
   TELEBIRR_MANUAL
+  CHAPA
 }
 
 enum PaymentStatus {
+  // Online checkout started, no money confirmed yet (Chapa only).
+  AWAITING_PAYMENT
+  // Online checkout abandoned or failed: nothing was paid (Chapa only).
+  EXPIRED
   PENDING_VERIFICATION
   UNDER_REVIEW
   APPROVED
@@ -792,6 +798,10 @@ model Payment {
   decidedAt         DateTime?
   verificationNotes String?
   resubmissions     Int             @default(0)
+  // Online payments: the gateway's own reference, how the customer paid (telebirr, card…) and the checkout link.
+  providerRef       String?
+  paymentMethod     String?
+  checkoutUrl       String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
 

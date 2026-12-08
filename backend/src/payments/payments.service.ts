@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
-import { Payment, PaymentStatus, Prisma } from '@prisma/client';
+import { Auction, Payment, PaymentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { AuditService } from '../audit/audit.service';
@@ -17,6 +17,7 @@ import { notice } from '../notifications/messages';
 
 type Tx = Prisma.TransactionClient;
 const OPEN: PaymentStatus[] = ['PENDING_VERIFICATION', 'UNDER_REVIEW', 'INFO_REQUIRED'];
+export type { Tx };
 const SUBMISSIONS_PER_HOUR = 5;
 
 const ADMIN_INCLUDE = {
@@ -49,7 +50,7 @@ export class PaymentsService implements OnModuleInit {
     });
   }
 
-  private event(tx: Tx, paymentId: string, actorId: string | null, type: string, from: PaymentStatus | null, to: PaymentStatus | null, note?: string | null, metadata?: Prisma.InputJsonValue) {
+  event(tx: Tx, paymentId: string, actorId: string | null, type: string, from: PaymentStatus | null, to: PaymentStatus | null, note?: string | null, metadata?: Prisma.InputJsonValue) {
     return tx.paymentEvent.create({ data: { paymentId, actorId, type, fromStatus: from, toStatus: to, note: note ?? null, metadata } });
   }
 
@@ -87,6 +88,35 @@ export class PaymentsService implements OnModuleInit {
 
   // ---------------------------------------------------------------- customer
 
+  /**
+   * What a customer is paying for and how much is due, with every check that applies to any way of
+   * paying (it must be theirs, still open, and not already paid or being verified).
+   * Unfinished or abandoned online checkouts do not count as a payment.
+   */
+  async resolveTarget(tx: Tx, userId: string, dto: { category: 'REGISTRATION_FEE' | 'AUCTION_PAYMENT'; registrationId?: string; auctionId?: string }) {
+    const notActive: PaymentStatus[] = ['REJECTED', 'EXPIRED', 'AWAITING_PAYMENT'];
+    if (dto.category === 'REGISTRATION_FEE') {
+      if (!dto.registrationId) throw invalid('Choose the registration you are paying for.', 'VALIDATION_FAILED', { registrationId: ['Required.'] });
+      await tx.$queryRaw`SELECT id FROM "AuctionRegistration" WHERE id = ${dto.registrationId}::uuid FOR UPDATE`;
+      const reg = await tx.auctionRegistration.findFirst({ where: { id: dto.registrationId, userId }, include: { auction: true } });
+      if (!reg) throw notFound('Registration');
+      if (reg.status !== 'PENDING_PAYMENT') throw invalid('This registration does not need a payment.', 'INVALID_STATE');
+      if (['CANCELLED', 'COMPLETED', 'CLOSED'].includes(reg.auction.status) || reg.auction.endsAt <= new Date()) {
+        throw invalid('This auction is no longer taking registrations.', 'INVALID_STATE');
+      }
+      const active = await tx.payment.count({ where: { registrationId: reg.id, status: { notIn: notActive } } });
+      if (active) throw conflict('A payment for this registration is already being verified.', 'PAYMENT_EXISTS');
+      return { expected: reg.auction.registrationFee, auctionId: reg.auctionId, registrationId: reg.id as string | null, registeredAt: reg.createdAt as Date | undefined, title: reg.auction.title };
+    }
+    if (!dto.auctionId) throw invalid('Choose the auction you are paying for.', 'VALIDATION_FAILED', { auctionId: ['Required.'] });
+    await tx.$queryRaw`SELECT id FROM "Auction" WHERE id = ${dto.auctionId}::uuid FOR UPDATE`;
+    const a = await tx.auction.findUnique({ where: { id: dto.auctionId } });
+    if (!a || a.status !== 'COMPLETED' || a.winnerId !== userId || !a.winningAmount) throw forbid('Only the confirmed winner can pay for this auction.', 'NOT_WINNER');
+    const active = await tx.payment.count({ where: { auctionId: a.id, userId, category: 'AUCTION_PAYMENT', status: { notIn: notActive } } });
+    if (active) throw conflict('A payment for this auction is already being verified.', 'PAYMENT_EXISTS');
+    return { expected: a.winningAmount, auctionId: a.id, registrationId: null as string | null, registeredAt: undefined as Date | undefined, title: a.title };
+  }
+
   async submit(userId: string, dto: SubmitPaymentDto, ctx: RequestContext) {
     this.assertDate(dto.transactionDate);
     const reference = provider().normalizeReference(dto.reference);
@@ -95,35 +125,7 @@ export class PaymentsService implements OnModuleInit {
 
     try {
       const payment = await this.prisma.$transaction(async (tx) => {
-        let expected: Prisma.Decimal;
-        let auctionId: string;
-        let registrationId: string | null = null;
-        let registeredAt: Date | undefined;
-
-        if (dto.category === 'REGISTRATION_FEE') {
-          if (!dto.registrationId) throw invalid('Choose the registration you are paying for.', 'VALIDATION_FAILED', { registrationId: ['Required.'] });
-          await tx.$queryRaw`SELECT id FROM "AuctionRegistration" WHERE id = ${dto.registrationId}::uuid FOR UPDATE`;
-          const reg = await tx.auctionRegistration.findFirst({ where: { id: dto.registrationId, userId }, include: { auction: true } });
-          if (!reg) throw notFound('Registration');
-          if (reg.status !== 'PENDING_PAYMENT') throw invalid('This registration does not need a payment.', 'INVALID_STATE');
-          if (['CANCELLED', 'COMPLETED', 'CLOSED'].includes(reg.auction.status) || reg.auction.endsAt <= new Date()) {
-            throw invalid('This auction is no longer taking registrations.', 'INVALID_STATE');
-          }
-          const active = await tx.payment.count({ where: { registrationId: reg.id, status: { not: 'REJECTED' } } });
-          if (active) throw conflict('A payment for this registration is already being verified.', 'PAYMENT_EXISTS');
-          expected = reg.auction.registrationFee;
-          auctionId = reg.auctionId;
-          registrationId = reg.id;
-          registeredAt = reg.createdAt;
-        } else {
-          if (!dto.auctionId) throw invalid('Choose the auction you are paying for.', 'VALIDATION_FAILED', { auctionId: ['Required.'] });
-          const a = await tx.auction.findUnique({ where: { id: dto.auctionId } });
-          if (!a || a.status !== 'COMPLETED' || a.winnerId !== userId || !a.winningAmount) throw forbid('Only the confirmed winner can pay for this auction.', 'NOT_WINNER');
-          const active = await tx.payment.count({ where: { auctionId: a.id, userId, category: 'AUCTION_PAYMENT', status: { not: 'REJECTED' } } });
-          if (active) throw conflict('A payment for this auction is already being verified.', 'PAYMENT_EXISTS');
-          expected = a.winningAmount;
-          auctionId = a.id;
-        }
+        const { expected, auctionId, registrationId, registeredAt } = await this.resolveTarget(tx, userId, dto);
 
         await this.assertReferenceFree(tx, reference);
         const amount = new Prisma.Decimal(dto.amount);
@@ -203,6 +205,7 @@ export class PaymentsService implements OnModuleInit {
         q.category ? { category: q.category } : {},
         q.assigned === 'me' ? { assignedToId: actor.id } : q.assigned === 'unassigned' ? { assignedToId: null } : {},
         q.flagged === 'true' ? { NOT: { riskFlags: { isEmpty: true } } } : {},
+        q.provider ? { provider: q.provider } : {},
         q.q ? { OR: [{ reference: { contains: q.q.replace(/[\s-]/g, '').toUpperCase() } }, { senderPhone: { contains: q.q } }, { user: { fullName: { contains: q.q, mode: 'insensitive' } } }] } : {},
       ],
     };
@@ -311,39 +314,51 @@ export class PaymentsService implements OnModuleInit {
       const u = await tx.payment.update({ where: { id }, data: { status: 'APPROVED', decidedById: actor.id, decidedAt: new Date(), verificationNotes: dto.note, infoRequest: null } });
       await this.event(tx, id, actor.id, 'APPROVED', 'UNDER_REVIEW', 'APPROVED', dto.note, { referenceConfirmed: true, amountConfirmed: true, senderConfirmed: true });
 
-      let message = notice('payment.verified', { reference: p.reference });
-      if (p.category === 'REGISTRATION_FEE' && p.registrationId) {
-        const reg = await tx.auctionRegistration.findUniqueOrThrow({ where: { id: p.registrationId } });
-        if (p.auction && ['CANCELLED'].includes(p.auction.status)) {
-          await this.refunds.openSystemRefund(tx, u, 'AUCTION_CANCELLED', `Fee verified after “${p.auction.title}” was cancelled`, actor.id);
-          message = notice('payment.verifiedCancelled', { reference: p.reference });
-        } else if (p.auction && ['CLOSED', 'COMPLETED'].includes(p.auction.status)) {
-          // Bidding is over: the fee can no longer buy a place, so it goes back instead of approving the bidder.
-          await this.refunds.openSystemRefund(tx, u, 'STAFF', `Fee verified after bidding on “${p.auction.title}” had ended`, actor.id);
-          message = notice('payment.verifiedEnded', { reference: p.reference });
-        } else if (reg.status === 'PENDING_PAYMENT') {
-          const customer = await tx.user.findUniqueOrThrow({ where: { id: p.userId }, select: { status: true } });
-          // A verified fee approves the bidder at once, unless this lot needs a manual eligibility
-          // review or the account is not active (those wait for the Registration team).
-          const auto = !p.auction?.requireEligibilityReview && customer.status === 'ACTIVE';
-          await tx.auctionRegistration.update({
-            where: { id: reg.id },
-            data: auto
-              ? { status: 'APPROVED', eligibilityDecidedAt: new Date(), eligibilityNote: 'Approved automatically when the registration fee was verified.' }
-              : { status: 'PAYMENT_VERIFIED' },
-          });
-          if (auto) {
-            await this.audit.record(actor, { action: 'registration.auto_approved', entityType: 'AuctionRegistration', entityId: reg.id, departmentKey: 'REGISTRATION', before: { status: reg.status }, after: { status: 'APPROVED' }, metadata: { paymentId: id } }, tx);
-            message = notice('payment.verifiedBid', { reference: p.reference });
-          } else {
-            message = notice('payment.verifiedReview', { reference: p.reference });
-          }
-        }
-      }
+      const message = await this.applyApproval(tx, p, u, actor, actor.id, p.provider === 'CHAPA');
       await this.audit.record(actor, { action: 'payment.approved', entityType: 'Payment', entityId: id, departmentKey: 'FINANCE', before: { status: p.status }, after: { status: 'APPROVED' }, metadata: { note: dto.note, reference: p.reference, amount: p.submittedAmount, riskFlags: p.riskFlags } }, tx);
       await tx.notification.create({ data: { userId: p.userId, type: 'PAYMENT', ...message } });
       return u;
     });
+  }
+
+  /**
+   * What an approved payment unlocks. Shared by manual verification and confirmed online payments.
+   * `actor` is null for an automatic (Chapa-confirmed) approval; `requesterId` then names the payer
+   * as the one a system refund is opened for. Returns the notice to send the customer.
+   */
+  async applyApproval(tx: Tx, p: Payment & { auction: Auction | null }, u: Payment, actor: Actor | null, requesterId: string, online: boolean) {
+    const key = (k: 'verified' | 'verifiedCancelled' | 'verifiedEnded' | 'verifiedBid' | 'verifiedReview') =>
+      (online ? `payment.chapa${k[0].toUpperCase()}${k.slice(1)}` : `payment.${k}`) as Parameters<typeof notice>[0];
+    let message = notice(key('verified'), { reference: p.reference });
+    if (p.category === 'REGISTRATION_FEE' && p.registrationId) {
+      const reg = await tx.auctionRegistration.findUniqueOrThrow({ where: { id: p.registrationId } });
+      if (p.auction && ['CANCELLED'].includes(p.auction.status)) {
+        await this.refunds.openSystemRefund(tx, u, 'AUCTION_CANCELLED', `Fee verified after “${p.auction.title}” was cancelled`, requesterId);
+        message = notice(key('verifiedCancelled'), { reference: p.reference });
+      } else if (p.auction && ['CLOSED', 'COMPLETED'].includes(p.auction.status)) {
+        // Bidding is over: the fee can no longer buy a place, so it goes back instead of approving the bidder.
+        await this.refunds.openSystemRefund(tx, u, 'STAFF', `Fee verified after bidding on “${p.auction.title}” had ended`, requesterId);
+        message = notice(key('verifiedEnded'), { reference: p.reference });
+      } else if (reg.status === 'PENDING_PAYMENT') {
+        const customer = await tx.user.findUniqueOrThrow({ where: { id: p.userId }, select: { status: true } });
+        // A verified fee approves the bidder at once, unless this lot needs a manual eligibility
+        // review or the account is not active (those wait for the Registration team).
+        const auto = !p.auction?.requireEligibilityReview && customer.status === 'ACTIVE';
+        await tx.auctionRegistration.update({
+          where: { id: reg.id },
+          data: auto
+            ? { status: 'APPROVED', eligibilityDecidedAt: new Date(), eligibilityNote: 'Approved automatically when the registration fee was verified.' }
+            : { status: 'PAYMENT_VERIFIED' },
+        });
+        if (auto) {
+          await this.audit.record(actor, { action: 'registration.auto_approved', entityType: 'AuctionRegistration', entityId: reg.id, departmentKey: 'REGISTRATION', before: { status: reg.status }, after: { status: 'APPROVED' }, metadata: { paymentId: p.id } }, tx);
+          message = notice(key('verifiedBid'), { reference: p.reference });
+        } else {
+          message = notice(key('verifiedReview'), { reference: p.reference });
+        }
+      }
+    }
+    return message;
   }
 
   async reject(actor: Actor, id: string, note: string) {

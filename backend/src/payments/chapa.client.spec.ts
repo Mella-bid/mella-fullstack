@@ -1,0 +1,150 @@
+import { createHmac } from 'crypto';
+import { CHAPA_REF, ChapaClient, chapaPhone, chapaText, fromCents, newChapaReference, toCents, validChapaSignature } from './chapa.client';
+import { loadConfiguration } from '../config/configuration';
+
+const SECRET = 'whsec-test-123';
+const sign = (data: string) => createHmac('sha256', SECRET).update(data).digest('hex');
+
+describe('Chapa webhook signature', () => {
+  const body = { webhook_type: 'payment', event: 'payment.success', merchant_reference: 'MEL0123456789ABCDEF0', status: 'success' };
+  const raw = JSON.stringify(body);
+
+  it('accepts x-chapa-signature over the raw body', () => {
+    expect(validChapaSignature(SECRET, Buffer.from(raw), body, { 'x-chapa-signature': sign(raw) })).toBe(true);
+  });
+
+  it('accepts the re-serialised body in case a proxy re-encoded it', () => {
+    const spaced = JSON.stringify(body, null, 2);
+    expect(validChapaSignature(SECRET, Buffer.from(spaced), body, { 'x-chapa-signature': sign(raw) })).toBe(true);
+  });
+
+  it('ignores chapa-signature: it signs the secret with itself, so it proves nothing about the body', () => {
+    const selfSigned = createHmac('sha256', SECRET).update(SECRET).digest('hex');
+    expect(validChapaSignature(SECRET, Buffer.from(raw), body, { 'chapa-signature': selfSigned })).toBe(false);
+  });
+
+  it('refuses a missing, malformed or wrongly keyed signature', () => {
+    expect(validChapaSignature(SECRET, Buffer.from(raw), body, {})).toBe(false);
+    expect(validChapaSignature(SECRET, Buffer.from(raw), body, { 'x-chapa-signature': 'not-hex' })).toBe(false);
+    const forged = createHmac('sha256', 'other-secret').update(raw).digest('hex');
+    expect(validChapaSignature(SECRET, Buffer.from(raw), body, { 'x-chapa-signature': forged })).toBe(false);
+  });
+
+  it('refuses a signature for a different body', () => {
+    const other = JSON.stringify({ ...body, merchant_reference: 'MELFFFFFFFFFFFFFFFFF' });
+    expect(validChapaSignature(SECRET, Buffer.from(raw), body, { 'x-chapa-signature': sign(other) })).toBe(false);
+  });
+});
+
+describe('Chapa field formats', () => {
+  it('sends Ethiopian mobile numbers in international form and leaves others out', () => {
+    expect(chapaPhone('+251911223344')).toBe('+251911223344');
+    expect(chapaPhone('+251711223344')).toBe('+251711223344');
+    expect(chapaPhone('+14155550100')).toBeUndefined();
+    expect(chapaPhone(null)).toBeUndefined();
+  });
+
+  it('makes references Chapa accepts (at most 20 characters)', () => {
+    const refs = new Set(Array.from({ length: 200 }, newChapaReference));
+    expect(refs.size).toBe(200);
+    for (const r of refs) expect(r).toMatch(CHAPA_REF);
+    expect([...refs][0]).toHaveLength(20);
+  });
+
+  it('converts birr to cents and back', () => {
+    expect(toCents('250.00')).toBe(25000);
+    expect(toCents('0.1')).toBe(10);
+    expect(fromCents(25000)).toBe('250.00');
+    expect(fromCents('10050')).toBe('100.50');
+    expect(fromCents(-1)).toBeUndefined();
+    expect(fromCents('abc')).toBeUndefined();
+  });
+
+  it('strips characters Chapa refuses in titles and descriptions', () => {
+    expect(chapaText('Mella — “Espresso” fee!', 16)).toBe('Mella Espresso f');
+  });
+});
+
+describe('Chapa configuration', () => {
+  const base = { DATABASE_URL: 'postgresql://x', JWT_ACCESS_SECRET: 'x'.repeat(40) };
+
+  it('is off without a secret key', () => {
+    expect(loadConfiguration(base).chapa).toBeUndefined();
+  });
+
+  it('turns on in test mode with a test key', () => {
+    const c = loadConfiguration({ ...base, CHAPA_SECRET_KEY: 'CHAPA_TEST_PRIV_abcdefghij123456', CORS_ORIGINS: 'https://mella.example/' });
+    expect(c.chapa).toMatchObject({ testMode: true, baseUrl: 'https://api.chapa.global', appUrl: 'https://mella.example', checkoutMinutes: 60 });
+  });
+
+  it('refuses a live key unless live payments are switched on explicitly', () => {
+    expect(() => loadConfiguration({ ...base, CHAPA_SECRET_KEY: 'CHAPA_LIVE_PRIV_abcdefghij123456' })).toThrow(/LIVE key/);
+    expect(loadConfiguration({ ...base, CHAPA_SECRET_KEY: 'CHAPA_LIVE_PRIV_abcdefghij123456', CHAPA_ALLOW_LIVE: 'true' }).chapa?.testMode).toBe(false);
+  });
+
+  it('refuses something that is not a Chapa key', () => {
+    expect(() => loadConfiguration({ ...base, CHAPA_SECRET_KEY: 'sk_test_123' })).toThrow(/does not look like/);
+    // The old v1 keys are for a different API.
+    expect(() => loadConfiguration({ ...base, CHAPA_SECRET_KEY: 'CHASECK_TEST-abcdefghij123456' })).toThrow(/does not look like/);
+  });
+});
+
+describe('ChapaClient against v2 responses', () => {
+  const config = loadConfiguration({ DATABASE_URL: 'postgresql://x', JWT_ACCESS_SECRET: 'x'.repeat(40), CHAPA_SECRET_KEY: 'CHAPA_TEST_PRIV_abcdefghij123456' });
+  const client = new ChapaClient(config);
+  const REF = 'MEL438C5A07680B4FAAB';
+  let fetchMock: jest.SpyInstance;
+  const reply = (status: number, json: unknown) => fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(json), { status }));
+  const verifyData = (data: Record<string, unknown>) => ({ status: 'success', message: 'Payment verification result', data: { merchant_reference: REF, amount: 10000, currency: 'ETB', service_fee: 0, ...data } });
+
+  beforeEach(() => { fetchMock = jest.spyOn(globalThis, 'fetch'); });
+  afterEach(() => fetchMock.mockRestore());
+
+  it('opens a hosted checkout in cents, with the reference as idempotency key, leaving out non-https URLs', async () => {
+    reply(200, { status: 'success', message: 'Payment initiated successfully', data: { checkout_url: 'https://checkout.chapa.global/test/payment/hosted/TESTabc' } });
+    const r = await client.initialize({ txRef: REF, amount: '250.00', email: 'a@b.c', phone: '+251911000000', returnUrl: 'http://localhost:3000/x', callbackUrl: 'https://api.example/cb', title: 'Mella', description: 'Fee' });
+    expect(r.checkoutUrl).toBe('https://checkout.chapa.global/test/payment/hosted/TESTabc');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.chapa.global/v2/payments/hosted');
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer CHAPA_TEST_PRIV_abcdefghij123456', 'Idempotency-Key': REF });
+    const body = JSON.parse(init.body);
+    expect(body).toMatchObject({ amount: 25000, currency: 'ETB', merchant_reference: REF, callback_url: 'https://api.example/cb', customer: { phone_number: '+251911000000' } });
+    expect(body.return_url).toBeUndefined();
+  });
+
+  it('reports Chapa’s refusal as a ChapaError', async () => {
+    reply(400, { status: 'error', message: 'Callback URL must start with https://', error: { code: 'INVALID_FORMAT', details: null } });
+    await expect(client.initialize({ txRef: REF, amount: '1', title: 'Mella', description: 'x' })).rejects.toThrow(/Callback URL/);
+  });
+
+  it('reads an untouched checkout as missing, and a started one as pending', async () => {
+    reply(200, verifyData({ status: 'PENDING', chapa_reference: null, payment_method: '' }));
+    expect(await client.verify(REF)).toMatchObject({ status: 'missing', amount: '100.00', currency: 'ETB' });
+    reply(200, verifyData({ status: 'PENDING', chapa_reference: 'CH123' }));
+    expect((await client.verify(REF)).status).toBe('pending');
+  });
+
+  it('reads a paid checkout with its amount in birr, Chapa reference and method', async () => {
+    reply(200, verifyData({ status: 'SUCCESS', chapa_reference: 'CH0Vn2VASWCi', payment_method: 'telebirr' }));
+    expect(await client.verify(REF)).toEqual({ status: 'success', amount: '100.00', fee: '0.00', currency: 'ETB', reference: 'CH0Vn2VASWCi', method: 'telebirr', reason: undefined });
+    // Seen in the sandbox: a 250 ETB checkout where the customer paid Chapa's 2.5% on top.
+    reply(200, verifyData({ status: 'SUCCESS', chapa_reference: 'HCCHUCGWGKwS', amount: 25625, service_fee: 625, payment_method: '' }));
+    expect(await client.verify(REF)).toMatchObject({ status: 'success', amount: '256.25', fee: '6.25', method: undefined });
+  });
+
+  it('reads failed, cancelled and blocked as failed, and an unknown payment as missing', async () => {
+    for (const status of ['FAILED', 'CANCELLED', 'BLOCKED']) {
+      reply(200, verifyData({ status, chapa_reference: 'CH1', reason: 'declined' }));
+      expect(await client.verify(REF)).toMatchObject({ status: 'failed', reason: 'declined' });
+    }
+    reply(404, { status: 'error', message: 'Payment not found', error: { code: 'NOT_FOUND', details: null } });
+    expect((await client.verify(REF)).status).toBe('missing');
+  });
+
+  it('refuses an answer about a different payment, and fails loudly when Chapa is down', async () => {
+    reply(200, verifyData({ status: 'SUCCESS', merchant_reference: 'MELFFFFFFFFFFFFFFFFF', chapa_reference: 'CH1' }));
+    await expect(client.verify(REF)).rejects.toThrow(/different transaction/);
+    reply(500, { status: 'error' });
+    await expect(client.verify(REF)).rejects.toThrow(/HTTP 500/);
+  });
+});
