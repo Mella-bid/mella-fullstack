@@ -55,7 +55,7 @@ export const adminService = {
   // refunds
   refunds: (q: Q) => api<Page<Refund>>(`/admin/refunds${qs(q)}`),
   refund: (id: string) => api<Refund>(`/admin/refunds/${id}`),
-  refundAction: (id: string, action: 'start-review' | 'review' | 'approve' | 'reject' | 'start-processing' | 'record-transfer' | 'complete', body?: unknown) => post<Refund>(`/admin/refunds/${id}/${action}`, body),
+  refundAction: (id: string, action: 'start-review' | 'review' | 'approve' | 'reject' | 'start-processing' | 'check-chapa' | 'record-transfer' | 'complete', body?: unknown) => post<Refund>(`/admin/refunds/${id}/${action}`, body),
 
   // disputes & approvals
   disputes: (q: Q) => api<Page<Dispute>>(`/admin/disputes${qs(q)}`),

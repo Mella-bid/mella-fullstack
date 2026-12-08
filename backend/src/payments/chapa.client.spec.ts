@@ -147,4 +147,63 @@ describe('ChapaClient against v2 responses', () => {
     reply(500, { status: 'error' });
     await expect(client.verify(REF)).rejects.toThrow(/HTTP 500/);
   });
+
+  it('sends a refund in cents with Chapa’s payment reference and our key as idempotency key', async () => {
+    reply(200, { status: 'success', data: { chapa_reference: 'API-REF1796762125509', payment_reference: 'HCgQGXQ8DV9n', amount: 100, currency: 'ETB', status: 'success', updated_at: '2026-12-08T20:35:25Z' } });
+    const r = await client.refund({ paymentReference: 'HCgQGXQ8DV9n', amount: '1.00', reason: 'Auction cancelled — sorry!', key: 'MELR0123456789ABCDEF' });
+    expect(r).toMatchObject({ status: 'success', reference: 'API-REF1796762125509', amount: '1.00', chapaStatus: 'SUCCESS' });
+    expect(r.processedAt?.toISOString()).toBe('2026-12-08T20:35:25.000Z');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.chapa.global/v2/refunds');
+    expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe('MELR0123456789ABCDEF');
+    expect(JSON.parse(init.body)).toEqual({ payment_reference: 'HCgQGXQ8DV9n', amount: 100, reason: 'Auction cancelled sorry', merchant_reference: 'MELR0123456789ABCDEF' });
+  });
+
+  it('tells a refusal (do not retry) from an outage (retry with the same key)', async () => {
+    const { ChapaRefused, ChapaError } = await import('./chapa.client');
+    const input = { paymentReference: 'X', amount: '5', reason: 'r', key: 'MELR0123456789ABCDEF' };
+    reply(409, { status: 'error', message: 'Payment already fully refunded', error: { code: 'INVALID_STATE' } });
+    const refused = await client.refund(input).catch((e) => e);
+    expect(refused).toBeInstanceOf(ChapaRefused);
+    expect(refused).toMatchObject({ message: 'Payment already fully refunded', code: 'INVALID_STATE' });
+    reply(502, { status: 'error', message: 'Bad gateway' });
+    const outage = await client.refund(input).catch((e) => e);
+    expect(outage).toBeInstanceOf(ChapaError);
+    expect(outage).not.toBeInstanceOf(ChapaRefused);
+  });
+
+  it('reads a refund’s state, ignoring Chapa’s empty 0001-01-01 date', async () => {
+    reply(200, { status: 'success', data: { chapa_reference: 'API-REF1', amount: 25000, currency: 'ETB', status: 'PENDING', processed_at: '0001-01-01T00:00:00Z' } });
+    expect(await client.verifyRefund('API-REF1')).toEqual({ status: 'pending', reference: 'API-REF1', amount: '250.00', currency: 'ETB', processedAt: undefined, chapaStatus: 'PENDING', reason: undefined });
+    reply(200, { status: 'success', data: { chapa_reference: 'API-REF1', amount: 25000, status: 'FAILED', reason: 'Insufficient merchant balance' } });
+    expect(await client.verifyRefund('API-REF1')).toMatchObject({ status: 'failed', reason: 'Insufficient merchant balance' });
+    reply(404, { status: 'error', message: 'Refund not found' });
+    expect(await client.verifyRefund('API-REF1')).toBeNull();
+    reply(200, { status: 'success', data: { chapa_reference: 'API-REF9', status: 'SUCCESS' } });
+    await expect(client.verifyRefund('API-REF1')).rejects.toThrow(/different refund/);
+  });
+
+  it('treats Chapa’s "merchant reference already exists" as an unknown outcome, never a refusal', async () => {
+    const { ChapaRefused, ChapaError } = await import('./chapa.client');
+    reply(400, { status: 'error', message: 'Merchant reference already exists.', error: { code: 'INVALID_VALUE' } });
+    const e = await client.refund({ paymentReference: 'X', amount: '1', reason: 'r', key: 'MELR0123456789ABCDEF' }).catch((x) => x);
+    expect(e).toBeInstanceOf(ChapaError);
+    expect(e).not.toBeInstanceOf(ChapaRefused);
+  });
+
+  it('finds the refunds Chapa holds for a payment since a moment, across pages', async () => {
+    const since = new Date('2026-12-08T20:40:00Z');
+    reply(200, { status: 'success', data: { refunds: [
+      { chapa_reference: 'API-3', payment_reference: 'PAY1', amount: 100, status: 'SUCCESS', created_at: '2026-12-08T20:48:25Z' },
+      { chapa_reference: 'API-X', payment_reference: 'OTHER', amount: 100, status: 'SUCCESS', created_at: '2026-12-08T20:47:00Z' },
+    ], pagination: { has_more: true, next_cursor: 'https://api.chapa.global/v2/refunds?cursor=abc%3D&limit=50' } } });
+    reply(200, { status: 'success', data: { refunds: [
+      { chapa_reference: 'API-2', payment_reference: 'PAY1', amount: 100, status: 'PENDING', created_at: '2026-12-08T20:46:05Z' },
+      { chapa_reference: 'API-1', payment_reference: 'PAY1', amount: 100, status: 'SUCCESS', created_at: '2026-12-08T20:35:25Z' },
+    ], pagination: { has_more: true, next_cursor: 'https://api.chapa.global/v2/refunds?cursor=def&limit=50' } } });
+    const found = await client.findRefunds('PAY1', since);
+    expect(found.map((f) => [f.reference, f.status])).toEqual([['API-3', 'success'], ['API-2', 'pending']]);
+    expect(fetchMock).toHaveBeenCalledTimes(2); // stopped once the list reached back before `since`
+    expect(String(fetchMock.mock.calls[1][0])).toContain('cursor=abc%3D');
+  });
 });

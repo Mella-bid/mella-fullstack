@@ -11,7 +11,7 @@ import { PaymentsService } from './payments.service';
 import { RefundsService } from './refunds.service';
 import {
   ApprovePaymentDto, AssignDto, CompleteRefundDto, DecisionNoteDto, PaymentListQuery, RecordTransferDto, RefundApproveDto,
-  RefundListQuery, RefundRequestDto, RefundReviewDto, SubmitPaymentDto, UpdatePaymentDto,
+  RefundListQuery, RefundRequestDto, RefundReviewDto, StartRefundProcessingDto, SubmitPaymentDto, UpdatePaymentDto,
 } from './dto';
 
 class ReferenceQuery {
@@ -59,7 +59,7 @@ export class CustomerChapaController {
 export class ChapaHooksController {
   private readonly logger = new Logger('ChapaHooks');
 
-  constructor(private readonly chapa: ChapaPaymentsService, private readonly client: ChapaClient) {}
+  constructor(private readonly chapa: ChapaPaymentsService, private readonly client: ChapaClient, private readonly refunds: RefundsService) {}
 
   @Get('payments/methods')
   methods() {
@@ -83,6 +83,12 @@ export class ChapaHooksController {
     if (!validChapaSignature(secret, req.rawBody, body, headers)) {
       this.logger.warn({ message: 'chapa webhook with a bad signature', ip: req.ip });
       throw new UnauthorizedException({ message: 'Invalid signature.', code: 'BAD_SIGNATURE' });
+    }
+    if (body?.webhook_type === 'refund' || (typeof body?.event === 'string' && body.event.includes('refund'))) {
+      // Re-check the matching refunds with Chapa; the payload itself decides nothing.
+      const refs = [body.merchant_reference, body.chapa_reference, body.payment_reference, body.refund_reference].filter((v): v is string => typeof v === 'string');
+      await this.refunds.settleChapaFor(refs);
+      return { received: true };
     }
     const txRef = body?.merchant_reference ?? body?.tx_ref;
     if (typeof txRef === 'string' && TX_REF.test(txRef)) await this.settle(txRef, 'webhook');
@@ -266,8 +272,15 @@ export class AdminRefundsController {
   @RequirePermissions('refunds.process')
   @HttpCode(200)
   @Post(':id/start-processing')
-  startProcessing(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
-    return this.refunds.startProcessing(actor, id);
+  startProcessing(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StartRefundProcessingDto) {
+    return this.refunds.startProcessing(actor, id, dto);
+  }
+
+  @RequirePermissions('refunds.process')
+  @HttpCode(200)
+  @Post(':id/check-chapa')
+  checkChapa(@CurrentActor() actor: Actor, @Param('id', ParseUUIDPipe) id: string) {
+    return this.refunds.checkChapa(actor, id);
   }
 
   @RequirePermissions('refunds.process')

@@ -46,5 +46,5 @@ describe('dashboard translations', () => {
     const used = namespacesReachableFrom(pagesUnder(join(ROOT, 'app', 'dashboard')));
     const missing = [...used].filter(([ns]) => !(DASHBOARD_NAMESPACES as readonly string[]).includes(ns)).map(([ns, file]) => `${ns} (${file})`);
     expect(missing).toEqual([]);
-  });
+  }, 30_000); // reads every dashboard source file: slow when the whole suite runs at once
 });

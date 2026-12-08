@@ -176,6 +176,10 @@ export const MESSAGES = {
     // The system writes the reason in English; it is shown with the refund itself.
     am: ['ተመላሽ ተከፍቶልዎታል', 'ከጸደቀ በኋላ {amount} ብር በቴሌብር ወደ {phone} እንመልሳለን።'],
   },
+  'refund.openedSystemChapa': {
+    en: ['A refund was opened for you', '{reason}. After it is approved, we will return {amount} ETB through Chapa to the account or wallet you paid from.'],
+    am: ['ተመላሽ ተከፍቶልዎታል', 'ከጸደቀ በኋላ {amount} ብር በቻፓ በኩል ወደከፈሉበት አካውንት ወይም ዋሌት እንመልሳለን።'],
+  },
   'refund.openedStaff': {
     en: ['A refund was opened for you', 'Our team opened a refund for transaction {reference}.'],
     am: ['ተመላሽ ተከፍቶልዎታል', 'ቡድናችን ለግብይት {reference} ተመላሽ ከፍቷል።'],
@@ -184,10 +188,18 @@ export const MESSAGES = {
     en: ['Refund approved', 'A refund of {amount} ETB was approved. Our finance team will send it to {phone} through Telebirr.'],
     am: ['ተመላሹ ጸድቋል', 'የ{amount} ብር ተመላሽ ጸድቋል። የፋይናንስ ቡድናችን በቴሌብር ወደ {phone} ይልከዋል።'],
   },
+  'refund.approvedChapa': {
+    en: ['Refund approved', 'A refund of {amount} ETB was approved. We will return it through Chapa to the account or wallet you paid from.'],
+    am: ['ተመላሹ ጸድቋል', 'የ{amount} ብር ተመላሽ ጸድቋል። በቻፓ በኩል ወደከፈሉበት አካውንት ወይም ዋሌት እንመልሰዋለን።'],
+  },
   'refund.rejected': { en: ['Refund not approved', '{reason}'], am: ['ተመላሹ አልጸደቀም', '{reason}'] },
   'refund.sent': {
     en: ['Refund sent', 'We sent {amount} ETB to {phone} through Telebirr (reference {reference}).'],
     am: ['ተመላሹ ተልኳል', '{amount} ብር በቴሌብር ወደ {phone} ልከናል (ማጣቀሻ {reference})።'],
+  },
+  'refund.sentChapa': {
+    en: ['Refund sent', 'We returned {amount} ETB through Chapa to the account or wallet you paid from (reference {reference}). Depending on your bank or wallet, it can take a few days to show.'],
+    am: ['ተመላሹ ተልኳል', '{amount} ብር በቻፓ በኩል ወደከፈሉበት አካውንት ወይም ዋሌት መልሰናል (ማጣቀሻ {reference})። እንደ ባንክዎ ወይም ዋሌትዎ ለመታየት ጥቂት ቀናት ሊወስድ ይችላል።'],
   },
 } satisfies Record<string, Record<Language, Text>>;
 

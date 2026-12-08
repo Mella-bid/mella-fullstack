@@ -54,10 +54,10 @@ export class AssignDto {
 export class RefundRequestDto {
   @IsUUID() paymentId: string;
   @TrimString() @IsString() @Length(6, 40) originalReference: string;
-  /** The Telebirr number the original payment was made from. */
-  @NormalizePhone() @IsPhoneNumber() customerPhone: string;
-  /** Where the refund should be sent. */
-  @NormalizePhone() @IsPhoneNumber() destinationPhone: string;
+  /** The Telebirr number the original payment was made from. Not needed for Chapa payments. */
+  @IsOptional() @NormalizePhone() @IsPhoneNumber() customerPhone?: string;
+  /** Where the refund should be sent. Not needed for Chapa payments (the money goes back the way it came). */
+  @IsOptional() @NormalizePhone() @IsPhoneNumber() destinationPhone?: string;
   @Note(10, 1000) reason: string;
   @IsOptional() @IsBirr(1) amount?: number;
 }
@@ -89,4 +89,9 @@ export class RecordTransferDto {
 export class CompleteRefundDto {
   @IsBoolean() @Equals(true, { message: 'Confirm you saw the transfer in Mella’s Telebirr statement.' }) transferConfirmed: boolean;
   @Note(3, 1000) note: string;
+}
+
+export class StartRefundProcessingDto {
+  /** CHAPA sends a Chapa payment back through Chapa (the default for those); MANUAL means a Telebirr transfer by hand. */
+  @IsOptional() @IsIn(['CHAPA', 'MANUAL']) method?: 'CHAPA' | 'MANUAL';
 }

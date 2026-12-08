@@ -838,7 +838,7 @@ model PaymentEvent {
   @@index([paymentId, createdAt])
 }
 
-// ---------- Refunds (always transferred by a person, outside Mella) ----------
+// ---------- Refunds (sent back through Chapa, or transferred by a person in Telebirr) ----------
 
 enum RefundStatus {
   REQUESTED
@@ -847,6 +847,12 @@ enum RefundStatus {
   REJECTED
   PROCESSING
   COMPLETED
+}
+
+/// How the money goes back: by hand in Telebirr, or through Chapa's refund API (Chapa payments only).
+enum RefundMethod {
+  MANUAL
+  CHAPA
 }
 
 enum RefundOrigin {
@@ -885,6 +891,14 @@ model Refund {
   transferRecordedAt  DateTime?
   completedById       String?      @db.Uuid
   completedAt         DateTime?
+  method              RefundMethod @default(MANUAL)
+  /// Mella's reference for the current Chapa attempt; also its idempotency key.
+  providerKey         String?      @unique
+  /// Chapa's reference for the refund.
+  providerRef         String?      @unique
+  /// Chapa's last status word for the refund (PENDING, SUCCESS, FAILED…).
+  providerStatus      String?
+  providerCheckedAt   DateTime?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 
@@ -900,6 +914,7 @@ model Refund {
   @@index([status, createdAt])
   @@index([userId, createdAt])
   @@index([paymentId])
+  @@index([method, status])
 }
 
 model RefundEvent {
