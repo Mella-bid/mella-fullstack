@@ -12,6 +12,21 @@ import { etb } from '@/lib/format';
 import { paymentsService, type ChapaCheck } from '@/services/auctions';
 
 const TX_REF = /^MEL[A-F0-9]{17}$/;
+
+/**
+ * Chapa's reason in plain words: a known code (INSUFFICIENT_FUNDS…) in the reader's language,
+ * otherwise Chapa's own sentence, otherwise a general line for the kind of failure.
+ */
+export function useChapaFailureText() {
+  const t = useTranslations('dash.chapaReturn');
+  return (failure: ChapaCheck['failure']) => {
+    if (!failure) return null;
+    const code = failure.reason?.trim().toUpperCase().replace(/[\s-]+/g, '_');
+    if (code && t.has(`reasons.${code}` as never)) return t(`reasons.${code}` as never);
+    if (failure.reason) return t('reason', { reason: failure.reason });
+    return t(`reasons.${failure.kind}` as never);
+  };
+}
 /** Chapa usually confirms within seconds; keep asking for a little while before showing "still processing". */
 const ATTEMPTS = 6;
 const INTERVAL_MS = 3000;
@@ -22,6 +37,7 @@ const INTERVAL_MS = 3000;
  */
 export function ChapaReturn() {
   const t = useTranslations('dash.chapaReturn');
+  const failureText = useChapaFailureText();
   const params = useSearchParams();
   const txRef = params.get('tx_ref') ?? params.get('trx_ref') ?? '';
   const valid = TX_REF.test(txRef);
@@ -71,7 +87,15 @@ export function ChapaReturn() {
       </>
     );
   } else {
-    body = <State icon={<XCircle className="size-10 text-coral-500" aria-hidden />} title={t('failed')} text={t('failedBody')} />;
+    const kind = result?.failure?.kind;
+    const title = kind === 'CANCELLED' ? t('failedCancelled') : kind === 'BLOCKED' ? t('failedBlocked') : kind === 'EXPIRED' ? t('failedExpired') : t('failed');
+    const why = failureText(result?.failure ?? null);
+    body = (
+      <>
+        <State icon={<XCircle className="size-10 text-coral-500" aria-hidden />} title={title} text={t('failedBody')} />
+        {why && <p className="mt-4 rounded-lg bg-coral-50 px-4 py-3 text-sm font-semibold text-coral-700">{why}</p>}
+      </>
+    );
   }
 
   return (

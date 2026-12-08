@@ -734,7 +734,22 @@
       "checkAgain": "እንደገና ያረጋግጡ",
       "continue": "ክፍያውን ይቀጥሉ",
       "backToAuction": "ወደ ጨረታው ይመለሱ",
-      "myPayments": "የእኔ ክፍያዎች"
+      "myPayments": "የእኔ ክፍያዎች",
+      "failedCancelled": "ክፍያው ተሰርዟል",
+      "failedBlocked": "ክፍያው ታግዷል",
+      "failedExpired": "ክፍያው አልተጠናቀቀም",
+      "reason": "ምክንያት፦ {reason}",
+      "reasons": {
+        "INSUFFICIENT_FUNDS": "የከፈሉበት ሂሳብ ወይም ዋሌት በቂ ገንዘብ አልነበረውም።",
+        "USER_CANCELLED": "ክፍያው ከመጠናቀቁ በፊት ተሰርዟል።",
+        "CANCELLED": "ክፍያው ከመጠናቀቁ በፊት ተሰርዟል።",
+        "INVALID_PHONE": "በክፍያ ገጹ ላይ የገባው ስልክ ቁጥር ተቀባይነት አላገኘም።",
+        "PROCESSING_FAILED": "ቻፓ ክፍያውን ማስኬድ አልቻለም።",
+        "BLOCKED": "ቻፓ ይህን ክፍያ አግዶታል። ሌላ የክፍያ መንገድ ይሞክሩ።",
+        "EXPIRED": "ክፍያው በጊዜው አልተጠናቀቀም።",
+        "UNAVAILABLE": "የኦንላይን ክፍያ መጀመር አልተቻለም።",
+        "FAILED": "ክፍያው ተቀባይነት አላገኘም።"
+      }
     }
   },
   "room": {

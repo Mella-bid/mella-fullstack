@@ -40,6 +40,8 @@ export interface ChapaCheckout { paymentId: string; txRef: string; checkoutUrl: 
 export interface ChapaCheck {
   paymentId: string; txRef: string; status: Payment['status']; category: PaymentCategory; amount: string; expectedAmount: string;
   paymentMethod: string | null; auction: { id: string; title: string } | null; registrationId: string | null; checkoutUrl: string | null;
+  /** Why it did not go through (only for a closed attempt). `reason` is Chapa's own code or sentence. */
+  failure: { kind: 'FAILED' | 'CANCELLED' | 'BLOCKED' | 'EXPIRED' | 'UNAVAILABLE'; reason: string | null } | null;
 }
 
 export const paymentsService = {
