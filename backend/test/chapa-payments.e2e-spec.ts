@@ -1,4 +1,6 @@
 import { createHmac } from 'crypto';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { ChapaClient, ChapaError, ChapaRefund, ChapaRefused, ChapaVerification } from '../src/payments/chapa.client';
 import { ChapaPaymentsService } from '../src/payments/chapa-payments.service';
 import { auctionPayload, createStaff, createTestApp, PNG, registerAndSignIn, resetDb, telebirrRef, TestApp } from './helpers';
@@ -348,6 +350,69 @@ describe('Chapa online payments (e2e)', () => {
     await t.app.get(ChapaPaymentsService).sweep(new Date(Date.now() + 10 * 60_000));
     expect(chapa.refund).toHaveBeenCalledTimes(1);
     expect(await t.prisma.refund.findUniqueOrThrow({ where: { id: c.refundId } })).toMatchObject({ status: 'COMPLETED', transferReference: 'API-LANDED' });
+  });
+
+  /** A paid online fee where Mella bore Chapa's 2.5% (6.25 ETB of 250), as on the live site. */
+  async function paidWithMellaFee() {
+    const c = await startedCheckout();
+    verifyResult = () => ({ ...paid('250.00'), fee: '6.25' });
+    await webhook({ merchant_reference: c.txRef }).expect(200);
+    const payment = await t.prisma.payment.findFirstOrThrow({ where: { reference: c.txRef } });
+    return { ...c, payment };
+  }
+
+  it('does not refund Chapa’s fee when the customer asks for a refund', async () => {
+    const c = await paidWithMellaFee();
+    expect(c.payment.providerFee?.toString()).toBe('6.25');
+    const tooMuch = await c.agent.post('/api/v1/me/refunds').send({ paymentId: c.payment.id, originalReference: c.txRef, reason: 'I can no longer attend the auction', amount: 250 }).expect(400);
+    expect(tooMuch.body.message).toContain('at most 243.75 ETB');
+    const req = await c.agent.post('/api/v1/me/refunds').send({ paymentId: c.payment.id, originalReference: c.txRef, reason: 'I can no longer attend the auction' }).expect(201);
+    expect(req.body.requestedAmount).toBe('243.75');
+    expect(req.body.originalAmount).toBe('250');
+
+    const reviewer = await createStaff(t, { departments: [{ key: 'REFUNDS' }] });
+    const approver = await createStaff(t, { departments: [{ key: 'REFUNDS' }], permissions: ['refunds.approve'] });
+    const processor = await createStaff(t, { departments: [{ key: 'FINANCE' }] });
+    await reviewer.agent.post(`/api/v1/admin/refunds/${req.body.id}/start-review`).expect(200);
+    await reviewer.agent.post(`/api/v1/admin/refunds/${req.body.id}/review`).send({ recommendation: 'APPROVE', recommendedAmount: 250, note: 'Full please' }).expect(400);
+    await reviewer.agent.post(`/api/v1/admin/refunds/${req.body.id}/review`).send({ recommendation: 'APPROVE', recommendedAmount: 243.75, note: 'Fee is kept' }).expect(200);
+    const detail = await approver.agent.get(`/api/v1/admin/refunds/${req.body.id}`).expect(200);
+    expect(detail.body.refundableAmount).toBe('243.75');
+    await approver.agent.post(`/api/v1/admin/refunds/${req.body.id}/approve`).send({ approvedAmount: 250, note: 'Approved in full' }).expect(400);
+    await approver.agent.post(`/api/v1/admin/refunds/${req.body.id}/approve`).send({ approvedAmount: 243.75, note: 'Approved, fee kept' }).expect(200);
+    await processor.agent.post(`/api/v1/admin/refunds/${req.body.id}/start-processing`).send({}).expect(200);
+    expect((chapa.refund as jest.Mock).mock.calls[0][0].amount).toBe('243.75');
+  });
+
+  it('takes the fee off a customer refund approved in full before this rule existed', async () => {
+    const c = await paidWithMellaFee();
+    const req = await c.agent.post('/api/v1/me/refunds').send({ paymentId: c.payment.id, originalReference: c.txRef, reason: 'I can no longer attend the auction' }).expect(201);
+    // As on the live site: approved for 250 earlier, Chapa refused, back to APPROVED. The fee was not stored then.
+    await t.prisma.refund.update({ where: { id: req.body.id }, data: { status: 'APPROVED', approvedAmount: 250, approvedAt: new Date() } });
+    await t.prisma.payment.update({ where: { id: c.payment.id }, data: { providerFee: null } });
+    // The migration fills the fee in from the payment's confirmation event.
+    const sql = readFileSync(join(__dirname, '../prisma/migrations/20261209120000_chapa_payment_fee/migration.sql'), 'utf8');
+    await t.prisma.$executeRawUnsafe(sql.slice(sql.indexOf('UPDATE "Payment"')));
+    expect((await t.prisma.payment.findUniqueOrThrow({ where: { id: c.payment.id } })).providerFee?.toString()).toBe('6.25');
+
+    const processor = await createStaff(t, { departments: [{ key: 'FINANCE' }] });
+    const r = await processor.agent.post(`/api/v1/admin/refunds/${req.body.id}/start-processing`).send({}).expect(200);
+    expect(r.body.approvedAmount).toBe('243.75');
+    expect((chapa.refund as jest.Mock).mock.calls[0][0].amount).toBe('243.75');
+    const ev = await t.prisma.refundEvent.findFirstOrThrow({ where: { refundId: req.body.id, type: 'AMOUNT_ADJUSTED' } });
+    expect(ev.note).toContain('6.25 ETB');
+  });
+
+  it('asks Chapa for the fee when it was never stored, and explains Chapa’s balance refusal in birr', async () => {
+    const c = await paidWithMellaFee();
+    await t.prisma.payment.update({ where: { id: c.payment.id }, data: { providerFee: null } });
+    await t.prisma.paymentEvent.deleteMany({ where: { paymentId: c.payment.id } }).catch(() => undefined);
+    const req = await c.agent.post('/api/v1/me/refunds').send({ paymentId: c.payment.id, originalReference: c.txRef, reason: 'I can no longer attend the auction' }).expect(201);
+    expect(req.body.requestedAmount).toBe('243.75');
+    expect(chapa.verify).toHaveBeenCalledWith(c.txRef);
+
+    const { readableRefusal } = await import('../src/payments/refunds.service');
+    expect(readableRefusal('Refund amount exceeds available balance. Available: 4875, Requested: 5000')).toContain('at most 48.75 ETB');
   });
 
   it('still asks for phone numbers on a Telebirr refund', async () => {
