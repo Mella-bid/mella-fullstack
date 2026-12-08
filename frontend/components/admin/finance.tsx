@@ -254,6 +254,9 @@ const REFUND_FLOW = [
   { key: 'PROCESSING', label: 'Transferred' }, { key: 'COMPLETED', label: 'Verified & completed' },
 ];
 
+/** Sent (or to be sent) back through Chapa, rather than by hand in Telebirr. */
+const viaChapa = (r: Refund) => r.method === 'CHAPA' || (r.method !== 'MANUAL' && r.payment?.provider === 'CHAPA');
+
 export function RefundQueue() {
   const [status, setStatus] = useState('');
   const [mine, setMine] = useState('any');
@@ -261,7 +264,7 @@ export function RefundQueue() {
   const { data, error, loading, reload } = useFetch(() => adminService.refunds({ status, mine, page, limit: 25 }), [status, mine, page]);
   return (
     <Gate any={['refunds.read']}>
-      <AdminHeader eyebrow="Refund Management" title="Refunds" description="Mella never sends money itself. Each refund is reviewed, approved, transferred by hand in Telebirr and verified — by different people." />
+      <AdminHeader eyebrow="Refund Management" title="Refunds" description="Each refund is reviewed and approved by different people. Online (Chapa) payments are then sent back through Chapa, which confirms them; Telebirr payments are transferred by hand and verified by a colleague." />
       <Card>
         <Toolbar>
           <Tabs label="Refund status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[{ value: '', label: 'All' }, ...REFUND_FLOW.map((s) => ({ value: s.key, label: statusInfo(s.key, 'refund').label })), { value: 'REJECTED', label: 'Rejected' }]} />
@@ -270,7 +273,7 @@ export function RefundQueue() {
         <DataTable rows={data?.items} loading={loading} error={error} onRetry={reload} rowHref={(r) => `/admin/refunds/${r.id}`}
           empty={<EmptyState icon={<RotateCcw className="size-7" aria-hidden />} title="No refunds here" />}
           columns={[
-            { key: 'who', header: 'Customer', cell: (r: Refund) => <span><b>{r.user?.fullName}</b><span className="block text-xs text-ink-muted">to {r.destinationPhone}</span></span> },
+            { key: 'who', header: 'Customer', cell: (r: Refund) => <span><b>{r.user?.fullName}</b><span className="block text-xs text-ink-muted">{viaChapa(r) ? 'back through Chapa' : `to ${r.destinationPhone}`}</span></span> },
             { key: 'amount', header: 'Amount', cell: (r: Refund) => <b className="tabular">{etb(r.approvedAmount ?? r.requestedAmount)}</b> },
             { key: 'origin', header: 'Reason', hideOnMobile: true, cell: (r: Refund) => <span className="line-clamp-2 text-xs text-ink-soft">{r.origin === 'AUCTION_CANCELLED' ? 'Auction cancelled' : r.reason}</span> },
             { key: 'when', header: 'Opened', hideOnMobile: true, cell: (r: Refund) => <span className="text-xs">{timeAgo(r.createdAt)}</span> },
@@ -290,6 +293,12 @@ export function RefundDetail({ id }: { id: string }) {
   if (loading && !r) return <Skeleton className="h-96" />;
   if (error || !r) return <ErrorState message={error ?? 'Not found'} onRetry={reload} />;
   const uid = me?.user.id;
+  const chapaPayment = r.payment?.provider === 'CHAPA';
+  const chapa = viaChapa(r);
+  const sentByChapa = r.method === 'CHAPA' && r.status !== 'APPROVED';
+  // The last time Chapa refused this refund (it went back to APPROVED), if that is where it stands.
+  const lastEvent = r.events?.[r.events.length - 1];
+  const chapaRefused = r.status === 'APPROVED' && lastEvent?.type === 'CHAPA_REFUND_FAILED' ? lastEvent : null;
   const step = r.status === 'REJECTED' ? -1 : REFUND_FLOW.findIndex((s) => s.key === r.status) + (r.status === 'PROCESSING' && r.transferRecordedAt ? 0 : 0);
   const iWorked = (x?: { id: string } | null) => !!x && x.id === uid;
 
@@ -300,6 +309,7 @@ export function RefundDetail({ id }: { id: string }) {
     if (r.status === 'UNDER_REVIEW' && !r.reviewedAt && iWorked(r.reviewer)) return 'review';
     if (r.status === 'UNDER_REVIEW' && r.reviewedAt && can('refunds.approve') && !iWorked(r.reviewer) && !iWorked(r.requestedBy)) return 'decide';
     if (r.status === 'APPROVED' && can('refunds.process') && !iWorked(r.approver) && !iWorked(r.requestedBy)) return 'start-processing';
+    if (r.status === 'PROCESSING' && r.method === 'CHAPA') return can('refunds.process') ? 'check-chapa' : null;
     if (r.status === 'PROCESSING' && !r.transferRecordedAt && iWorked(r.processor)) return 'transfer';
     if (r.status === 'PROCESSING' && r.transferRecordedAt && can('refunds.verify_transfer') && !iWorked(r.processor)) return 'complete';
     return null;
@@ -315,23 +325,35 @@ export function RefundDetail({ id }: { id: string }) {
           <ol className="grid gap-3 sm:grid-cols-5">
             {REFUND_FLOW.map((s, i) => {
               const done = i < step || r.status === 'COMPLETED' || (s.key === 'UNDER_REVIEW' && !!r.reviewedAt) || (s.key === 'PROCESSING' && !!r.transferRecordedAt);
-              const who = [r.requestedBy, r.reviewer, r.approver, r.processor, r.completedBy][i];
+              const who = [r.requestedBy, r.reviewer, r.approver, r.processor, r.completedBy ?? (sentByChapa && r.status === 'COMPLETED' ? { fullName: 'Chapa' } : null)][i];
+              const label = sentByChapa && s.key === 'PROCESSING' ? 'Sent to Chapa' : sentByChapa && s.key === 'COMPLETED' ? 'Confirmed by Chapa' : s.label;
               return (
                 <li key={s.key} className={cn('rounded-xl border p-3', done ? 'border-leaf-500/40 bg-leaf-50' : i === step ? 'border-blue-300 bg-blue-50' : 'border-line')}>
                   <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Step {i + 1}</p>
-                  <p className="font-bold">{s.label}</p>
+                  <p className="font-bold">{label}</p>
                   <p className="text-xs text-ink-soft">{who?.fullName ?? (i === 0 && r.origin === 'CUSTOMER' ? 'Customer' : '—')}</p>
                 </li>
               );
             })}
           </ol>
         )}
+        {chapaRefused && <p className="mt-4 rounded-lg bg-coral-50 px-3 py-2 text-sm text-coral-700"><b>Chapa did not send this refund:</b> {chapaRefused.note ?? 'no reason given'}. Try again, or pay it by hand in Telebirr.</p>}
+        {r.status === 'PROCESSING' && r.method === 'CHAPA' && (
+          <p className="mt-4 rounded-lg bg-blue-50 px-3 py-2 text-sm text-ink-soft">
+            Chapa is sending this refund{r.providerRef ? <> (reference <span className="font-mono">{r.providerRef}</span>)</> : ''}{r.providerStatus ? `, status ${r.providerStatus}` : ''}. Mella asks Chapa every few minutes and completes it when Chapa confirms.{r.providerCheckedAt ? ` Last checked ${timeAgo(r.providerCheckedAt)}.` : ''}
+          </p>
+        )}
         {next && (
           <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5">
             {next === 'start-review' && <Button onClick={() => run('sr', () => adminService.refundAction(id, 'start-review'), 'You are reviewing this refund.', reload)} loading={busy === 'sr'}>Start review</Button>}
             {next === 'review' && <Button onClick={() => setDialog('review')}>Submit review</Button>}
             {next === 'decide' && <><Button onClick={() => setDialog('approve')}>Approve refund</Button><Button variant="dangerOutline" onClick={() => setDialog('reject')}>Reject</Button></>}
-            {next === 'start-processing' && <Button onClick={() => run('sp', () => adminService.refundAction(id, 'start-processing'), 'You are processing this refund.', reload)} loading={busy === 'sp'}>I will transfer it</Button>}
+            {next === 'start-processing' && chapaPayment && <>
+              <Button onClick={() => run('sp', () => adminService.refundAction(id, 'start-processing', { method: 'CHAPA' }), 'Sent to Chapa.', reload)} loading={busy === 'sp'}>Refund through Chapa</Button>
+              <Button variant="secondary" onClick={() => run('spm', () => adminService.refundAction(id, 'start-processing', { method: 'MANUAL' }), 'You are processing this refund by hand.', reload)} loading={busy === 'spm'}>Pay by hand instead</Button>
+            </>}
+            {next === 'start-processing' && !chapaPayment && <Button onClick={() => run('sp', () => adminService.refundAction(id, 'start-processing'), 'You are processing this refund.', reload)} loading={busy === 'sp'}>I will transfer it</Button>}
+            {next === 'check-chapa' && <Button variant="secondary" onClick={() => run('cc', () => adminService.refundAction(id, 'check-chapa'), 'Checked with Chapa.', reload)} loading={busy === 'cc'}>Check with Chapa now</Button>}
             {next === 'transfer' && <Button onClick={() => setDialog('transfer')}>Record Telebirr transfer</Button>}
             {next === 'complete' && <Button onClick={() => setDialog('complete')} leadingIcon={<CheckCircle2 className="size-4" aria-hidden />}>Verify & complete</Button>}
           </div>
@@ -347,9 +369,15 @@ export function RefundDetail({ id }: { id: string }) {
             <Detail label="Recommended">{etb(r.recommendedAmount)}</Detail>
             <Detail label="Approved">{etb(r.approvedAmount)}</Detail>
             <Detail label="Origin">{humanize(r.origin)}</Detail>
-            <Detail label="Customer Telebirr phone" mono>{r.customerPhone}</Detail>
-            <Detail label="Destination phone" mono>{r.destinationPhone}</Detail>
-            <Detail label="Transfer reference" mono>{r.transferReference}</Detail>
+            {chapa ? <>
+              <Detail label="Paid with">Chapa{r.payment?.paymentMethod ? ` · ${r.payment.paymentMethod}` : ''}</Detail>
+              <Detail label="Goes back to">The account or wallet they paid from</Detail>
+              <Detail label="Chapa refund reference" mono>{r.providerRef ?? r.transferReference}</Detail>
+            </> : <>
+              <Detail label="Customer Telebirr phone" mono>{r.customerPhone}</Detail>
+              <Detail label="Destination phone" mono>{r.destinationPhone}</Detail>
+              <Detail label="Transfer reference" mono>{r.transferReference}</Detail>
+            </>}
             <Detail label="Transferred at">{r.transferredAt ? formatDate(r.transferredAt, true) : '—'}</Detail>
             <Detail label="Completed">{r.completedAt ? formatDate(r.completedAt, true) : '—'}</Detail>
             <Detail label="Payment">{r.payment && <Link href={`/admin/payments/${r.payment.id}`} className="text-blue-700 hover:underline">{CATEGORY_LABEL[r.payment.category]}</Link>}</Detail>
@@ -365,7 +393,7 @@ export function RefundDetail({ id }: { id: string }) {
       <ActionDialog open={dialog === 'review'} onClose={() => setDialog(null)} title="Submit your review" description="Another person decides; your recommendation guides them."
         fields={[{ name: 'recommendation', label: 'Recommendation', type: 'select', required: true, options: [{ value: 'APPROVE', label: 'Approve' }, { value: 'REJECT', label: 'Reject' }] }, { name: 'recommendedAmount', label: 'Recommended amount (ETB)', type: 'number', defaultValue: r.requestedAmount }, { name: 'note', label: 'Review notes', type: 'textarea', required: true }]}
         submitLabel="Submit review" onSubmit={async (v) => { await adminService.refundAction(id, 'review', v); void reload(); }} />
-      <ActionDialog open={dialog === 'approve'} onClose={() => setDialog(null)} title="Approve refund" description={`At most ${etb(r.originalAmount)}. Finance will then transfer it by hand.`}
+      <ActionDialog open={dialog === 'approve'} onClose={() => setDialog(null)} title="Approve refund" description={`At most ${etb(r.originalAmount)}. ${chapaPayment ? 'Finance will then send it back through Chapa.' : 'Finance will then transfer it by hand.'}`}
         fields={[{ name: 'approvedAmount', label: 'Approved amount (ETB)', type: 'number', required: true, defaultValue: r.recommendedAmount ?? r.requestedAmount }, { name: 'note', label: 'Approval note', type: 'textarea', required: true }]}
         submitLabel="Approve" onSubmit={async (v) => { await adminService.refundAction(id, 'approve', v); void reload(); }} />
       <ActionDialog open={dialog === 'reject'} onClose={() => setDialog(null)} title="Reject refund" fields={[{ name: 'reason', label: 'Reason (shown to the customer)', type: 'textarea', required: true }]} submitLabel="Reject" variant="danger" onSubmit={async (v) => { await adminService.refundAction(id, 'reject', v); void reload(); }} />

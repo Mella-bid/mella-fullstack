@@ -28,13 +28,66 @@ export interface ChapaVerification {
   reason?: string;
 }
 
+/** What Chapa says about one refund. */
+export interface ChapaRefund {
+  /** success: the money went back. pending: Chapa is still sending it. failed: it will not be sent. */
+  status: 'success' | 'pending' | 'failed';
+  /** Chapa's reference for the refund (e.g. API-REF1796762125509). */
+  reference?: string;
+  /** Chapa's reference for the refunded payment. */
+  paymentReference?: string;
+  /** Refunded amount in birr. */
+  amount?: string;
+  currency?: string;
+  processedAt?: Date;
+  createdAt?: Date;
+  /** Chapa's own status word. */
+  chapaStatus?: string;
+  reason?: string;
+}
+
+/** Chapa could not be reached or answered oddly: the outcome is unknown, so it is safe to ask again. */
 export class ChapaError extends Error {}
+
+/** Chapa answered and said no (bad reference, already refunded, payment not refundable…): asking again will not help. */
+export class ChapaRefused extends ChapaError {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
 
 const TIMEOUT_MS = 15_000;
 
 /** Mella's reference for a checkout: "MEL" and 17 upper-case hex characters (Chapa allows 20). */
 export const CHAPA_REF = /^MEL[A-F0-9]{17}$/;
 export const newChapaReference = () => `MEL${randomBytes(9).toString('hex').slice(0, 17).toUpperCase()}`;
+
+/** Mella's reference for one attempt to refund through Chapa: "MELR" and 16 upper-case hex characters. */
+export const newChapaRefundKey = () => `MELR${randomBytes(8).toString('hex').toUpperCase()}`;
+
+const refundStatus = (raw: string): ChapaRefund['status'] => (raw === 'SUCCESS' ? 'success' : ['FAILED', 'CANCELLED', 'REJECTED', 'REVERSED'].includes(raw) ? 'failed' : 'pending');
+
+/** Chapa sends 0001-01-01 for "not yet". */
+function chapaDate(v: unknown): Date | undefined {
+  if (typeof v !== 'string') return undefined;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) || d.getUTCFullYear() < 2000 ? undefined : d;
+}
+
+function parseRefund(d: any): ChapaRefund {
+  const raw = String(d?.status ?? '').toUpperCase();
+  return {
+    status: refundStatus(raw),
+    reference: typeof d?.chapa_reference === 'string' && d.chapa_reference ? d.chapa_reference : undefined,
+    paymentReference: typeof d?.payment_reference === 'string' && d.payment_reference ? d.payment_reference : undefined,
+    amount: fromCents(d?.amount),
+    currency: typeof d?.currency === 'string' ? d.currency.toUpperCase() : undefined,
+    processedAt: chapaDate(d?.processed_at) ?? (raw === 'SUCCESS' ? chapaDate(d?.updated_at) : undefined),
+    createdAt: chapaDate(d?.created_at),
+    chapaStatus: raw || undefined,
+    reason: typeof d?.reason === 'string' && d.reason.trim() ? d.reason.trim().slice(0, 300) : undefined,
+  };
+}
 
 /** Chapa wants international form (+2519…). Anything else is left out (the customer types it at checkout). */
 export function chapaPhone(phone: string | null | undefined): string | undefined {
@@ -165,5 +218,58 @@ export class ChapaClient {
       chapaStatus: raw || undefined,
       reason: typeof d.reason === 'string' && d.reason.trim() ? d.reason.trim().slice(0, 300) : undefined,
     };
+  }
+
+  /**
+   * Sends money back for a paid checkout. `paymentReference` is Chapa's reference for the payment
+   * (not Mella's). `key` is Mella's reference for this attempt, sent as merchant_reference and
+   * idempotency key. Chapa does not replay a repeated key: it answers "Merchant reference already
+   * exists" (seen in test mode, 2026-12-08). That means the first request did arrive, so it is
+   * reported as an unknown outcome (ChapaError), never as a refusal: see `findRefunds`.
+   */
+  async refund(input: { paymentReference: string; amount: string; reason: string; key: string }): Promise<ChapaRefund> {
+    const body = { payment_reference: input.paymentReference, amount: toCents(input.amount), reason: chapaText(input.reason, 400) || 'Refund', merchant_reference: input.key };
+    const r = await this.call('POST', '/v2/refunds', body, input.key);
+    if (r.ok && r.json?.status === 'success' && r.json?.data) return parseRefund(r.json.data);
+    const message = typeof r.json?.message === 'string' ? r.json.message : `HTTP ${r.status}`;
+    const code = typeof r.json?.error?.code === 'string' ? r.json.error.code : undefined;
+    this.logger.warn({ message: 'refund failed', status: r.status, chapaMessage: message, code, key: input.key });
+    if (/merchant reference already exists/i.test(message)) throw new ChapaError(`Chapa already has refund ${input.key}`);
+    // A 4xx is a decision (or our mistake): retrying will not help. 5xx and odd answers might.
+    if (r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429) throw new ChapaRefused(message, code);
+    throw new ChapaError(`Chapa refund failed: ${message}`);
+  }
+
+  /** Asks Chapa what happened to a refund (by Chapa's refund reference). */
+  async verifyRefund(reference: string): Promise<ChapaRefund | null> {
+    const r = await this.call('GET', `/v2/refunds/${encodeURIComponent(reference)}/verify`);
+    if (r.status === 404) return null;
+    if (!r.ok || !r.json?.data) throw new ChapaError(`Chapa refund verify failed with HTTP ${r.status}`);
+    const v = parseRefund(r.json.data);
+    if (v.reference && v.reference !== reference) throw new ChapaError('Chapa returned a different refund');
+    return v;
+  }
+
+  /**
+   * The refunds Chapa holds for one payment, created since `since`. Chapa cannot look a refund up by
+   * our reference and does not return it, so after a lost answer this is how we find out whether
+   * an attempt went through.
+   */
+  async findRefunds(paymentReference: string, since: Date): Promise<ChapaRefund[]> {
+    const found: ChapaRefund[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 5; page++) {
+      const qs = new URLSearchParams({ limit: '50', payment_reference: paymentReference, ...(cursor ? { cursor } : {}) });
+      const r = await this.call('GET', `/v2/refunds?${qs}`);
+      if (!r.ok || !Array.isArray(r.json?.data?.refunds)) throw new ChapaError(`Chapa refund list failed with HTTP ${r.status}`);
+      const items = (r.json.data.refunds as unknown[]).map(parseRefund);
+      found.push(...items.filter((x) => x.paymentReference === paymentReference && (!x.createdAt || x.createdAt >= since)));
+      const next = r.json.data.pagination?.next_cursor;
+      // Newest first: stop once the page reaches back before `since`.
+      if (!r.json.data.pagination?.has_more || typeof next !== 'string' || items.some((x) => x.createdAt && x.createdAt < since)) break;
+      cursor = new URL(next, 'https://api.chapa.global').searchParams.get('cursor') ?? undefined;
+      if (!cursor) break;
+    }
+    return found;
   }
 }

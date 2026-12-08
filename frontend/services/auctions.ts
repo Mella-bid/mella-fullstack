@@ -54,7 +54,7 @@ export const paymentsService = {
   update: (id: string, body: { reference?: string; senderPhone?: string; amount?: number; transactionDate?: string; response: string }) =>
     api<Payment>(`/me/payments/${id}`, { method: 'PATCH', body }),
   refunds: () => api<Refund[]>('/me/refunds'),
-  requestRefund: (body: { paymentId: string; originalReference: string; customerPhone: string; destinationPhone: string; reason: string; amount?: number }) =>
+  requestRefund: (body: { paymentId: string; originalReference: string; customerPhone?: string; destinationPhone?: string; reason: string; amount?: number }) =>
     api<Refund>('/me/refunds', { method: 'POST', body }),
   disputes: () => api<Dispute[]>('/me/disputes'),
   openDispute: (body: { auctionId: string; bidId?: string; subject: string; description: string }) => api<Dispute>('/me/disputes', { method: 'POST', body }),

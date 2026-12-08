@@ -58,8 +58,10 @@ export interface Refund {
   originalAmount: Money; requestedAmount: Money; approvedAmount: Money | null; recommendedAmount?: Money | null;
   customerPhone?: string; destinationPhone: string; transferReference: string | null; transferredAt: string | null; transferRecordedAt?: string | null;
   completedAt: string | null; rejectionReason: string | null; createdAt: string;
+  /** CHAPA: sent back through Chapa's refund API. MANUAL: transferred by hand in Telebirr. */
+  method?: 'MANUAL' | 'CHAPA'; providerRef?: string | null; providerStatus?: string | null; providerCheckedAt?: string | null;
   reviewNote?: string | null; reviewedAt?: string | null; approvalNote?: string | null; approvedAt?: string | null; processingStartedAt?: string | null;
-  payment?: { id: string; category: PaymentCategory; reference?: string; submittedAmount?: Money; senderPhone?: string; auction?: { id: string; title: string; status?: AuctionStatus } | null };
+  payment?: { id: string; category: PaymentCategory; reference?: string; provider?: string; paymentMethod?: string | null; submittedAmount?: Money; senderPhone?: string; auction?: { id: string; title: string; status?: AuctionStatus } | null };
   user?: PersonRef; requestedBy?: PersonRef; reviewer?: PersonRef | null; approver?: PersonRef | null; processor?: PersonRef | null; completedBy?: PersonRef | null;
   events?: TimelineEvent[];
 }

@@ -7,6 +7,7 @@ import { ActivityService } from '../activity/activity.service';
 import { RequestContext } from '../common/utils/request-context';
 import { invalid, notFound } from '../common/errors';
 import { notice } from '../notifications/messages';
+import { RefundsService } from './refunds.service';
 import { ChapaClient, ChapaError, chapaPhone, ChapaVerification, newChapaReference } from './chapa.client';
 import { PaymentsService } from './payments.service';
 import { RiskFlag } from './providers';
@@ -47,6 +48,7 @@ export class ChapaPaymentsService implements OnApplicationBootstrap, OnApplicati
     private readonly payments: PaymentsService,
     private readonly audit: AuditService,
     private readonly activity: ActivityService,
+    private readonly refunds: RefundsService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -261,7 +263,7 @@ export class ChapaPaymentsService implements OnApplicationBootstrap, OnApplicati
     return p.auction?.status === 'COMPLETED' && p.auction.winnerId === p.userId;
   }
 
-  /** Settles checkouts nobody came back to. Runs every few minutes; also called by tests. */
+  /** Settles checkouts nobody came back to and moves Chapa refunds on. Runs every few minutes; also called by tests. */
   async sweep(now = new Date()) {
     if (this.sweeping || !this.chapa.enabled) return { checked: 0 };
     this.sweeping = true;
@@ -282,6 +284,7 @@ export class ChapaPaymentsService implements OnApplicationBootstrap, OnApplicati
       for (const s of stale) {
         await this.confirm(s.reference, 'sweep').then(() => checked++).catch((e) => this.logger.warn({ message: 'chapa sweep failed', txRef: s.reference, error: (e as Error).message }));
       }
+      checked += (await this.refunds.sweepChapa(now)).checked;
     } finally {
       this.sweeping = false;
     }

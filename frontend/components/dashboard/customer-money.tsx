@@ -177,10 +177,15 @@ function RefundRequestDialog({ open, onClose, onDone, payments }: { open: boolea
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const chosen = payments.find((p) => p.id === form.paymentId);
+  // An online payment goes back the way it came: no reference to repeat and no phone numbers.
+  const online = chosen?.provider === 'CHAPA';
   async function submit() {
     setBusy(true); setErrors({});
     try {
-      await paymentsService.requestRefund({ ...form, customerPhone: normalizePhone(form.customerPhone), destinationPhone: normalizePhone(form.destinationPhone) });
+      await paymentsService.requestRefund(online
+        ? { paymentId: form.paymentId, originalReference: chosen.reference, reason: form.reason }
+        : { ...form, customerPhone: normalizePhone(form.customerPhone), destinationPhone: normalizePhone(form.destinationPhone) });
       toast.success(t('requested'));
       onDone();
     } catch (e) { const fe = fieldErrors(e); setErrors(Object.keys(fe).length ? fe : { form: errorMessage(e) }); } finally { setBusy(false); }
@@ -191,13 +196,17 @@ function RefundRequestDialog({ open, onClose, onDone, payments }: { open: boolea
         {errors.form && <FormAlert>{errors.form}</FormAlert>}
         <SelectField label={t('whichPayment')} value={form.paymentId} onChange={set('paymentId')} error={errors.paymentId} placeholder={t('choosePayment')}
           options={payments.map((p) => ({ value: p.id, label: `${enumLabel('paymentCategory', p.category)}${p.auction ? ` · ${p.auction.title}` : ''} · ${etb(p.submittedAmount)}` }))} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('originalReference')} value={form.originalReference} onChange={set('originalReference')} error={errors.originalReference} className="font-mono uppercase" />
-          <Field label={t('paidFrom')} value={form.customerPhone} onChange={set('customerPhone')} error={errors.customerPhone} inputMode="tel" />
-        </div>
-        <Field label={t('sendTo')} value={form.destinationPhone} onChange={set('destinationPhone')} error={errors.destinationPhone} inputMode="tel" />
+        {online ? <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-ink-soft">{t('chapaNote')}</p> : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t('originalReference')} value={form.originalReference} onChange={set('originalReference')} error={errors.originalReference} className="font-mono uppercase" />
+              <Field label={t('paidFrom')} value={form.customerPhone} onChange={set('customerPhone')} error={errors.customerPhone} inputMode="tel" />
+            </div>
+            <Field label={t('sendTo')} value={form.destinationPhone} onChange={set('destinationPhone')} error={errors.destinationPhone} inputMode="tel" />
+          </>
+        )}
         <TextareaField label={t('reason')} rows={3} value={form.reason} onChange={set('reason')} error={errors.reason} hint={t('reasonHint')} />
-        <p className="rounded-lg bg-paper px-3 py-2 text-xs text-ink-soft">{t('process')}</p>
+        <p className="rounded-lg bg-paper px-3 py-2 text-xs text-ink-soft">{t(online ? 'processChapa' : 'process')}</p>
         <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>{tc('cancel')}</Button><Button onClick={submit} loading={busy}>{t('submit')}</Button></div>
       </div>
     </Dialog>
@@ -224,19 +233,20 @@ export function MyRefunds() {
             <ul className="divide-y divide-line">
               {refunds.data?.map((r) => {
                 const step = REFUND_STEPS.indexOf(r.status);
+                const viaChapa = r.method === 'CHAPA' || (r.method !== 'MANUAL' && r.payment?.provider === 'CHAPA');
                 return (
                   <li key={r.id} className="px-5 py-5 sm:px-6">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-bold">{etb(r.approvedAmount ?? r.requestedAmount)} {r.payment?.auction ? `· ${r.payment.auction.title}` : ''}</p>
-                        <p className="mt-0.5 text-sm text-ink-soft">{t.rich('summary', { reference: r.originalReference, phone: r.destinationPhone, date: fmt.date(r.createdAt), mono: (c) => <span className="font-mono">{c}</span> })}</p>
+                        <p className="mt-0.5 text-sm text-ink-soft">{t.rich(viaChapa ? 'summaryChapa' : 'summary', { reference: r.originalReference, phone: r.destinationPhone, date: fmt.date(r.createdAt), mono: (c) => <span className="font-mono">{c}</span> })}</p>
                       </div>
                       <StatusBadge status={r.status} context="refund" />
                     </div>
                     {r.status !== 'REJECTED' && (
                       <div className="mt-4 flex gap-1.5" aria-hidden>{REFUND_STEPS.map((s, i) => <span key={s} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-leaf-500' : 'bg-paper-deep'}`} />)}</div>
                     )}
-                    {r.status === 'COMPLETED' && <p className="mt-3 text-sm text-leaf-700">{t.rich('sent', { date: fmt.dateTime(r.transferredAt ?? r.completedAt ?? r.createdAt), reference: r.transferReference ?? '', mono: (c) => <span className="font-mono font-semibold">{c}</span> })}</p>}
+                    {r.status === 'COMPLETED' && <p className="mt-3 text-sm text-leaf-700">{t.rich(viaChapa ? 'sentChapa' : 'sent', { date: fmt.dateTime(r.transferredAt ?? r.completedAt ?? r.createdAt), reference: r.transferReference ?? '', mono: (c) => <span className="font-mono font-semibold">{c}</span> })}</p>}
                     {r.status === 'REJECTED' && <p className="mt-2 text-sm text-coral-700">{r.rejectionReason}</p>}
                   </li>
                 );
