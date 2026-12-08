@@ -37,6 +37,8 @@ export interface Payment {
   riskFlags?: string[];
   /** Online (Chapa) payments only. */
   providerRef?: string | null; paymentMethod?: string | null; checkoutUrl?: string | null;
+  /** Chapa's fee taken out of what Mella received; not refunded when the customer asks for a refund. */
+  providerFee?: Money | null;
   auction?: { id: string; title: string; status?: AuctionStatus; registrationFee?: Money } | null;
   refunds?: { id: string; status: RefundStatus; approvedAmount?: Money | null; requestedAmount?: Money; createdAt?: string }[];
 }
@@ -59,7 +61,9 @@ export interface Refund {
   customerPhone?: string; destinationPhone: string; transferReference: string | null; transferredAt: string | null; transferRecordedAt?: string | null;
   completedAt: string | null; rejectionReason: string | null; createdAt: string;
   /** CHAPA: sent back through Chapa's refund API. MANUAL: transferred by hand in Telebirr. */
-  method?: 'MANUAL' | 'CHAPA'; providerRef?: string | null; providerStatus?: string | null; providerCheckedAt?: string | null;
+  method?: 'MANUAL' | 'CHAPA'; providerRef?: string | null;
+  /** The most this refund may be (Chapa's fee is not refunded on a customer's request). */
+  refundableAmount?: Money | null; providerStatus?: string | null; providerCheckedAt?: string | null;
   reviewNote?: string | null; reviewedAt?: string | null; approvalNote?: string | null; approvedAt?: string | null; processingStartedAt?: string | null;
   payment?: { id: string; category: PaymentCategory; reference?: string; provider?: string; paymentMethod?: string | null; submittedAmount?: Money; senderPhone?: string; auction?: { id: string; title: string; status?: AuctionStatus } | null };
   user?: PersonRef; requestedBy?: PersonRef; reviewer?: PersonRef | null; approver?: PersonRef | null; processor?: PersonRef | null; completedBy?: PersonRef | null;

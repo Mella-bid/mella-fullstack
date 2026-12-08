@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const requestRefund = vi.fn();
 const payments = [
-  { id: 'p-chapa', provider: 'CHAPA', reference: 'MEL1ED902AA84574D61B', category: 'REGISTRATION_FEE', status: 'APPROVED', submittedAmount: '200.00', senderPhone: '+251911000000', auction: { id: 'a1', title: 'Smart TV' }, refunds: [] },
+  { id: 'p-chapa', provider: 'CHAPA', reference: 'MEL1ED902AA84574D61B', category: 'REGISTRATION_FEE', status: 'APPROVED', submittedAmount: '50.00', providerFee: '1.25', senderPhone: '+251911000000', auction: { id: 'a1', title: 'Smart TV' }, refunds: [] },
   { id: 'p-tele', provider: 'TELEBIRR_MANUAL', reference: 'DFT2ABC123', category: 'REGISTRATION_FEE', status: 'APPROVED', submittedAmount: '250.00', senderPhone: '+251911000000', auction: { id: 'a2', title: 'Car' }, refunds: [] },
 ];
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: { phone: '+251911000000' } }) }));
@@ -28,6 +28,7 @@ describe('Refund request', () => {
     const select = await openDialog();
     fireEvent.change(select, { target: { value: 'p-chapa' } });
     expect(screen.getByText(/money goes back to the account or wallet you paid from/)).toBeInTheDocument();
+    expect(screen.getByText(/You will receive 48\.75.*Chapa’s transaction fee \(1\.25.*\) is not refunded/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Phone you paid from')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Original transaction number')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'I can no longer attend' } });

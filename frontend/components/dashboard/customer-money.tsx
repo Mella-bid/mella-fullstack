@@ -180,6 +180,7 @@ function RefundRequestDialog({ open, onClose, onDone, payments }: { open: boolea
   const chosen = payments.find((p) => p.id === form.paymentId);
   // An online payment goes back the way it came: no reference to repeat and no phone numbers.
   const online = chosen?.provider === 'CHAPA';
+  const fee = online && chosen.providerFee != null ? Number(chosen.providerFee) : 0;
   async function submit() {
     setBusy(true); setErrors({});
     try {
@@ -196,7 +197,12 @@ function RefundRequestDialog({ open, onClose, onDone, payments }: { open: boolea
         {errors.form && <FormAlert>{errors.form}</FormAlert>}
         <SelectField label={t('whichPayment')} value={form.paymentId} onChange={set('paymentId')} error={errors.paymentId} placeholder={t('choosePayment')}
           options={payments.map((p) => ({ value: p.id, label: `${enumLabel('paymentCategory', p.category)}${p.auction ? ` · ${p.auction.title}` : ''} · ${etb(p.submittedAmount)}` }))} />
-        {online ? <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-ink-soft">{t('chapaNote')}</p> : (
+        {online ? (
+          <div className="space-y-1 rounded-lg bg-blue-50 px-3 py-2 text-sm text-ink-soft">
+            <p>{t('chapaNote')}</p>
+            <p className="font-semibold text-ink">{fee > 0 ? t('feeNote', { amount: etb(Number(chosen.submittedAmount) - fee), fee: etb(fee) }) : t('feeNoteGeneric')}</p>
+          </div>
+        ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t('originalReference')} value={form.originalReference} onChange={set('originalReference')} error={errors.originalReference} className="font-mono uppercase" />

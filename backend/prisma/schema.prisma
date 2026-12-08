@@ -800,6 +800,8 @@ model Payment {
   resubmissions     Int             @default(0)
   // Online payments: the gateway's own reference, how the customer paid (telebirr, card…) and the checkout link.
   providerRef       String?
+  /// Chapa's fee taken out of what Mella received (0 when the customer paid it on top). Not refunded on a customer's refund.
+  providerFee       Decimal?        @db.Decimal(14, 2)
   paymentMethod     String?
   checkoutUrl       String?
   createdAt         DateTime        @default(now())

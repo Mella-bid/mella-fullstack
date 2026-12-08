@@ -231,7 +231,9 @@ export class ChapaPaymentsService implements OnApplicationBootstrap, OnApplicati
         where: { id },
         data: {
           status: approved ? 'APPROVED' : 'PENDING_VERIFICATION',
-          submittedAmount: amount, providerRef: v.reference ?? null, paymentMethod: v.method ?? null, transactionDate: now,
+          // Mella bears the fee only when it was not added on top for the customer.
+          submittedAmount: amount, providerFee: amount.eq(gross) ? fee : new Prisma.Decimal(0),
+          providerRef: v.reference ?? null, paymentMethod: v.method ?? null, transactionDate: now,
           riskFlags: flags, checkoutUrl: null,
           ...(approved ? { decidedAt: now, verificationNotes: 'Confirmed automatically by Chapa.' } : {}),
         },

@@ -17,6 +17,14 @@ import { notice } from '../notifications/messages';
 
 type Tx = Prisma.TransactionClient;
 
+/** Chapa's "Refund amount exceeds available balance. Available: 4875, Requested: 5000" (cents), in birr. */
+export function readableRefusal(message: string): string {
+  const m = /exceeds available balance.*?Available:\s*(\d+).*?Requested:\s*(\d+)/i.exec(message);
+  if (!m) return message;
+  const [available, requested] = [Number(m[1]) / 100, Number(m[2]) / 100];
+  return `Chapa can return at most ${available.toFixed(2)} ETB of this payment (it keeps its transaction fee), but ${requested.toFixed(2)} ETB was asked. Pay it by hand instead, or refund ${available.toFixed(2)} ETB.`;
+}
+
 /** How long to wait before asking Chapa again about a refund it is still sending. */
 const CHAPA_RECHECK_MS = 2 * 60_000;
 
@@ -95,10 +103,46 @@ export class RefundsService {
     return { customerPhone: dto.customerPhone!, destinationPhone: dto.destinationPhone! };
   }
 
+  /**
+   * The most a refund of this payment may be. When the customer asks for a refund of an online
+   * payment, Chapa's fee is not refunded: they get back what Mella received. Refunds Mella opens
+   * itself (cancelled auction, registration not approved) are for the full amount.
+   */
+  private async refundLimit(db: Tx | PrismaService, payment: Payment, origin: RefundOrigin): Promise<Prisma.Decimal> {
+    if (payment.provider !== 'CHAPA' || origin !== 'CUSTOMER') return payment.submittedAmount;
+    return payment.submittedAmount.minus(await this.chapaFee(db, payment));
+  }
+
+  /** Chapa's fee taken out of Mella's share; asked from Chapa (and kept) for payments confirmed before it was stored. */
+  private async chapaFee(db: Tx | PrismaService, payment: Payment): Promise<Prisma.Decimal> {
+    if (payment.providerFee) return payment.providerFee;
+    if (!this.chapa.enabled) throw invalid('Chapa’s fee for this payment is not known yet. Please try again later.', 'PAYMENT_PROVIDER_UNAVAILABLE');
+    let v;
+    try {
+      v = await this.chapa.verify(payment.reference);
+    } catch {
+      throw invalid('Chapa’s fee for this payment is not known yet. Please try again later.', 'PAYMENT_PROVIDER_UNAVAILABLE');
+    }
+    const gross = new Prisma.Decimal(v.amount ?? '0');
+    const fee = new Prisma.Decimal(v.fee ?? '0');
+    const mellaFee = v.status === 'success' && gross.eq(payment.submittedAmount) ? fee : new Prisma.Decimal(0);
+    await db.payment.update({ where: { id: payment.id }, data: { providerFee: mellaFee } });
+    return mellaFee;
+  }
+
+  private tooLarge(limit: Prisma.Decimal, original: Prisma.Decimal, field: string) {
+    const fee = original.minus(limit);
+    return invalid(
+      fee.gt(0) ? `A refund of this payment is at most ${limit.toFixed(2)} ETB: Chapa’s transaction fee (${fee.toFixed(2)} ETB) is not refunded.` : 'A refund cannot be larger than the original payment.',
+      'VALIDATION_FAILED', { [field]: [`At most ${limit.toFixed(2)} ETB.`] },
+    );
+  }
+
   private async create(tx: Tx, payment: Payment, dto: RefundRequestDto, origin: RefundOrigin, requestedById: string) {
     const { customerPhone, destinationPhone } = this.phones(payment, dto);
-    const amount = dto.amount !== undefined ? new Prisma.Decimal(dto.amount) : payment.submittedAmount;
-    if (amount.gt(payment.submittedAmount)) throw invalid('A refund cannot be larger than the original payment.', 'VALIDATION_FAILED', { amount: ['Too large.'] });
+    const limit = await this.refundLimit(tx, payment, origin);
+    const amount = dto.amount !== undefined ? new Prisma.Decimal(dto.amount) : limit;
+    if (amount.gt(limit)) throw this.tooLarge(limit, payment.submittedAmount, 'amount');
     const r = await tx.refund.create({
       data: {
         paymentId: payment.id, userId: payment.userId, origin, reason: dto.reason, originalReference: payment.reference,
@@ -205,7 +249,10 @@ export class RefundsService {
   async get(actor: Actor, id: string) {
     const r = await this.prisma.refund.findFirst({ where: { AND: [{ id }, this.visibility(actor)] }, include: { ...INCLUDE, events: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { id: true, fullName: true } } } } } });
     if (!r) throw notFound('Refund');
-    return r;
+    const payment = await this.prisma.payment.findUniqueOrThrow({ where: { id: r.paymentId }, select: { provider: true, submittedAmount: true, providerFee: true } });
+    const fee = payment.provider === 'CHAPA' && r.origin === 'CUSTOMER' ? payment.providerFee : new Prisma.Decimal(0);
+    // The most this refund may be (null while Chapa's fee is not known yet).
+    return { ...r, refundableAmount: fee ? payment.submittedAmount.minus(fee) : null };
   }
 
   private async lock(tx: Tx, id: string): Promise<Refund> {
@@ -238,7 +285,11 @@ export class RefundsService {
       if (r.status !== 'UNDER_REVIEW') throw invalid('This refund is not under review.', 'INVALID_STATE');
       if (r.reviewerId !== actor.id) throw forbid('Only the assigned reviewer can submit the review.', 'NOT_ASSIGNED');
       const recommended = dto.recommendation === 'APPROVE' ? new Prisma.Decimal(dto.recommendedAmount ?? r.requestedAmount.toNumber()) : null;
-      if (recommended && recommended.gt(r.originalAmount)) throw invalid('The recommended amount exceeds the original payment.', 'VALIDATION_FAILED', { recommendedAmount: ['Too large.'] });
+      if (recommended) {
+        const payment = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId } });
+        const limit = await this.refundLimit(tx, payment, r.origin);
+        if (recommended.gt(limit)) throw this.tooLarge(limit, r.originalAmount, 'recommendedAmount');
+      }
       const u = await tx.refund.update({ where: { id }, data: { reviewedAt: new Date(), reviewNote: dto.note, recommendedAmount: recommended } });
       await this.event(tx, id, actor.id, 'REVIEW_SUBMITTED', 'UNDER_REVIEW', 'UNDER_REVIEW', dto.note, { recommendation: dto.recommendation, recommendedAmount: recommended?.toString() ?? null });
       await this.audit.record(actor, { action: 'refund.reviewed', entityType: 'Refund', entityId: id, departmentKey: 'REFUNDS', metadata: { recommendation: dto.recommendation, recommendedAmount: recommended, note: dto.note } }, tx);
@@ -259,12 +310,13 @@ export class RefundsService {
       const r = await this.lock(tx, id);
       await this.assertApprover(actor, r, tx);
       // A registration fee stops being refundable once it was used to bid (unless the auction was cancelled).
-      const payment = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId }, select: { registrationId: true, auction: { select: { status: true } } } });
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId }, include: { auction: { select: { status: true } } } });
       if (payment.registrationId && payment.auction?.status !== 'CANCELLED' && (await tx.bid.count({ where: { registrationId: payment.registrationId } }))) {
         throw invalid('The customer has bid with this registration, so its fee cannot be refunded. Reject the refund instead.', 'HAS_BIDS');
       }
       const amount = new Prisma.Decimal(dto.approvedAmount);
-      if (amount.gt(r.originalAmount)) throw invalid('The approved amount cannot exceed the original payment.', 'VALIDATION_FAILED', { approvedAmount: [`At most ${r.originalAmount.toString()} ETB.`] });
+      const limit = await this.refundLimit(tx, payment, r.origin);
+      if (amount.gt(limit)) throw this.tooLarge(limit, r.originalAmount, 'approvedAmount');
       const u = await tx.refund.update({ where: { id }, data: { status: 'APPROVED', approverId: actor.id, approvedAt: new Date(), approvedAmount: amount, approvalNote: dto.note } });
       await this.event(tx, id, actor.id, 'APPROVED', 'UNDER_REVIEW', 'APPROVED', dto.note, { approvedAmount: amount.toString() });
       await this.audit.record(actor, { action: 'refund.approved', entityType: 'Refund', entityId: id, departmentKey: 'REFUNDS', before: { status: r.status }, after: { status: 'APPROVED', approvedAmount: amount }, metadata: { note: dto.note } }, tx);
@@ -295,11 +347,17 @@ export class RefundsService {
         if (r.approverId === actor.id) throw forbid('You approved this refund, so another person must transfer it.', 'SOD_SAME_PERSON');
         if (r.requestedById === actor.id) throw forbid('You requested this refund, so another person must transfer it.', 'SOD_SAME_PERSON');
       }
-      const payment = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId }, select: { provider: true } });
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id: r.paymentId } });
       const method = dto.method ?? (payment.provider === 'CHAPA' ? 'CHAPA' : 'MANUAL');
       if (method === 'CHAPA') {
         if (payment.provider !== 'CHAPA') throw invalid('Only payments made through Chapa can be refunded through Chapa.', 'NOT_CHAPA');
         if (!this.chapa.enabled) throw invalid('Chapa is not available right now. Refund this payment by hand instead.', 'CHAPA_DISABLED');
+      }
+      // Approved before Chapa's fee was taken off: a customer's refund is what Mella received, no more.
+      const limit = method === 'CHAPA' ? await this.refundLimit(tx, payment, r.origin) : null;
+      if (limit && r.approvedAmount?.gt(limit)) {
+        await tx.refund.update({ where: { id }, data: { approvedAmount: limit } });
+        await this.event(tx, id, actor.id, 'AMOUNT_ADJUSTED', 'APPROVED', 'APPROVED', `Chapa’s transaction fee (${r.approvedAmount.minus(limit).toFixed(2)} ETB) is not refunded.`, { from: r.approvedAmount.toString(), to: limit.toString() });
       }
       const providerKey = method === 'CHAPA' ? newChapaRefundKey() : null;
       const u = await tx.refund.update({
@@ -339,7 +397,7 @@ export class RefundsService {
         outcome ??= await this.chapa.refund({ paymentReference: paymentRef, amount, reason: r.reason, key });
       }
     } catch (e) {
-      if (e instanceof ChapaRefused) return this.chapaFailed(id, key, e.message, e.code);
+      if (e instanceof ChapaRefused) return this.chapaFailed(id, key, readableRefusal(e.message), e.code);
       if (!(e instanceof ChapaError)) throw e;
       // Unknown outcome: ask again later with the same key (Chapa will not refund twice).
       this.logger.warn({ message: 'chapa refund check failed', refundId: id, error: e.message });

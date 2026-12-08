@@ -715,6 +715,8 @@
       "paidFrom": "Phone you paid from",
       "sendTo": "Send the refund to (Telebirr number)",
       "chapaNote": "This was an online payment, so the money goes back to the account or wallet you paid from. No phone number is needed.",
+      "feeNote": "You will receive {amount}. Chapa’s transaction fee ({fee}) is not refunded.",
+      "feeNoteGeneric": "Chapa’s transaction fee is not refunded.",
       "reason": "Reason",
       "reasonHint": "At least 10 characters.",
       "process": "Refunds are reviewed and approved by different people, then sent by hand through Telebirr. You will be notified at each step.",
