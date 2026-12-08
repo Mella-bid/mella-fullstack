@@ -70,7 +70,7 @@ export function AdminOverview() {
 
       <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
         {d.finance && (
-          <SectionCard title="Financial summary" description="Verified Telebirr payments minus completed refunds." action={<Link href="/admin/reports" className="text-sm font-semibold text-blue-700 hover:underline">Reports</Link>}>
+          <SectionCard title="Financial summary" description="Verified payments (Telebirr and Chapa) minus completed refunds." action={<Link href="/admin/reports" className="text-sm font-semibold text-blue-700 hover:underline">Reports</Link>}>
             <dl className="grid grid-cols-3 gap-4 border-b border-line px-5 py-4">
               <div><dt className="text-xs text-ink-muted">Received</dt><dd className="font-display text-xl font-extrabold tabular">{etb(d.finance.received)}</dd></div>
               <div><dt className="text-xs text-ink-muted">Refunded</dt><dd className="font-display text-xl font-extrabold tabular text-coral-700">{etb(d.finance.refunded)}</dd></div>

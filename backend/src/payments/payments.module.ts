@@ -1,8 +1,10 @@
-import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Logger, Module, Param, ParseUUIDPipe, Patch, Post, Query, RawBodyRequest, Req, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
-import { IsString, Length } from 'class-validator';
-import { Actor, AuthUser, CurrentActor, CurrentUser, RecentAuth, RequirePermissions, StaffOnly } from '../common/decorators';
+import { IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import { Actor, AuthUser, CurrentActor, CurrentUser, Public, RecentAuth, RequirePermissions, StaffOnly } from '../common/decorators';
+import { CHAPA_REF, ChapaClient, ChapaError, validChapaSignature } from './chapa.client';
+import { ChapaPaymentsService } from './chapa-payments.service';
 import { ReasonDto } from '../common/admin-dto';
 import { getRequestContext } from '../common/utils/request-context';
 import { PaymentsService } from './payments.service';
@@ -14,6 +16,90 @@ import {
 
 class ReferenceQuery {
   @IsString() @Length(4, 40) reference: string;
+}
+
+const TX_REF = CHAPA_REF;
+
+class StartChapaDto {
+  @IsIn(['REGISTRATION_FEE', 'AUCTION_PAYMENT']) category: 'REGISTRATION_FEE' | 'AUCTION_PAYMENT';
+  @IsOptional() @IsUUID() registrationId?: string;
+  @IsOptional() @IsUUID() auctionId?: string;
+}
+
+class TxRefDto {
+  @IsString() @Matches(TX_REF, { message: 'Unknown payment reference.' }) txRef: string;
+}
+
+/** Customer side: pay online with Chapa. */
+@Controller({ path: 'me/payments/chapa', version: '1' })
+export class CustomerChapaController {
+  constructor(private readonly chapa: ChapaPaymentsService) {}
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post()
+  start(@CurrentUser() user: AuthUser, @Body() dto: StartChapaDto, @Req() req: Request) {
+    return this.chapa.startCheckout(user.id, dto, getRequestContext(req));
+  }
+
+  /** Called by the return page: checks with Chapa and says where the payment stands. */
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('check')
+  check(@CurrentUser() user: AuthUser, @Body() dto: TxRefDto) {
+    return this.chapa.checkMine(user.id, dto.txRef);
+  }
+}
+
+/**
+ * Chapa's server-to-server notifications. Neither is trusted: each only makes Mella ask Chapa's
+ * verify API about a checkout Mella started itself.
+ */
+@Public()
+@Controller({ version: '1' })
+export class ChapaHooksController {
+  private readonly logger = new Logger('ChapaHooks');
+
+  constructor(private readonly chapa: ChapaPaymentsService, private readonly client: ChapaClient) {}
+
+  @Get('payments/methods')
+  methods() {
+    return this.chapa.methods();
+  }
+
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Get('payments/chapa/callback')
+  async callback(@Query() q: Record<string, string>) {
+    const txRef = q.merchant_reference ?? q.trx_ref ?? q.tx_ref;
+    if (typeof txRef === 'string' && TX_REF.test(txRef)) await this.settle(txRef, 'callback');
+    return { received: true };
+  }
+
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('webhooks/chapa')
+  async webhook(@Req() req: RawBodyRequest<Request>, @Headers() headers: Record<string, string>, @Body() body: Record<string, unknown>) {
+    const secret = this.client.enabled ? this.client.settings.webhookSecret : undefined;
+    if (!secret) return { received: false };
+    if (!validChapaSignature(secret, req.rawBody, body, headers)) {
+      this.logger.warn({ message: 'chapa webhook with a bad signature', ip: req.ip });
+      throw new UnauthorizedException({ message: 'Invalid signature.', code: 'BAD_SIGNATURE' });
+    }
+    const txRef = body?.merchant_reference ?? body?.tx_ref;
+    if (typeof txRef === 'string' && TX_REF.test(txRef)) await this.settle(txRef, 'webhook');
+    return { received: true };
+  }
+
+  private async settle(txRef: string, source: 'webhook' | 'callback') {
+    try {
+      await this.chapa.confirm(txRef, source);
+    } catch (e) {
+      if (e instanceof ChapaError) {
+        // Chapa retries webhooks that do not get a 200; the sweep catches the rest.
+        throw new ServiceUnavailableException({ message: 'Could not verify with Chapa right now.', code: 'PAYMENT_PROVIDER_UNAVAILABLE' });
+      }
+      throw e;
+    }
+  }
 }
 
 /** Customer side: submit Telebirr payments and request refunds. */
@@ -202,8 +288,8 @@ export class AdminRefundsController {
 }
 
 @Module({
-  providers: [PaymentsService, RefundsService],
-  controllers: [CustomerPaymentsController, AdminPaymentsController, AdminRefundsController],
-  exports: [PaymentsService, RefundsService],
+  providers: [PaymentsService, RefundsService, ChapaClient, ChapaPaymentsService],
+  controllers: [CustomerChapaController, ChapaHooksController, CustomerPaymentsController, AdminPaymentsController, AdminRefundsController],
+  exports: [PaymentsService, RefundsService, ChapaPaymentsService],
 })
 export class PaymentsModule {}

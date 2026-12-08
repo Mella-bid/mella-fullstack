@@ -18,7 +18,7 @@ import type { AdminPayment, Refund, TimelineEvent } from '@/types/admin';
 import { ActionDialog, AdminHeader, DataTable, Gate, SearchBox, SectionCard, Toolbar, useAction } from './ui';
 
 const eventTone = (t: string) => (/APPROVED|COMPLETED/.test(t) ? 'good' : /REJECTED|REOPENED/.test(t) ? 'bad' : 'neutral') as 'good' | 'bad' | 'neutral';
-const toTimeline = (events: TimelineEvent[] = []) => events.map((e) => ({ id: e.id, title: humanize(e.type), note: e.note, who: e.actor?.fullName ?? 'Customer', when: e.createdAt, tone: eventTone(e.type) }));
+const toTimeline = (events: TimelineEvent[] = []) => events.map((e) => ({ id: e.id, title: humanize(e.type), note: e.note, who: e.actor?.fullName ?? (/^(CHAPA_|CHECKOUT_EXPIRED|CHECKOUT_FAILED)/.test(e.type) ? 'Chapa (automatic)' : 'Customer'), when: e.createdAt, tone: eventTone(e.type) }));
 
 // ------------------------------------------------------------------ registrations (eligibility)
 
@@ -75,32 +75,34 @@ export function PaymentQueue() {
   const [assigned, setAssigned] = useState(params.get('assigned') ?? 'any');
   const [category, setCategory] = useState('');
   const [flagged, setFlagged] = useState('');
+  const [provider, setProvider] = useState('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const apiStatus = status === 'OPEN' ? '' : status;
-  const { data, error, loading, reload } = useFetch(() => adminService.payments({ status: apiStatus, assigned, category, flagged, q, page, limit: 25 }), [apiStatus, assigned, category, flagged, q, page]);
+  const { data, error, loading, reload } = useFetch(() => adminService.payments({ status: apiStatus, assigned, category, flagged, provider, q, page, limit: 25 }), [apiStatus, assigned, category, flagged, provider, q, page]);
   const rows = status === 'OPEN' ? data?.items.filter((p) => ['PENDING_VERIFICATION', 'UNDER_REVIEW', 'INFO_REQUIRED'].includes(p.status)) : data?.items;
 
   return (
     <Gate any={['payments.read']}>
-      <AdminHeader eyebrow="Finance & Payment Verification" title="Telebirr payments" description="Every submission is a claim until a finance officer matches it against Mella’s Telebirr statement. Oldest first." />
+      <AdminHeader eyebrow="Finance & Payment Verification" title="Payments" description="Manual Telebirr submissions are claims until a finance officer matches them against Mella’s Telebirr statement. Online Chapa payments are confirmed automatically with Chapa; only unusual ones land here. Oldest first." />
       <Card>
         <Toolbar>
           <Tabs label="Payment status" value={status} onChange={(v) => { setStatus(v); setPage(1); }} tabs={[
-            { value: 'OPEN', label: 'Open' }, { value: 'PENDING_VERIFICATION', label: 'Pending' }, { value: 'UNDER_REVIEW', label: 'Under review' }, { value: 'INFO_REQUIRED', label: 'Info required' }, { value: 'APPROVED', label: 'Verified' }, { value: 'REJECTED', label: 'Rejected' },
+            { value: 'OPEN', label: 'Open' }, { value: 'PENDING_VERIFICATION', label: 'Pending' }, { value: 'UNDER_REVIEW', label: 'Under review' }, { value: 'INFO_REQUIRED', label: 'Info required' }, { value: 'APPROVED', label: 'Verified' }, { value: 'REJECTED', label: 'Rejected' }, { value: 'AWAITING_PAYMENT', label: 'Online · not paid yet' }, { value: 'EXPIRED', label: 'Online · not completed' },
           ]} />
         </Toolbar>
         <Toolbar>
           <SearchBox placeholder="Reference, phone or name" onSearch={(v) => { setQ(v); setPage(1); }} />
           <FilterSelect label="Assignment" value={assigned} onChange={(v) => { setAssigned(v); setPage(1); }} options={[{ value: 'any', label: 'Anyone' }, { value: 'me', label: 'Assigned to me' }, { value: 'unassigned', label: 'Unassigned' }]} />
           <FilterSelect label="Category" value={category} onChange={(v) => { setCategory(v); setPage(1); }} options={[{ value: '', label: 'All categories' }, { value: 'REGISTRATION_FEE', label: 'Registration fees' }, { value: 'AUCTION_PAYMENT', label: 'Auction payments' }]} />
+          <FilterSelect label="Method" value={provider} onChange={(v) => { setProvider(v); setPage(1); }} options={[{ value: '', label: 'All methods' }, { value: 'TELEBIRR_MANUAL', label: 'Telebirr (manual)' }, { value: 'CHAPA', label: 'Chapa (online)' }]} />
           <FilterSelect label="Risk" value={flagged} onChange={(v) => { setFlagged(v); setPage(1); }} options={[{ value: '', label: 'Any risk' }, { value: 'true', label: 'Flagged only' }]} />
         </Toolbar>
         <DataTable rows={rows} loading={loading} error={error} onRetry={reload} rowHref={(p) => `/admin/payments/${p.id}`}
           empty={<EmptyState icon={<Receipt className="size-7" aria-hidden />} title="Queue is clear">No payments match these filters.</EmptyState>}
           columns={[
-            { key: 'ref', header: 'Reference', cell: (p) => <span><span className="font-mono font-bold">{p.reference}</span>{!!p.riskFlags?.length && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-coral-50 px-2 text-xs font-bold text-coral-700"><Flag className="size-3" aria-hidden />{p.riskFlags.length}</span>}<span className="block text-xs text-ink-muted">{CATEGORY_LABEL[p.category]}</span></span> },
-            { key: 'who', header: 'Customer', cell: (p) => <span><b>{p.user.fullName}</b><span className="block text-xs text-ink-muted">from {p.senderPhone}</span></span> },
+            { key: 'ref', header: 'Reference', cell: (p) => <span><span className="font-mono font-bold">{p.reference}</span>{!!p.riskFlags?.length && <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-coral-50 px-2 text-xs font-bold text-coral-700"><Flag className="size-3" aria-hidden />{p.riskFlags.length}</span>}<span className="block text-xs text-ink-muted">{CATEGORY_LABEL[p.category]}{p.provider === 'CHAPA' && <span className="ml-1.5 rounded-full bg-blue-50 px-1.5 font-bold text-blue-700">Chapa</span>}</span></span> },
+            { key: 'who', header: 'Customer', cell: (p) => <span><b>{p.user.fullName}</b><span className="block text-xs text-ink-muted">{p.provider === 'CHAPA' ? `online${p.paymentMethod ? ` · ${p.paymentMethod}` : ''}` : `from ${p.senderPhone}`}</span></span> },
             { key: 'amount', header: 'Amount', cell: (p) => <span className="tabular"><b>{etb(p.submittedAmount)}</b>{p.submittedAmount !== p.expectedAmount && <span className="block text-xs text-coral-700">due {etb(p.expectedAmount)}</span>}</span> },
             { key: 'when', header: 'Submitted', hideOnMobile: true, cell: (p) => <span className="text-xs">{timeAgo(p.submittedAt)}</span> },
             { key: 'assignee', header: 'Verifier', hideOnMobile: true, cell: (p) => <span className="text-xs">{p.assignedTo?.fullName ?? <span className="text-ink-muted">Unassigned</span>}</span> },
@@ -147,6 +149,7 @@ export function PaymentDetail({ id }: { id: string }) {
   const mine = p.assignedTo?.id === me?.user.id;
   const canVerify = can('payments.verify') && p.userId !== me?.user.id;
   const underpaid = Number(p.submittedAmount) < Number(p.expectedAmount);
+  const online = p.provider === 'CHAPA';
 
   return (
     <Gate any={['payments.read']}>
@@ -161,12 +164,17 @@ export function PaymentDetail({ id }: { id: string }) {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="space-y-6">
-          <SectionCard title="Submitted by the customer" action={<StatusBadge status={p.status} context="payment" />}>
+          <SectionCard title={online ? 'Paid online through Chapa' : 'Submitted by the customer'} description={online ? (p.status === 'APPROVED' && !p.decidedBy ? 'Confirmed automatically with Chapa’s verify API: the amount matched and nothing else was paid for this item.' : 'Settled from Chapa’s own records, never from what the browser reports.') : undefined} action={<StatusBadge status={p.status} context="payment" />}>
             <dl className="grid grid-cols-2 gap-5 p-5 md:grid-cols-3">
-              <Detail label="Telebirr reference" mono>{p.reference}</Detail>
-              <Detail label="Sender phone" mono>{p.senderPhone}</Detail>
-              <Detail label="Transfer date">{formatDate(p.transactionDate, true)}</Detail>
-              <Detail label="Amount submitted"><span className={underpaid ? 'text-coral-700' : ''}>{etb(p.submittedAmount)}</span></Detail>
+              <Detail label={online ? 'Mella reference' : 'Telebirr reference'} mono>{p.reference}</Detail>
+              {online ? <>
+                <Detail label="Chapa reference" mono>{p.providerRef ?? '—'}</Detail>
+                <Detail label="Paid with">{p.paymentMethod ?? '—'}</Detail>
+              </> : <>
+                <Detail label="Sender phone" mono>{p.senderPhone}</Detail>
+                <Detail label="Transfer date">{formatDate(p.transactionDate, true)}</Detail>
+              </>}
+              <Detail label={online ? 'Amount paid' : 'Amount submitted'}><span className={underpaid ? 'text-coral-700' : ''}>{etb(p.submittedAmount)}</span></Detail>
               <Detail label="Amount due">{etb(p.expectedAmount)}</Detail>
               <Detail label="Submitted">{formatDate(p.submittedAt, true)}{p.resubmissions ? ` · resubmitted ${p.resubmissions}×` : ''}</Detail>
               <Detail label="Customer account">{p.user.phone}<span className="block text-xs font-normal text-ink-muted">{p.user.email}</span></Detail>
@@ -184,7 +192,7 @@ export function PaymentDetail({ id }: { id: string }) {
           )}
 
           {p.status === 'UNDER_REVIEW' && mine && (
-            <SectionCard title="Your decision" description="Open Mella’s Telebirr statement and find this transaction before deciding.">
+            <SectionCard title="Your decision" description={online ? 'Find this transaction in the Chapa dashboard (search the Mella reference) before deciding. If it duplicates another payment, approve or reject it and open a refund.' : 'Open Mella’s Telebirr statement and find this transaction before deciding.'}>
               <div className="flex flex-wrap gap-2 p-5">
                 {can('payments.approve') && <Button onClick={() => setDialog('approve')} disabled={underpaid} leadingIcon={<CheckCircle2 className="size-4" aria-hidden />}>Verify payment</Button>}
                 <Button variant="secondary" onClick={() => setDialog('info')}>Request information</Button>

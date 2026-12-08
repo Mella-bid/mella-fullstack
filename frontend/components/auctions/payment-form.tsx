@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Copy, Info, ShieldCheck, Smartphone } from 'lucide-react';
+import { ChevronDown, Copy, CreditCard, Info, Lock, ShieldCheck, Smartphone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -111,5 +111,55 @@ export function PaymentForm({ category, registrationId, auctionId, amount, onSub
       <p className="flex items-start gap-2 rounded-lg bg-paper px-3 py-2 text-xs text-ink-soft"><Info className="mt-0.5 size-3.5 shrink-0 text-blue-600" aria-hidden />{t('disclaimer')}</p>
       <Button type="submit" loading={isSubmitting} className="w-full sm:w-auto">{submitLabel ?? t('submit')}</Button>
     </form>
+  );
+}
+
+/**
+ * How a customer pays: online through Chapa when it is switched on (confirmed automatically), with
+ * the manual Telebirr transfer kept as a fallback. Without Chapa, only the Telebirr form shows.
+ */
+export function PayOptions(props: Props) {
+  const t = useTranslations('room.payOnline');
+  const { data: methods, loading } = useFetch(() => paymentsService.methods());
+  const [manual, setManual] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (loading && !methods) return <Skeleton className="h-40" />;
+  const telebirr = <><TelebirrInstructions amount={props.amount} /><PaymentForm {...props} /></>;
+  if (!methods?.chapa) return telebirr;
+
+  async function payOnline() {
+    setError(null);
+    setBusy(true);
+    let regId = props.registrationId;
+    try {
+      if (props.beforeSubmit) regId = await props.beforeSubmit();
+      const r = await paymentsService.startChapa({ category: props.category, registrationId: regId, auctionId: props.auctionId });
+      window.location.assign(r.checkoutUrl);
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+      // Registered but checkout could not start: refresh so the page shows the registration.
+      if (props.beforeSubmit) props.onSubmitted();
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+        <p className="flex items-center gap-2 text-sm font-bold text-blue-900"><CreditCard className="size-4" aria-hidden />{t('title')}</p>
+        <p className="mt-1 text-sm text-ink-soft">{t('body')}</p>
+        <p className="mt-3 font-display text-2xl font-extrabold tabular">{etb(props.amount)}</p>
+        {methods.chapaTestMode && <p className="mt-2 rounded-lg bg-marigold-300/40 px-3 py-2 text-xs font-semibold text-[#7a5200]">{t('testMode')}</p>}
+        {error && <div className="mt-3"><FormAlert>{error}</FormAlert></div>}
+        <Button size="lg" className="mt-4 w-full" onClick={payOnline} loading={busy} leadingIcon={<Lock className="size-4" aria-hidden />}>{t('button', { amount: etb(props.amount) })}</Button>
+        <p className="mt-2 flex items-start gap-2 text-xs text-ink-muted"><ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-leaf-500" aria-hidden />{t('secure')}</p>
+      </div>
+      <button type="button" onClick={() => setManual((m) => !m)} aria-expanded={manual} className="flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline">
+        <ChevronDown className={`size-4 transition-transform ${manual ? 'rotate-180' : ''}`} aria-hidden />{t('manual')}
+      </button>
+      {manual && <div className="space-y-5">{telebirr}</div>}
+    </div>
   );
 }

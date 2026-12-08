@@ -4,7 +4,9 @@ export type Money = string;
 export type AuctionStatus = 'DRAFT' | 'PUBLISHED' | 'LIVE' | 'PAUSED' | 'CLOSED' | 'COMPLETED' | 'CANCELLED';
 export type ItemCondition = 'NEW' | 'LIKE_NEW' | 'USED_GOOD' | 'USED_FAIR' | 'FOR_PARTS';
 export type RegistrationStatus = 'PENDING_PAYMENT' | 'PAYMENT_VERIFIED' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'REFUNDED';
-export type PaymentStatus = 'PENDING_VERIFICATION' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'INFO_REQUIRED';
+export type PaymentStatus = 'AWAITING_PAYMENT' | 'EXPIRED' | 'PENDING_VERIFICATION' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'INFO_REQUIRED';
+/** A payment that counts: not refused and not an unfinished or abandoned online checkout. */
+export const isLivePayment = (p: { status: PaymentStatus }) => !['REJECTED', 'EXPIRED', 'AWAITING_PAYMENT'].includes(p.status);
 export type PaymentCategory = 'REGISTRATION_FEE' | 'AUCTION_PAYMENT' | 'OTHER';
 export type RefundStatus = 'REQUESTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'PROCESSING' | 'COMPLETED';
 export type RoleLevel = 'SUPER_ADMIN' | 'ADMIN' | 'STAFF' | 'CUSTOMER';
@@ -33,6 +35,8 @@ export interface Payment {
   submittedAt: string; customerNote: string | null; status: PaymentStatus; infoRequest: string | null; verificationNotes: string | null;
   decidedAt: string | null; resubmissions: number; createdAt: string; updatedAt: string;
   riskFlags?: string[];
+  /** Online (Chapa) payments only. */
+  providerRef?: string | null; paymentMethod?: string | null; checkoutUrl?: string | null;
   auction?: { id: string; title: string; status?: AuctionStatus; registrationFee?: Money } | null;
   refunds?: { id: string; status: RefundStatus; approvedAmount?: Money | null; requestedAmount?: Money; createdAt?: string }[];
 }

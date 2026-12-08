@@ -8,7 +8,7 @@ import { JsonLogger } from './common/logging/json-logger';
 
 async function bootstrap() {
   const config = loadConfiguration();
-  const app = await NestFactory.create(AppModule, { logger: new JsonLogger() });
+  const app = await NestFactory.create(AppModule, { logger: new JsonLogger(), rawBody: true });
   configureApp(app, config);
   await app.listen(config.port, '0.0.0.0');
   new Logger('Bootstrap').log(`Mella API listening on :${config.port} (${config.nodeEnv})`);

@@ -135,15 +135,18 @@ export function MyPayments() {
           : data && data.length === 0 ? <EmptyState icon={<Receipt className="size-7" aria-hidden />} title={t('empty')}>{t('emptyBody')}</EmptyState>
           : (
             <ul className="divide-y divide-line">
-              {data?.map((p) => (
+              {data?.filter((p) => p.status !== 'EXPIRED').map((p) => (
                 <li key={p.id} className="px-5 py-4 sm:px-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-bold">{enumLabel('paymentCategory', p.category)}{p.auction ? ` · ${p.auction.title}` : ''}</p>
-                      <p className="mt-0.5 text-sm text-ink-soft"><span className="font-mono">{p.reference}</span> · {t('fromPhone', { amount: etb(p.submittedAmount), phone: p.senderPhone })} · {fmt.dateTime(p.transactionDate)}</p>
+                      <p className="mt-0.5 text-sm text-ink-soft"><span className="font-mono">{p.reference}</span> · {p.provider === 'CHAPA' ? t('paidOnline', { amount: etb(p.submittedAmount), method: p.paymentMethod ?? 'Chapa' }) : t('fromPhone', { amount: etb(p.submittedAmount), phone: p.senderPhone })} · {fmt.dateTime(p.transactionDate)}</p>
                     </div>
                     <StatusBadge status={p.status} context="payment" />
                   </div>
+                  {p.status === 'AWAITING_PAYMENT' && p.checkoutUrl && (
+                    <a href={p.checkoutUrl} className="mt-2 inline-block text-sm font-semibold text-blue-700 underline underline-offset-2">{t('continuePayment')}</a>
+                  )}
                   {p.status === 'INFO_REQUIRED' && (
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-coral-50 px-4 py-3 text-sm text-coral-700">
                       <p><span className="font-bold">{t('infoNeeded')}</span> {p.infoRequest}</p>

@@ -47,6 +47,13 @@ services:
       ADMIN_IDLE_MINUTES: ${ADMIN_IDLE_MINUTES:-30}
       REAUTH_WINDOW_MINUTES: ${REAUTH_WINDOW_MINUTES:-10}
       PAYMENT_MAX_AGE_DAYS: ${PAYMENT_MAX_AGE_DAYS:-14}
+      # Chapa online payments: empty key = only manual Telebirr. Keep the keys in .env only.
+      CHAPA_SECRET_KEY: ${CHAPA_SECRET_KEY:-}
+      CHAPA_WEBHOOK_SECRET: ${CHAPA_WEBHOOK_SECRET:-}
+      CHAPA_ALLOW_LIVE: ${CHAPA_ALLOW_LIVE:-false}
+      # Where Chapa sends customers back to, and this API's public address for Chapa's callback.
+      APP_URL: ${APP_ORIGIN:-http://localhost:3000}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-}
     volumes:
       - mella_uploads:/data/uploads
     networks: [mella]

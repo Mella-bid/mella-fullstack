@@ -41,7 +41,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
     { href: '/admin/customers', label: 'Customers', icon: Users, perms: ['customers.read'] },
   ] },
   { title: 'Finance', items: [
-    { href: '/admin/payments', label: 'Telebirr payments', icon: Receipt, perms: ['payments.read'] },
+    { href: '/admin/payments', label: 'Payments', icon: Receipt, perms: ['payments.read'] },
     { href: '/admin/refunds', label: 'Refunds', icon: RotateCcw, perms: ['refunds.read'] },
     { href: '/admin/reports', label: 'Reports', icon: BarChart3, perms: ['reports.read'] },
   ] },
