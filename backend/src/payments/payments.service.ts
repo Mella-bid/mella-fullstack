@@ -333,7 +333,8 @@ export class PaymentsService implements OnModuleInit {
     if (p.category === 'REGISTRATION_FEE' && p.registrationId) {
       const reg = await tx.auctionRegistration.findUniqueOrThrow({ where: { id: p.registrationId } });
       if (p.auction && ['CANCELLED'].includes(p.auction.status)) {
-        await this.refunds.openSystemRefund(tx, u, 'AUCTION_CANCELLED', `Fee verified after “${p.auction.title}” was cancelled`, requesterId);
+        // Refunded like the cancellation's other fees: approved already (the queue sends a Chapa one within a minute).
+        await this.refunds.openCancelRefunds(tx, [u], `Fee verified after “${p.auction.title}” was cancelled`, requesterId, null);
         message = notice(key('verifiedCancelled'), { reference: p.reference });
       } else if (p.auction && ['CLOSED', 'COMPLETED'].includes(p.auction.status)) {
         // Bidding is over: the fee can no longer buy a place, so it goes back instead of approving the bidder.

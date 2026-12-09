@@ -1,15 +1,16 @@
+import { randomUUID } from 'crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { Payment, Prisma, Refund, RefundOrigin, RefundStatus } from '@prisma/client';
 import { AccessService } from '../access/access.service';
 import { PrismaService } from '../database/prisma.service';
-import { AuditService } from '../audit/audit.service';
+import { AuditEntry, AuditService } from '../audit/audit.service';
 import { ActivityService } from '../activity/activity.service';
 import { Actor } from '../common/decorators';
 import { RequestContext } from '../common/utils/request-context';
 import { conflict, forbid, invalid, notFound, page, statusFilter } from '../common/errors';
 import { has, seesWholeQueue } from '../access/access.types';
 import { provider } from './providers';
-import { ChapaClient, ChapaError, ChapaRefund, ChapaRefused, newChapaRefundKey } from './chapa.client';
+import { ChapaBusy, ChapaClient, ChapaError, ChapaRefund, ChapaRefused, newChapaRefundKey } from './chapa.client';
 import {
   CompleteRefundDto, RecordTransferDto, RefundApproveDto, RefundListQuery, RefundRequestDto, RefundReviewDto, StartRefundProcessingDto,
 } from './dto';
@@ -26,7 +27,31 @@ export function readableRefusal(message: string): string {
 }
 
 /** How long to wait before asking Chapa again about a refund it is still sending. */
-const CHAPA_RECHECK_MS = 2 * 60_000;
+export const CHAPA_RECHECK_MS = 2 * 60_000;
+
+/**
+ * Refunds of an online payment that keep Chapa's fee (Chapa refuses to return more than Mella received):
+ * those the customer asks for, and those of a cancelled auction. Staff-opened refunds stay in full.
+ */
+const keepsChapaFee = (origin: RefundOrigin) => origin === 'CUSTOMER' || origin === 'AUCTION_CANCELLED';
+
+/** What one `settleChapa` call did, for the refund queue: `busy` means Chapa asked us to slow down. */
+export interface ChapaStep {
+  outcome: 'skipped' | 'pending' | 'completed' | 'failed' | 'unknown' | 'busy';
+  retryAfterMs?: number;
+}
+
+/** What the refunds of a cancelled auction come to: shown on the approval request and kept in the audit log. */
+export interface CancelRefundSummary {
+  count: number;
+  total: string;
+  viaChapa: { count: number; total: string };
+  byHand: { count: number; total: string };
+  /** Left for the normal review: the person approving the cancellation paid this fee themselves. */
+  forReview: number;
+}
+
+const APPROVED_WITH_CANCEL = 'Approved with the auction’s cancellation.';
 
 const INCLUDE = {
   user: { select: { id: true, fullName: true, email: true, phone: true } },
@@ -84,6 +109,91 @@ export class RefundsService {
     return r;
   }
 
+  // ---------------------------------------------------------------- cancelled auctions
+
+  /** What a cancelled auction refunds for one verified payment, and whether Chapa sends it. */
+  private cancelRefundPlan(p: Payment) {
+    // Chapa never returns its own fee. A fee not stored yet is taken off just before Chapa is asked (`capToChapaLimit`).
+    const fee = p.provider === 'CHAPA' && p.providerFee ? p.providerFee : new Prisma.Decimal(0);
+    return { amount: p.submittedAmount.minus(fee), fee, viaChapa: p.provider === 'CHAPA' && this.chapa.enabled };
+  }
+
+  /** How many refunds cancelling would send, and how much, through Chapa and by hand. */
+  summarizeCancelRefunds(payments: Payment[], approverId?: string): CancelRefundSummary {
+    const zero = new Prisma.Decimal(0);
+    let [total, chapaTotal, handTotal] = [zero, zero, zero];
+    let [chapaCount, handCount, forReview] = [0, 0, 0];
+    for (const p of payments) {
+      if (p.status !== 'APPROVED') continue;
+      const { amount, viaChapa } = this.cancelRefundPlan(p);
+      total = total.plus(amount);
+      if (approverId && p.userId === approverId) forReview++;
+      else if (viaChapa) [chapaCount, chapaTotal] = [chapaCount + 1, chapaTotal.plus(amount)];
+      else [handCount, handTotal] = [handCount + 1, handTotal.plus(amount)];
+    }
+    return {
+      count: chapaCount + handCount + forReview, total: total.toFixed(2),
+      viaChapa: { count: chapaCount, total: chapaTotal.toFixed(2) }, byHand: { count: handCount, total: handTotal.toFixed(2) }, forReview,
+    };
+  }
+
+  /**
+   * Refunds every verified fee of a cancelled auction, inside the cancellation's transaction. The
+   * cancellation was itself approved, so its refunds need no review or approval of their own:
+   *  - paid through Chapa: queued for Chapa at once (PROCESSING, not sent yet). The refund queue sends
+   *    them after the commit, at a steady pace; nothing here calls Chapa.
+   *  - paid by Telebirr (or Chapa switched off): APPROVED, for finance to transfer by hand.
+   * `approver` is who approved the cancellation (null: approved earlier, e.g. a fee verified after the
+   * cancellation). A refund of the approver's own fee is left REQUESTED for the normal review.
+   * Inserted in bulk, so a cancellation with hundreds of bidders stays one short transaction.
+   */
+  async openCancelRefunds(tx: Tx, payments: Payment[], reason: string, requestedById: string, approver: Actor | null, metadata: Record<string, string> = {}): Promise<CancelRefundSummary> {
+    const verified = payments.filter((p) => p.status === 'APPROVED');
+    const open = verified.length
+      ? new Set((await tx.refund.findMany({ where: { paymentId: { in: verified.map((p) => p.id) }, status: { not: 'REJECTED' } }, select: { paymentId: true } })).map((r) => r.paymentId))
+      : new Set<string>();
+    const due = verified.filter((p) => !open.has(p.id));
+    const summary = this.summarizeCancelRefunds(due, approver?.id);
+    if (!due.length) return summary;
+
+    const now = new Date();
+    const at = (ms: number) => new Date(now.getTime() + ms); // keeps each refund's events in order
+    const refunds: Prisma.RefundCreateManyInput[] = [];
+    const events: Prisma.RefundEventCreateManyInput[] = [];
+    const notes: Prisma.NotificationCreateManyInput[] = [];
+    const audits: AuditEntry[] = [];
+    for (const p of due) {
+      const id = randomUUID();
+      const { amount, fee, viaChapa } = this.cancelRefundPlan(p);
+      const auto = p.userId !== approver?.id;
+      const providerKey = auto && viaChapa ? newChapaRefundKey() : null;
+      const status: RefundStatus = !auto ? 'REQUESTED' : providerKey ? 'PROCESSING' : 'APPROVED';
+      refunds.push({
+        id, paymentId: p.id, userId: p.userId, origin: 'AUCTION_CANCELLED', reason, status, originalReference: p.reference,
+        originalAmount: p.submittedAmount, requestedAmount: amount, customerPhone: p.senderPhone, destinationPhone: p.senderPhone, requestedById,
+        ...(auto ? { approverId: approver?.id ?? null, approvedAt: now, approvedAmount: amount, approvalNote: APPROVED_WITH_CANCEL } : {}),
+        ...(providerKey ? { method: 'CHAPA' as const, providerKey, processingStartedAt: now } : {}),
+      });
+      events.push({ refundId: id, actorId: requestedById, type: 'REQUESTED', toStatus: 'REQUESTED', note: reason, metadata: { origin: 'AUCTION_CANCELLED' }, createdAt: now });
+      if (auto) {
+        events.push({ refundId: id, actorId: approver?.id ?? null, type: 'APPROVED', fromStatus: 'REQUESTED', toStatus: 'APPROVED', note: APPROVED_WITH_CANCEL, metadata: { approvedAmount: amount.toString(), automatic: true, ...metadata }, createdAt: at(1) });
+        audits.push({ action: 'refund.approved', entityType: 'Refund', entityId: id, departmentKey: 'REFUNDS', after: { status, approvedAmount: amount, method: providerKey ? 'CHAPA' : 'MANUAL' }, metadata: { automatic: true, origin: 'AUCTION_CANCELLED', paymentId: p.id, ...metadata } });
+      }
+      if (providerKey) {
+        events.push({ refundId: id, actorId: null, type: 'PROCESSING_STARTED', fromStatus: 'APPROVED', toStatus: 'PROCESSING', note: 'Queued to be sent through Chapa.', metadata: { method: 'CHAPA', providerKey, queued: true }, createdAt: at(2) });
+      }
+      const key = !auto ? (p.provider === 'CHAPA' ? 'refund.openedSystemChapa' : 'refund.openedSystem')
+        : providerKey ? (fee.gt(0) ? 'refund.cancelledChapaFee' : 'refund.cancelledChapa')
+        : 'refund.cancelledTelebirr';
+      notes.push({ userId: p.userId, type: 'REFUND', ...notice(key, { reason, amount: amount.toFixed(2), fee: fee.toFixed(2), phone: p.senderPhone }) });
+    }
+    await tx.refund.createMany({ data: refunds });
+    await tx.refundEvent.createMany({ data: events });
+    await tx.notification.createMany({ data: notes });
+    if (audits.length) await this.audit.recordMany(approver, audits, tx);
+    return summary;
+  }
+
   private async assertRefundable(db: Tx | PrismaService, payment: Payment & { registration: { id: string; status: string } | null; auction: { status: string } | null }) {
     if (payment.status !== 'APPROVED') throw invalid('Only verified payments can be refunded.', 'NOT_REFUNDABLE');
     if (await this.hasOpenRefund(db, payment.id)) throw conflict('A refund for this payment is already open.', 'REFUND_EXISTS');
@@ -104,12 +214,12 @@ export class RefundsService {
   }
 
   /**
-   * The most a refund of this payment may be. When the customer asks for a refund of an online
-   * payment, Chapa's fee is not refunded: they get back what Mella received. Refunds Mella opens
-   * itself (cancelled auction, registration not approved) are for the full amount.
+   * The most a refund of this payment may be. For an online payment the customer asked to refund, or
+   * one of a cancelled auction, Chapa's fee is not refunded: Chapa returns at most what Mella received.
+   * Other refunds Mella opens itself (registration not approved, staff) are for the full amount.
    */
   private async refundLimit(db: Tx | PrismaService, payment: Payment, origin: RefundOrigin): Promise<Prisma.Decimal> {
-    if (payment.provider !== 'CHAPA' || origin !== 'CUSTOMER') return payment.submittedAmount;
+    if (payment.provider !== 'CHAPA' || !keepsChapaFee(origin)) return payment.submittedAmount;
     return payment.submittedAmount.minus(await this.chapaFee(db, payment));
   }
 
@@ -250,7 +360,7 @@ export class RefundsService {
     const r = await this.prisma.refund.findFirst({ where: { AND: [{ id }, this.visibility(actor)] }, include: { ...INCLUDE, events: { orderBy: { createdAt: 'asc' }, include: { actor: { select: { id: true, fullName: true } } } } } });
     if (!r) throw notFound('Refund');
     const payment = await this.prisma.payment.findUniqueOrThrow({ where: { id: r.paymentId }, select: { provider: true, submittedAmount: true, providerFee: true } });
-    const fee = payment.provider === 'CHAPA' && r.origin === 'CUSTOMER' ? payment.providerFee : new Prisma.Decimal(0);
+    const fee = payment.provider === 'CHAPA' && keepsChapaFee(r.origin) ? payment.providerFee : new Prisma.Decimal(0);
     // The most this refund may be (null while Chapa's fee is not known yet).
     return { ...r, refundableAmount: fee ? payment.submittedAmount.minus(fee) : null };
   }
@@ -378,37 +488,56 @@ export class RefundsService {
 
   /**
    * Moves a Chapa refund forward: sends it to Chapa if Chapa has not got it yet, otherwise asks Chapa
-   * how it went. Safe to call any number of times, from anywhere: only Chapa's answers decide.
+   * how it went. Safe to call any number of times, from anywhere, even at the same moment: only
+   * Chapa's answers decide, and only one caller at a time may send (the claim below).
    */
-  async settleChapa(id: string): Promise<void> {
+  async settleChapa(id: string): Promise<ChapaStep> {
     const r = await this.prisma.refund.findUnique({ where: { id }, include: { payment: { select: { reference: true, providerRef: true } } } });
-    if (!r || r.status !== 'PROCESSING' || r.method !== 'CHAPA' || !r.providerKey || !this.chapa.enabled) return;
+    if (!r || r.status !== 'PROCESSING' || r.method !== 'CHAPA' || !r.providerKey || !this.chapa.enabled) return { outcome: 'skipped' };
     const key = r.providerKey;
     let outcome: ChapaRefund | null;
     try {
       if (r.providerRef) {
         outcome = await this.chapa.verifyRefund(r.providerRef);
       } else {
+        // Claim this attempt (compare-and-set on the last attempt's time): if another worker, the sweep or
+        // a webhook got here first, it is sending this refund and we stop. A claimed attempt that never
+        // finishes (crash, restart) is picked up after CHAPA_RECHECK_MS and looked up at Chapa first.
+        const claim = await this.prisma.refund.updateMany({
+          where: { id, status: 'PROCESSING', providerKey: key, providerRef: null, providerCheckedAt: r.providerCheckedAt },
+          data: { providerCheckedAt: new Date() },
+        });
+        if (!claim.count) return { outcome: 'skipped' };
         const paymentRef = r.payment.providerRef ?? (await this.chapa.verify(r.payment.reference)).reference;
-        if (!paymentRef) return this.chapaFailed(id, key, 'Chapa has no record of the original payment.', 'NO_PAYMENT_REFERENCE');
-        const amount = (r.approvedAmount ?? r.requestedAmount).toFixed(2);
+        if (!paymentRef) {
+          await this.chapaFailed(id, key, 'Chapa has no record of the original payment.', 'NO_PAYMENT_REFERENCE');
+          return { outcome: 'failed' };
+        }
+        // The amount is settled before the first attempt and never changes after it (`landedAttempt` matches on it).
+        const amount = (r.providerCheckedAt ? r.approvedAmount ?? r.requestedAmount : await this.capToChapaLimit(r)).toFixed(2);
         // An earlier attempt got no answer: Chapa may have it. Look before sending again.
         outcome = r.providerCheckedAt ? await this.landedAttempt(r.id, r.paymentId, paymentRef, amount, r.processingStartedAt ?? r.updatedAt) : null;
         outcome ??= await this.chapa.refund({ paymentReference: paymentRef, amount, reason: r.reason, key });
       }
     } catch (e) {
-      if (e instanceof ChapaRefused) return this.chapaFailed(id, key, readableRefusal(e.message), e.code);
+      if (e instanceof ChapaRefused) {
+        await this.chapaFailed(id, key, readableRefusal(e.message), e.code);
+        return { outcome: 'failed' };
+      }
       if (!(e instanceof ChapaError)) throw e;
-      // Unknown outcome: ask again later with the same key (Chapa will not refund twice).
-      this.logger.warn({ message: 'chapa refund check failed', refundId: id, error: e.message });
+      // Unknown outcome (or Chapa asked us to slow down): ask again later with the same key (Chapa will not refund twice).
+      this.logger.warn({ message: e instanceof ChapaBusy ? 'chapa refund waits: chapa is busy' : 'chapa refund check failed', refundId: id, error: e.message });
       await this.prisma.refund.updateMany({ where: { id, providerKey: key }, data: { providerCheckedAt: new Date() } });
-      return;
+      return e instanceof ChapaBusy ? { outcome: 'busy', retryAfterMs: e.retryAfterMs } : { outcome: 'unknown' };
     }
     if (!outcome) {
       await this.prisma.refund.updateMany({ where: { id, providerKey: key }, data: { providerCheckedAt: new Date() } });
-      return;
+      return { outcome: 'unknown' };
     }
-    if (outcome.status === 'failed') return this.chapaFailed(id, key, outcome.reason ?? `Chapa marked the refund ${outcome.chapaStatus ?? 'failed'}.`, outcome.chapaStatus, outcome.reference);
+    if (outcome.status === 'failed') {
+      await this.chapaFailed(id, key, outcome.reason ?? `Chapa marked the refund ${outcome.chapaStatus ?? 'failed'}.`, outcome.chapaStatus, outcome.reference);
+      return { outcome: 'failed' };
+    }
     if (outcome.status === 'pending') {
       await this.prisma.$transaction(async (tx) => {
         const cur = await this.lock(tx, id);
@@ -416,9 +545,33 @@ export class RefundsService {
         await tx.refund.update({ where: { id }, data: { providerRef: outcome.reference ?? cur.providerRef, providerStatus: outcome.chapaStatus ?? 'PENDING', providerCheckedAt: new Date() } });
         if (!cur.providerRef && outcome.reference) await this.event(tx, id, null, 'CHAPA_REFUND_SENT', 'PROCESSING', 'PROCESSING', null, { providerRef: outcome.reference, providerKey: key, chapaStatus: outcome.chapaStatus ?? null });
       });
-      return;
+      return { outcome: 'pending' };
     }
     await this.chapaSucceeded(id, key, outcome);
+    return { outcome: 'completed' };
+  }
+
+  /**
+   * Before the first attempt of a queued refund: Chapa refuses more than Mella received, so a refund
+   * approved before Chapa's fee was known is lowered to it (recorded on the refund). Throws ChapaError
+   * when the fee cannot be learnt from Chapa yet, so the attempt is simply tried again later.
+   */
+  private async capToChapaLimit(r: Refund): Promise<Prisma.Decimal> {
+    const amount = r.approvedAmount ?? r.requestedAmount;
+    if (!keepsChapaFee(r.origin)) return amount;
+    const payment = await this.prisma.payment.findUniqueOrThrow({ where: { id: r.paymentId } });
+    let limit: Prisma.Decimal;
+    try {
+      limit = await this.refundLimit(this.prisma, payment, r.origin);
+    } catch {
+      throw new ChapaError('Chapa’s fee for this payment is not known yet');
+    }
+    if (amount.lte(limit)) return amount;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.refund.update({ where: { id: r.id }, data: { approvedAmount: limit } });
+      await this.event(tx, r.id, null, 'AMOUNT_ADJUSTED', 'PROCESSING', 'PROCESSING', `Chapa’s transaction fee (${amount.minus(limit).toFixed(2)} ETB) is not refunded.`, { from: amount.toString(), to: limit.toString() });
+    });
+    return limit;
   }
 
   /**
@@ -500,19 +653,6 @@ export class RefundsService {
     if (r.method !== 'CHAPA' || r.status !== 'PROCESSING') throw invalid('This refund is not waiting for Chapa.', 'INVALID_STATE');
     await this.settleChapa(id);
     return this.get(actor, id);
-  }
-
-  /** Called by the Chapa sweep: sends or re-checks refunds Chapa has not finished. */
-  async sweepChapa(now = new Date()) {
-    const due = await this.prisma.refund.findMany({
-      where: { method: 'CHAPA', status: 'PROCESSING', OR: [{ providerCheckedAt: null }, { providerCheckedAt: { lte: new Date(now.getTime() - CHAPA_RECHECK_MS) } }] },
-      select: { id: true }, orderBy: { processingStartedAt: 'asc' }, take: 50,
-    });
-    let checked = 0;
-    for (const r of due) {
-      await this.settleChapa(r.id).then(() => checked++).catch((e) => this.logger.warn({ message: 'chapa refund sweep failed', refundId: r.id, error: (e as Error).message }));
-    }
-    return { checked };
   }
 
   /** The processor records the Telebirr transfer they made by hand. The refund is NOT complete yet. */

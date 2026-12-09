@@ -180,6 +180,19 @@ export const MESSAGES = {
     en: ['A refund was opened for you', '{reason}. After it is approved, we will return {amount} ETB through Chapa to the account or wallet you paid from.'],
     am: ['ተመላሽ ተከፍቶልዎታል', 'ከጸደቀ በኋላ {amount} ብር በቻፓ በኩል ወደከፈሉበት አካውንት ወይም ዋሌት እንመልሳለን።'],
   },
+  // A cancelled auction's refunds are approved with the cancellation: no waiting for approval.
+  'refund.cancelledChapa': {
+    en: ['Your fee is being refunded', '{reason}. We are returning {amount} ETB through Chapa to the account or wallet you paid from. We will let you know when it is sent.'],
+    am: ['ክፍያዎ እየተመለሰ ነው', '{amount} ብር በቻፓ በኩል ወደከፈሉበት አካውንት ወይም ዋሌት እየመለስን ነው። ሲላክ እናሳውቅዎታለን።'],
+  },
+  'refund.cancelledChapaFee': {
+    en: ['Your fee is being refunded', '{reason}. We are returning {amount} ETB through Chapa to the account or wallet you paid from. Chapa does not return its transaction fee ({fee} ETB). We will let you know when it is sent.'],
+    am: ['ክፍያዎ እየተመለሰ ነው', '{amount} ብር በቻፓ በኩል ወደከፈሉበት አካውንት ወይም ዋሌት እየመለስን ነው። ቻፓ የግብይት ክፍያውን ({fee} ብር) አይመልስም። ሲላክ እናሳውቅዎታለን።'],
+  },
+  'refund.cancelledTelebirr': {
+    en: ['Your fee is being refunded', '{reason}. Our finance team will send {amount} ETB back to {phone} through Telebirr.'],
+    am: ['ክፍያዎ እየተመለሰ ነው', 'የፋይናንስ ቡድናችን {amount} ብር በቴሌብር ወደ {phone} ይመልሳል።'],
+  },
   'refund.openedStaff': {
     en: ['A refund was opened for you', 'Our team opened a refund for transaction {reference}.'],
     am: ['ተመላሽ ተከፍቶልዎታል', 'ቡድናችን ለግብይት {reference} ተመላሽ ከፍቷል።'],

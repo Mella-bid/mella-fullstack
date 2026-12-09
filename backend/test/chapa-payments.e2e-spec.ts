@@ -1,12 +1,14 @@
 import { createHmac } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { ChapaClient, ChapaError, ChapaRefund, ChapaRefused, ChapaVerification } from '../src/payments/chapa.client';
+import { ChapaBusy, ChapaClient, ChapaError, ChapaRefund, ChapaRefused, ChapaVerification } from '../src/payments/chapa.client';
+import { ChapaRefundQueue } from '../src/payments/chapa-refund-queue';
+import { RefundsService } from '../src/payments/refunds.service';
 import { ChapaPaymentsService } from '../src/payments/chapa-payments.service';
 import { auctionPayload, createStaff, createTestApp, PNG, registerAndSignIn, resetDb, telebirrRef, TestApp } from './helpers';
 
 const WEBHOOK_SECRET = 'whsec-e2e-secret';
-const KEYS = ['CHAPA_SECRET_KEY', 'CHAPA_WEBHOOK_SECRET'] as const;
+const KEYS = ['CHAPA_SECRET_KEY', 'CHAPA_WEBHOOK_SECRET', 'CHAPA_REFUND_INTERVAL_MS'] as const;
 
 /**
  * Online payments through Chapa, end to end against the real app and database. Only Chapa's own
@@ -16,7 +18,8 @@ describe('Chapa online payments (e2e)', () => {
   let t: TestApp;
   let chapa: ChapaClient;
   let verifyResult: (txRef: string) => ChapaVerification;
-  let refundResult: () => ChapaRefund;
+  let refundResult: (input: { paymentReference: string; amount: string; key: string }) => ChapaRefund | Promise<ChapaRefund>;
+  let queue: ChapaRefundQueue;
   let refundCheck: (ref: string) => ChapaRefund | null;
   let refundsAtChapa: () => ChapaRefund[];
   const saved: Record<string, string | undefined> = {};
@@ -25,11 +28,14 @@ describe('Chapa online payments (e2e)', () => {
     for (const k of KEYS) saved[k] = process.env[k];
     process.env.CHAPA_SECRET_KEY = 'CHAPA_TEST_PRIV_e2eFakeKey0123456789';
     process.env.CHAPA_WEBHOOK_SECRET = WEBHOOK_SECRET;
+    process.env.CHAPA_REFUND_INTERVAL_MS = '7';
     t = await createTestApp();
     chapa = t.app.get(ChapaClient);
     jest.spyOn(chapa, 'initialize').mockImplementation(async (i) => ({ checkoutUrl: `https://checkout.chapa.test/${i.txRef}` }));
     jest.spyOn(chapa, 'verify').mockImplementation(async (txRef) => verifyResult(txRef));
-    jest.spyOn(chapa, 'refund').mockImplementation(async () => refundResult());
+    jest.spyOn(chapa, 'refund').mockImplementation(async (i) => refundResult(i));
+    queue = t.app.get(ChapaRefundQueue);
+    jest.spyOn(queue, 'sleep').mockResolvedValue(undefined);
     jest.spyOn(chapa, 'verifyRefund').mockImplementation(async (ref) => refundCheck(ref));
     jest.spyOn(chapa, 'findRefunds').mockImplementation(async () => refundsAtChapa());
   });
@@ -38,12 +44,15 @@ describe('Chapa online payments (e2e)', () => {
     for (const k of KEYS) (saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k]));
   });
   beforeEach(async () => {
+    await queue.drain(); // let any run the last test started finish first
     await resetDb(t.prisma);
     verifyResult = () => ({ status: 'missing' });
     (chapa.verify as jest.Mock).mockClear();
     (chapa.refund as jest.Mock).mockClear();
     (chapa.verifyRefund as jest.Mock).mockClear();
     (chapa.findRefunds as jest.Mock).mockClear();
+    (queue.sleep as jest.Mock).mockClear();
+    Object.assign(queue, { pausedUntil: 0 });
     refundsAtChapa = () => [];
     refundResult = () => ({ status: 'pending', reference: 'API-REF1', chapaStatus: 'PENDING' });
     refundCheck = () => ({ status: 'pending', reference: 'API-REF1', chapaStatus: 'PENDING' });
@@ -423,5 +432,170 @@ describe('Chapa online payments (e2e)', () => {
     await t.prisma.payment.update({ where: { id: payment.id }, data: { provider: 'TELEBIRR_MANUAL' } });
     const res = await c.agent.post('/api/v1/me/refunds').send({ paymentId: payment.id, originalReference: c.txRef, reason: 'I can no longer attend the auction' }).expect(400);
     expect(Object.keys(res.body.fieldErrors ?? {})).toEqual(expect.arrayContaining(['customerPhone']));
+  });
+
+  // ---------------------------------------------------------------- cancelled auctions
+
+  /**
+   * An auction with `n` bidders who each paid the 250 ETB fee online (Mella bore Chapa's 6.25 ETB fee),
+   * and a manager's request to cancel it, waiting for approval.
+   */
+  async function cancelRequestedWithChapaBidders(n: number) {
+    const manager = await createStaff(t, { departments: [{ key: 'AUCTIONS' }] });
+    const created = await manager.agent.post('/api/v1/admin/auctions').send(auctionPayload()).expect(201);
+    const auctionId = created.body.id as string;
+    await manager.agent.post(`/api/v1/admin/auctions/${auctionId}/images`).attach('images', PNG, 'photo.png').expect(201);
+    await manager.agent.post(`/api/v1/admin/auctions/${auctionId}/publish`).expect(200);
+    verifyResult = (txRef) => ({ ...paid('250.00'), fee: '6.25', reference: `AP${txRef.slice(3, 15)}` });
+    const bidders = [];
+    for (let i = 0; i < n; i++) {
+      const c = await registerAndSignIn(t);
+      const reg = await c.agent.post(`/api/v1/auctions/${auctionId}/register`).expect(201);
+      const start = await c.agent.post('/api/v1/me/payments/chapa').send({ category: 'REGISTRATION_FEE', registrationId: reg.body.id }).expect(201);
+      await webhook({ merchant_reference: start.body.txRef }).expect(200);
+      bidders.push({ ...c, registrationId: reg.body.id as string, txRef: start.body.txRef as string });
+    }
+    const cancel = await manager.agent.post(`/api/v1/admin/auctions/${auctionId}/cancel`).send({ reason: 'The seller withdrew the item' }).expect(200);
+    expect(cancel.body).toMatchObject({ cancelled: false, approvalRequired: true });
+    const approver = await createStaff(t, { departments: [{ key: 'AUCTIONS' }], permissions: ['approvals.auctions'], name: 'Approver' });
+    const approve = () => approver.agent.post(`/api/v1/admin/approvals/${cancel.body.approvalId}/approve`).send({ note: 'Agreed' }).expect(200);
+    return { auctionId, bidders, approver, approvalId: cancel.body.approvalId as string, approve };
+  }
+
+  const refundsOf = (auctionId: string) => t.prisma.refund.findMany({ where: { payment: { auctionId } }, orderBy: { createdAt: 'asc' } });
+  const sentRefunds = () => (chapa.refund as jest.Mock).mock.calls.map((c) => c[0] as { paymentReference: string; amount: string; key: string });
+
+  it('refunds every online fee of a cancelled auction at once, without Chapa’s fee, one Chapa call at a time', async () => {
+    const a = await cancelRequestedWithChapaBidders(3);
+    const request = await t.prisma.approvalRequest.findUniqueOrThrow({ where: { id: a.approvalId } });
+    expect((request.payload as Record<string, unknown>).refunds).toBe('3 · 731.25 ETB: 3 sent through Chapa automatically (731.25 ETB)');
+    let n = 0;
+    refundResult = () => ({ status: 'pending', reference: `API-CANCEL${++n}`, chapaStatus: 'PENDING' });
+
+    await a.approve();
+    await queue.drain(); // the approval already woke the queue: this waits for that run
+
+    // Approved with the cancellation, nobody else's approval, and sent through Chapa straight away.
+    const refunds = await refundsOf(a.auctionId);
+    expect(refunds).toHaveLength(3);
+    for (const r of refunds) {
+      expect(r).toMatchObject({ status: 'PROCESSING', method: 'CHAPA', origin: 'AUCTION_CANCELLED', approverId: a.approver.user.id, reviewerId: null, processorId: null, providerStatus: 'PENDING' });
+      expect(r.approvedAmount?.toString()).toBe('243.75');
+      expect(r.providerRef).toMatch(/^API-CANCEL\d$/);
+    }
+    const sent = sentRefunds();
+    expect(sent).toHaveLength(3);
+    expect(sent.map((x) => x.amount)).toEqual(['243.75', '243.75', '243.75']);
+    expect(new Set(sent.map((x) => x.key)).size).toBe(3);
+    expect(new Set(sent.map((x) => x.paymentReference)).size).toBe(3);
+    // Paced: a pause after each Chapa call.
+    expect(queue.sleep).toHaveBeenCalledWith(7);
+    expect((queue.sleep as jest.Mock).mock.calls.length).toBeGreaterThanOrEqual(3);
+
+    const events = await t.prisma.refundEvent.findMany({ where: { refundId: refunds[0].id }, orderBy: { createdAt: 'asc' } });
+    expect(events.map((e) => e.type)).toEqual(['REQUESTED', 'APPROVED', 'PROCESSING_STARTED', 'CHAPA_REFUND_SENT']);
+    const note = await t.prisma.notification.findFirstOrThrow({ where: { userId: a.bidders[0].user.id, type: 'REFUND' } });
+    expect(note.messageKey).toBe('refund.cancelledChapaFee');
+    expect(note.body).toContain('243.75 ETB');
+    expect(note.body).toContain('(6.25 ETB)');
+    expect(await t.prisma.auditLog.count({ where: { action: 'refund.approved', actorId: a.approver.user.id } })).toBe(3);
+
+    // Chapa finishes them: the queue's re-check (or Chapa's webhook) completes each one.
+    refundCheck = (ref) => ({ status: 'success', reference: ref, amount: '243.75', chapaStatus: 'SUCCESS' });
+    await queue.drain(new Date(Date.now() + 3 * 60_000));
+    expect((await refundsOf(a.auctionId)).map((r) => r.status)).toEqual(['COMPLETED', 'COMPLETED', 'COMPLETED']);
+    for (const b of a.bidders) expect((await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: b.registrationId } })).status).toBe('REFUNDED');
+    expect(chapa.refund).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops when Chapa says “too many requests” and carries on later, without marking anything failed', async () => {
+    const a = await cancelRequestedWithChapaBidders(3);
+    let calls = 0;
+    refundResult = () => {
+      calls++;
+      if (calls === 2) throw new ChapaBusy(60_000);
+      return { status: 'success', reference: `API-BUSY${calls}`, amount: '243.75', chapaStatus: 'SUCCESS' };
+    };
+    await a.approve();
+    await queue.drain();
+
+    // One went, Chapa said "slow down" on the second, and the third was not even tried.
+    expect(chapa.refund).toHaveBeenCalledTimes(2);
+    expect(queue.pauseLeft()).toBeGreaterThan(50_000);
+    let refunds = await refundsOf(a.auctionId);
+    expect(refunds.map((r) => r.status).sort()).toEqual(['COMPLETED', 'PROCESSING', 'PROCESSING']);
+    expect(await t.prisma.refundEvent.count({ where: { type: 'CHAPA_REFUND_FAILED' } })).toBe(0);
+    await queue.drain();
+    expect(chapa.refund).toHaveBeenCalledTimes(2); // still paused
+
+    // After the pause: the untried one is sent; the one Chapa refused to take is looked up first, then sent.
+    await queue.drain(new Date(Date.now() + 5 * 60_000));
+    refunds = await refundsOf(a.auctionId);
+    expect(refunds.map((r) => r.status)).toEqual(['COMPLETED', 'COMPLETED', 'COMPLETED']);
+    expect(chapa.refund).toHaveBeenCalledTimes(4);
+    expect(chapa.findRefunds).toHaveBeenCalledTimes(1);
+    // The retry used the same key as the attempt Chapa turned away.
+    const keys = sentRefunds().map((x) => x.key);
+    expect(keys[3]).toBe(keys[1]);
+  });
+
+  it('pauses after Chapa fails to answer several times in a row, leaving the rest waiting', async () => {
+    const a = await cancelRequestedWithChapaBidders(4);
+    refundResult = () => { throw new ChapaError('Chapa could not be reached'); };
+    await a.approve();
+    await queue.drain();
+    expect(chapa.refund).toHaveBeenCalledTimes(3);
+    expect(queue.pauseLeft()).toBeGreaterThan(0);
+    const refunds = await refundsOf(a.auctionId);
+    expect(refunds.every((r) => r.status === 'PROCESSING' && r.method === 'CHAPA')).toBe(true);
+    expect(refunds.filter((r) => r.providerCheckedAt === null)).toHaveLength(1);
+  });
+
+  it('hands back only the refund Chapa refuses; the others go on', async () => {
+    const a = await cancelRequestedWithChapaBidders(2);
+    const refused = a.bidders[0].txRef;
+    refundResult = (i) => {
+      if (i.paymentReference === `AP${refused.slice(3, 15)}`) throw new ChapaRefused('Payment is not refundable', 'INVALID_STATE');
+      return { status: 'pending', reference: 'API-OK', chapaStatus: 'PENDING' };
+    };
+    await a.approve();
+    await queue.drain();
+    const byPayment = await t.prisma.refund.findMany({ include: { payment: { select: { reference: true } } } });
+    const first = byPayment.find((r) => r.payment.reference === refused)!;
+    const second = byPayment.find((r) => r.payment.reference !== refused)!;
+    expect(first).toMatchObject({ status: 'APPROVED', providerKey: null, providerStatus: 'INVALID_STATE' });
+    expect(second).toMatchObject({ status: 'PROCESSING', providerRef: 'API-OK' });
+    const ev = await t.prisma.refundEvent.findFirstOrThrow({ where: { refundId: first.id, type: 'CHAPA_REFUND_FAILED' } });
+    expect(ev.note).toBe('Payment is not refundable');
+  });
+
+  it('never sends one refund twice, even when several callers reach it at the same moment', async () => {
+    const c = await approvedChapaRefund();
+    // Queued as a cancelled auction's refund would be: PROCESSING with a key, never sent.
+    await t.prisma.refund.update({ where: { id: c.refundId }, data: { status: 'PROCESSING', method: 'CHAPA', providerKey: 'MELR00000000000000AA', processingStartedAt: new Date() } });
+    refundResult = () => new Promise((resolve) => setTimeout(() => resolve({ status: 'pending', reference: 'API-ONCE', chapaStatus: 'PENDING' }), 50));
+    const refunds = t.app.get(RefundsService);
+    const [one, two] = await Promise.all([refunds.settleChapa(c.refundId), refunds.settleChapa(c.refundId), queue.drain(), refunds.settleChapaFor([c.txRef])]);
+    // Whoever claimed it first sent it; everyone else stood back.
+    expect(chapa.refund).toHaveBeenCalledTimes(1);
+    expect([one.outcome, two.outcome].filter((o) => o !== 'skipped').length).toBeLessThanOrEqual(1);
+    expect(await t.prisma.refund.findUniqueOrThrow({ where: { id: c.refundId } })).toMatchObject({ providerRef: 'API-ONCE' });
+  });
+
+  it('refunds a fee verified after the cancellation the same way', async () => {
+    const a = await cancelRequestedWithChapaBidders(1);
+    // A second bidder had started paying before the cancellation; Chapa confirms it afterwards.
+    const late = await registerAndSignIn(t);
+    const reg = await late.agent.post(`/api/v1/auctions/${a.auctionId}/register`).expect(201);
+    const start = await late.agent.post('/api/v1/me/payments/chapa').send({ category: 'REGISTRATION_FEE', registrationId: reg.body.id }).expect(201);
+    let n = 0;
+    refundResult = () => ({ status: 'pending', reference: `API-LATE${++n}`, chapaStatus: 'PENDING' });
+    await a.approve();
+    await webhook({ merchant_reference: start.body.txRef }).expect(200);
+    await queue.drain();
+    const r = await t.prisma.refund.findFirstOrThrow({ where: { userId: late.user.id } });
+    expect(r).toMatchObject({ status: 'PROCESSING', method: 'CHAPA', approverId: null });
+    expect(r.providerRef).toMatch(/^API-LATE\d$/);
+    expect(r.approvedAmount?.toString()).toBe('243.75');
   });
 });

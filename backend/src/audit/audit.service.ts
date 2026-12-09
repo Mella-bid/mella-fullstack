@@ -30,21 +30,28 @@ export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
   record(actor: Pick<Actor, 'id' | 'meta'> | null, entry: AuditEntry, db: Db = this.prisma) {
-    return db.auditLog.create({
-      data: {
-        actorId: actor?.id ?? null,
-        action: entry.action,
-        entityType: entry.entityType,
-        entityId: entry.entityId ?? null,
-        departmentKey: entry.departmentKey ?? null,
-        before: sanitize(entry.before),
-        after: sanitize(entry.after),
-        metadata: sanitize(entry.metadata),
-        ipAddress: actor?.meta.ip ?? null,
-        userAgent: actor?.meta.userAgent ?? null,
-        requestId: actor?.meta.requestId ?? null,
-      },
-    });
+    return db.auditLog.create({ data: this.row(actor, entry) });
+  }
+
+  /** Many entries by one actor in a single insert (e.g. every refund of a cancelled auction). */
+  recordMany(actor: Pick<Actor, 'id' | 'meta'> | null, entries: AuditEntry[], db: Db = this.prisma) {
+    return db.auditLog.createMany({ data: entries.map((e) => this.row(actor, e)) });
+  }
+
+  private row(actor: Pick<Actor, 'id' | 'meta'> | null, entry: AuditEntry): Prisma.AuditLogCreateManyInput {
+    return {
+      actorId: actor?.id ?? null,
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId: entry.entityId ?? null,
+      departmentKey: entry.departmentKey ?? null,
+      before: sanitize(entry.before),
+      after: sanitize(entry.after),
+      metadata: sanitize(entry.metadata),
+      ipAddress: actor?.meta.ip ?? null,
+      userAgent: actor?.meta.userAgent ?? null,
+      requestId: actor?.meta.requestId ?? null,
+    };
   }
 
   async list(q: { page: number; limit: number; actorId?: string; entityType?: string; entityId?: string; action?: string; from?: Date; to?: Date }) {

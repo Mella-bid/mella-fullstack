@@ -5,6 +5,7 @@ import { IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-valid
 import { Actor, AuthUser, CurrentActor, CurrentUser, Public, RecentAuth, RequirePermissions, StaffOnly } from '../common/decorators';
 import { CHAPA_REF, ChapaClient, ChapaError, validChapaSignature } from './chapa.client';
 import { ChapaPaymentsService } from './chapa-payments.service';
+import { ChapaRefundQueue } from './chapa-refund-queue';
 import { ReasonDto } from '../common/admin-dto';
 import { getRequestContext } from '../common/utils/request-context';
 import { PaymentsService } from './payments.service';
@@ -301,8 +302,8 @@ export class AdminRefundsController {
 }
 
 @Module({
-  providers: [PaymentsService, RefundsService, ChapaClient, ChapaPaymentsService],
+  providers: [PaymentsService, RefundsService, ChapaClient, ChapaPaymentsService, ChapaRefundQueue],
   controllers: [CustomerChapaController, ChapaHooksController, CustomerPaymentsController, AdminPaymentsController, AdminRefundsController],
-  exports: [PaymentsService, RefundsService, ChapaPaymentsService],
+  exports: [PaymentsService, RefundsService, ChapaPaymentsService, ChapaRefundQueue],
 })
 export class PaymentsModule {}
