@@ -59,6 +59,8 @@ export interface ChapaConfig {
   testMode: boolean;
   /** An unpaid checkout is given up (EXPIRED) after this many minutes. */
   checkoutMinutes: number;
+  /** Pause between two refunds the queue sends to Chapa, in milliseconds (1000 = one a second). */
+  refundIntervalMs: number;
 }
 
 export const CONFIG = 'MELLA_CONFIG';
@@ -144,6 +146,7 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
           publicApiUrl: env.PUBLIC_API_URL?.trim().replace(/\/$/, '') || undefined,
           testMode: chapaKey.startsWith('CHAPA_TEST_'),
           checkoutMinutes: num(env.CHAPA_CHECKOUT_MINUTES, 60),
+          refundIntervalMs: Math.max(0, num(env.CHAPA_REFUND_INTERVAL_MS, 1000)),
         }
       : undefined,
   };

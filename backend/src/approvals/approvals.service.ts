@@ -8,6 +8,8 @@ import { has } from '../access/access.types';
 import { AccessService } from '../access/access.service';
 
 export type ApprovalExecutor = (tx: Prisma.TransactionClient, approval: ApprovalRequest, decider: Actor) => Promise<void>;
+/** Runs once an approved request's transaction has committed (e.g. to start background work it queued). Must not throw. */
+export type ApprovalFollowUp = (approval: ApprovalRequest) => void;
 
 /** Which permission may decide each kind of request. */
 export const APPROVER_PERMISSION: Record<ApprovalType, string> = {
@@ -25,11 +27,13 @@ export const APPROVER_PERMISSION: Record<ApprovalType, string> = {
 @Injectable()
 export class ApprovalsService {
   private readonly executors = new Map<ApprovalType, ApprovalExecutor>();
+  private readonly followUps = new Map<ApprovalType, ApprovalFollowUp>();
 
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly access: AccessService) {}
 
-  register(type: ApprovalType, executor: ApprovalExecutor) {
+  register(type: ApprovalType, executor: ApprovalExecutor, afterCommit?: ApprovalFollowUp) {
     this.executors.set(type, executor);
+    if (afterCommit) this.followUps.set(type, afterCommit);
   }
 
   async request(
@@ -71,7 +75,7 @@ export class ApprovalsService {
   }
 
   async decide(actor: Actor, id: string, approve: boolean, note?: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const decided = await this.prisma.$transaction(async (tx) => {
       // Lock the row so two approvers cannot both act on it.
       await tx.$queryRaw`SELECT id FROM "ApprovalRequest" WHERE id = ${id}::uuid FOR UPDATE`;
       const approval = await tx.approvalRequest.findUnique({ where: { id } });
@@ -96,6 +100,14 @@ export class ApprovalsService {
       });
       return decided;
     }, { timeout: 20_000 });
+    if (decided.status === 'APPROVED') {
+      try {
+        this.followUps.get(decided.type)?.(decided);
+      } catch {
+        // A follow-up only speeds things up; its work is picked up later anyway.
+      }
+    }
+    return decided;
   }
 
   async cancel(actor: Actor, id: string) {

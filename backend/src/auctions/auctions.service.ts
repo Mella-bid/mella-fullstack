@@ -4,7 +4,8 @@ import { PrismaService } from '../database/prisma.service';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { AuditService } from '../audit/audit.service';
 import { ApprovalsService } from '../approvals/approvals.service';
-import { RefundsService } from '../payments/refunds.service';
+import { CancelRefundSummary, RefundsService } from '../payments/refunds.service';
+import { ChapaRefundQueue } from '../payments/chapa-refund-queue';
 import { Actor } from '../common/decorators';
 import { conflict, invalid, notFound, page, statusFilter } from '../common/errors';
 import { storeImage, UploadedImage } from '../common/images';
@@ -31,6 +32,7 @@ export class AuctionsService implements OnModuleInit {
     private readonly audit: AuditService,
     private readonly approvals: ApprovalsService,
     private readonly refunds: RefundsService,
+    private readonly refundQueue: ChapaRefundQueue,
     @Inject(CONFIG) private readonly config: AppConfig,
     @Inject(IMAGE_STORAGE) private readonly storage: ImageStorage,
   ) {}
@@ -38,9 +40,14 @@ export class AuctionsService implements OnModuleInit {
   private readonly logger = new Logger(AuctionsService.name);
 
   onModuleInit() {
-    this.approvals.register('AUCTION_CANCEL', async (tx, approval, decider) => {
-      await this.performCancel(tx, approval.entityId, approval.reason, decider, approval.requestedById);
-    });
+    this.approvals.register(
+      'AUCTION_CANCEL',
+      async (tx, approval, decider) => {
+        await this.performCancel(tx, approval.entityId, approval.reason, decider, approval.requestedById, approval.id);
+      },
+      // The cancellation's Chapa refunds are committed: start sending them now rather than at the next poll.
+      () => this.refundQueue.wake(),
+    );
   }
 
 
@@ -352,26 +359,27 @@ export class AuctionsService implements OnModuleInit {
         return { cancelled: true, approvalRequired: false };
       });
     }
-    const approval = await this.approvals.request(actor, { type: 'AUCTION_CANCEL', entityType: 'Auction', entityId: id, reason, payload: { title: a.title, payments: paid, bids: a.bidCount } });
+    // Shown to the approver: what approving will pay out, and how.
+    const fees = await this.prisma.payment.findMany({ where: { auctionId: id, status: 'APPROVED', category: 'REGISTRATION_FEE' } });
+    const refunds = this.refunds.summarizeCancelRefunds(fees);
+    const payload = { title: a.title, payments: paid, bids: a.bidCount, ...(refunds.count ? { refunds: describeRefunds(refunds) } : {}) };
+    const approval = await this.approvals.request(actor, { type: 'AUCTION_CANCEL', entityType: 'Auction', entityId: id, reason, payload });
     return { cancelled: false, approvalRequired: true, approvalId: approval.id };
   }
 
-  private async performCancel(tx: Prisma.TransactionClient, id: string, reason: string, actor: Actor, requestedById: string) {
+  private async performCancel(tx: Prisma.TransactionClient, id: string, reason: string, actor: Actor, requestedById: string, approvalId?: string) {
     const a = await this.lock(tx, id);
     if (['COMPLETED', 'CANCELLED'].includes(a.status)) throw invalid('This auction has already finished.', 'INVALID_STATE');
     await tx.auction.update({ where: { id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason, version: { increment: 1 } } });
-    // Every verified registration fee is refunded in full (opened as refund requests; money moves manually).
+    // Every verified registration fee goes back at once: approving the cancellation approved its refunds.
+    // Chapa payments are queued for Chapa (sent after commit); Telebirr ones wait, approved, for finance.
     const approved = await tx.payment.findMany({ where: { auctionId: id, status: 'APPROVED', category: 'REGISTRATION_FEE' } });
-    let refunds = 0;
-    for (const p of approved) {
-      const r = await this.refunds.openSystemRefund(tx, p, 'AUCTION_CANCELLED', `Auction “${a.title}” was cancelled: ${reason}`, requestedById);
-      if (r) refunds++;
-    }
+    const refunds = await this.refunds.openCancelRefunds(tx, approved, `Auction “${a.title}” was cancelled: ${reason}`, requestedById, actor, approvalId ? { approvalId } : {});
     const regs = await tx.auctionRegistration.findMany({ where: { auctionId: id, status: { notIn: ['WITHDRAWN', 'REJECTED', 'REFUNDED'] } }, select: { userId: true } });
     if (regs.length) {
       await tx.notification.createMany({ data: regs.map((r) => ({ userId: r.userId, auctionId: id, type: 'AUCTION' as const, ...notice('auction.cancelled', { title: a.title }) })) });
     }
-    await this.audit.record(actor, { action: 'auction.cancelled', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', before: { status: a.status }, after: { status: 'CANCELLED' }, metadata: { reason, refundsOpened: refunds, requestedById } }, tx);
+    await this.audit.record(actor, { action: 'auction.cancelled', entityType: 'Auction', entityId: id, departmentKey: 'AUCTIONS', before: { status: a.status }, after: { status: 'CANCELLED' }, metadata: { reason, refundsOpened: refunds.count, refunds, requestedById, approvalId } }, tx);
   }
 
   // ---------------------------------------------------------------- categories
@@ -414,4 +422,13 @@ export class AuctionsService implements OnModuleInit {
       return { ok: true };
     });
   }
+}
+
+/** One line for the approver, e.g. "4 · 980.00 ETB: 3 sent through Chapa automatically (731.25 ETB), 1 for finance by Telebirr (250.00 ETB)". */
+export function describeRefunds(r: CancelRefundSummary): string {
+  const parts = [
+    r.viaChapa.count ? `${r.viaChapa.count} sent through Chapa automatically (${r.viaChapa.total} ETB)` : '',
+    r.byHand.count ? `${r.byHand.count} for finance to send by Telebirr (${r.byHand.total} ETB)` : '',
+  ].filter(Boolean);
+  return `${r.count} · ${r.total} ETB: ${parts.join(', ')}`;
 }

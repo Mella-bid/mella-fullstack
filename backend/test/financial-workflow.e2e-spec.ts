@@ -270,39 +270,39 @@ describe('Financial workflows (e2e)', () => {
     expect(await t.prisma.bid.count({ where: { id: bobBid.body.id } })).toBe(1); // the bid itself is never deleted
   });
 
-  it('cancelling a paid auction needs approval and opens refunds that complete only through four separate hands', async () => {
+  it('cancelling a paid auction needs approval, which approves its refunds too; a Telebirr one is still sent and confirmed by two other people', async () => {
     const s = await team();
     const auctionId = await publishedAuction(s.manager.agent);
     const bidder = await approvedBidder(s, auctionId);
 
     const cancel = await s.manager.agent.post(`/api/v1/admin/auctions/${auctionId}/cancel`).send({ reason: 'Registration goal will not be met' }).expect(200);
     expect(cancel.body).toMatchObject({ cancelled: false, approvalRequired: true });
+    // The approver sees what approving pays out.
+    const request = await t.prisma.approvalRequest.findUniqueOrThrow({ where: { id: cancel.body.approvalId } });
+    expect((request.payload as Record<string, unknown>).refunds).toBe('1 · 250.00 ETB: 1 for finance to send by Telebirr (250.00 ETB)');
     await s.superAdmin.agent.post(`/api/v1/admin/approvals/${cancel.body.approvalId}/approve`).send({ note: 'Agreed' }).expect(200);
     expect((await t.prisma.auction.findUniqueOrThrow({ where: { id: auctionId } })).status).toBe('CANCELLED');
 
+    // No review or approval of its own: approving the cancellation approved the refund, in full.
     const refund = await t.prisma.refund.findFirstOrThrow({ where: { paymentId: bidder.paymentId } });
-    expect(refund).toMatchObject({ status: 'REQUESTED', origin: 'AUCTION_CANCELLED' });
+    expect(refund).toMatchObject({ status: 'APPROVED', origin: 'AUCTION_CANCELLED', method: 'MANUAL', approverId: s.superAdmin.user.id, reviewerId: null, providerKey: null });
+    expect(refund.approvedAmount?.toString()).toBe('250');
     expect(refund.originalAmount.toString()).toBe('250');
+    const note = await t.prisma.notification.findFirstOrThrow({ where: { userId: bidder.user.id, type: 'REFUND' } });
+    expect(note.messageKey).toBe('refund.cancelledTelebirr');
+    expect(await t.prisma.auditLog.count({ where: { action: 'refund.approved', entityId: refund.id, actorId: s.superAdmin.user.id } })).toBe(1);
 
     // The customer cannot open a second refund for the same payment.
     const dup = await bidder.agent.post('/api/v1/me/refunds').send({ paymentId: bidder.paymentId, originalReference: refund.originalReference, customerPhone: bidder.payload.phone.replace(/^0/, '+251'), destinationPhone: '0911000999', reason: 'Please refund my fee' });
     expect([400, 409]).toContain(dup.status);
 
-    const reviewer = await createStaff(t, { departments: [{ key: 'REFUNDS' }], name: 'Reviewer' });
-    const approver = await createStaff(t, { departments: [{ key: 'REFUNDS' }], permissions: ['refunds.approve'], name: 'Approver' });
+    const checker = await createStaff(t, { departments: [{ key: 'REFUNDS' }], name: 'Checker' });
     const processor = s.verifierB; // FINANCE: refunds.process
 
-    // Every step has its own people.
-    await approver.agent.post(`/api/v1/admin/refunds/${refund.id}/approve`).send({ approvedAmount: 250, note: 'early' }).expect(400); // not reviewed
-    await reviewer.agent.post(`/api/v1/admin/refunds/${refund.id}/start-review`).expect(200);
-    await reviewer.agent.post(`/api/v1/admin/refunds/${refund.id}/review`).send({ recommendation: 'APPROVE', recommendedAmount: 250, note: 'Cancelled auction, full refund' }).expect(200);
-    await reviewer.agent.post(`/api/v1/admin/refunds/${refund.id}/approve`).send({ approvedAmount: 250, note: 'self' }).expect(403);
-    await approver.agent.post(`/api/v1/admin/refunds/${refund.id}/approve`).send({ approvedAmount: 260, note: 'too much' }).expect(400);
-    await approver.agent.post(`/api/v1/admin/refunds/${refund.id}/approve`).send({ approvedAmount: 250, note: 'Approved per policy' }).expect(200);
-
+    // The money still moves through separate hands: one sends it, another confirms it in the statement.
     await processor.agent.post(`/api/v1/admin/refunds/${refund.id}/complete`).send({ transferConfirmed: true, note: 'x' }).expect(403); // no verify permission
     await processor.agent.post(`/api/v1/admin/refunds/${refund.id}/start-processing`).expect(200);
-    await reviewer.agent.post(`/api/v1/admin/refunds/${refund.id}/complete`).send({ transferConfirmed: true, note: 'too early' }).expect(400); // nothing recorded yet
+    await checker.agent.post(`/api/v1/admin/refunds/${refund.id}/complete`).send({ transferConfirmed: true, note: 'too early' }).expect(400); // nothing recorded yet
     const transferRef = telebirrRef();
     await processor.agent.post(`/api/v1/admin/refunds/${refund.id}/record-transfer`).send({ transferReference: transferRef, destinationPhone: refund.destinationPhone, transferredAt: new Date().toISOString() }).expect(200);
     expect((await t.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } })).status).toBe('PROCESSING'); // recorded ≠ completed
@@ -313,13 +313,14 @@ describe('Financial workflows (e2e)', () => {
     const r2 = await c.agent.post(`/api/v1/auctions/${other}/register`).expect(201);
     await c.agent.post('/api/v1/me/payments').send({ category: 'REGISTRATION_FEE', registrationId: r2.body.id, reference: transferRef, senderPhone: c.payload.phone, amount: 250, transactionDate: new Date().toISOString() }).expect(409);
 
-    await reviewer.agent.post(`/api/v1/admin/refunds/${refund.id}/complete`).send({ transferConfirmed: true, note: 'Seen in Telebirr statement' }).expect(200);
+    await checker.agent.post(`/api/v1/admin/refunds/${refund.id}/complete`).send({ transferConfirmed: true, note: 'Seen in Telebirr statement' }).expect(200);
     const done = await t.prisma.refund.findUniqueOrThrow({ where: { id: refund.id } });
-    expect(done).toMatchObject({ status: 'COMPLETED', processorId: processor.user.id, completedById: reviewer.user.id, approverId: approver.user.id, reviewerId: reviewer.user.id });
+    expect(done).toMatchObject({ status: 'COMPLETED', processorId: processor.user.id, completedById: checker.user.id, approverId: s.superAdmin.user.id });
     expect((await t.prisma.auctionRegistration.findUniqueOrThrow({ where: { id: bidder.registrationId } })).status).toBe('REFUNDED');
 
     const events = await t.prisma.refundEvent.findMany({ where: { refundId: refund.id }, orderBy: { createdAt: 'asc' } });
-    expect(events.map((e) => e.type)).toEqual(['REQUESTED', 'REVIEW_STARTED', 'REVIEW_SUBMITTED', 'APPROVED', 'PROCESSING_STARTED', 'TRANSFER_RECORDED', 'COMPLETED']);
+    expect(events.map((e) => e.type)).toEqual(['REQUESTED', 'APPROVED', 'PROCESSING_STARTED', 'TRANSFER_RECORDED', 'COMPLETED']);
+    expect(events[1]).toMatchObject({ actorId: s.superAdmin.user.id, note: 'Approved with the auction’s cancellation.' });
     await expect(t.prisma.refund.update({ where: { id: refund.id }, data: { approvedAmount: 1 } })).rejects.toThrow(/cannot be changed/);
   });
 

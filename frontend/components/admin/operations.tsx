@@ -62,7 +62,9 @@ export function ApprovalsInbox() {
         {data && <Pagination page={page} limit={20} total={data.total} onPage={setPage} />}
       </Card>
       <ActionDialog open={!!deciding} onClose={() => setDeciding(null)} title={deciding?.approve ? `Approve: ${deciding && APPROVAL_LABEL[deciding.a.type]}` : 'Reject request'}
-        description={deciding?.approve ? 'Approving carries out the operation immediately and records you as the approver.' : undefined}
+        description={!deciding?.approve ? undefined : deciding.a.type === 'AUCTION_CANCEL' && deciding.a.payload?.refunds
+          ? `Approving cancels the auction now and refunds every verified fee at once (${String(deciding.a.payload.refunds)}). Chapa payments are sent back automatically, without a further approval. You are recorded as the approver of the cancellation and its refunds.`
+          : 'Approving carries out the operation immediately and records you as the approver.'}
         fields={[{ name: 'note', label: deciding?.approve ? 'Note' : 'Reason', type: 'textarea', required: !deciding?.approve }]}
         submitLabel={deciding?.approve ? 'Approve and carry out' : 'Reject'} variant={deciding?.approve ? 'primary' : 'danger'}
         onSubmit={async (v) => { await adminService.decideApproval(deciding!.a.id, deciding!.approve ? 'approve' : 'reject', v.note); void reload(); }} />

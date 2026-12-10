@@ -207,3 +207,67 @@ describe('ChapaClient against v2 responses', () => {
     expect(String(fetchMock.mock.calls[1][0])).toContain('cursor=abc%3D');
   });
 });
+
+describe('ChapaClient when Chapa says "too many requests" (429)', () => {
+  const config = loadConfiguration({ DATABASE_URL: 'postgresql://x', JWT_ACCESS_SECRET: 'x'.repeat(40), CHAPA_SECRET_KEY: 'CHAPA_TEST_PRIV_abcdefghij123456' });
+  const input = { paymentReference: 'X', amount: '5', reason: 'r', key: 'MELR0123456789ABCDEF' };
+  let fetchMock: jest.SpyInstance;
+  beforeEach(() => { fetchMock = jest.spyOn(globalThis, 'fetch'); });
+  afterEach(() => { fetchMock.mockRestore(); jest.useRealTimers(); });
+
+  it('reads Retry-After as seconds or as a date', async () => {
+    const { retryAfterMs } = await import('./chapa.client');
+    expect(retryAfterMs('120')).toBe(120_000);
+    expect(retryAfterMs(new Date(1_000_000 + 30_000).toUTCString(), 1_000_000)).toBe(30_000);
+    expect(retryAfterMs('soon')).toBeUndefined();
+    expect(retryAfterMs(null)).toBeUndefined();
+  });
+
+  it('waits 30 s, then doubles up to 10 minutes, with a little random extra; Retry-After wins', async () => {
+    const { busyPauseMs } = await import('./chapa.client');
+    expect([1, 2, 3, 6, 9].map((n) => busyPauseMs(undefined, n, 0))).toEqual([30_000, 60_000, 120_000, 600_000, 600_000]);
+    expect(busyPauseMs(undefined, 1, 1)).toBe(33_000);
+    expect(busyPauseMs(5_000, 4, 0)).toBe(5_000);
+    expect(busyPauseMs(10 * 3_600_000, 1, 0)).toBe(3_600_000);
+  });
+
+  it('pauses every refund call without sending anything, then goes again once the pause is over', async () => {
+    jest.useFakeTimers({ now: 1_000_000, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    const { ChapaBusy } = await import('./chapa.client');
+    const client = new ChapaClient(config);
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'Retry-After': '20' } }));
+    const busy = await client.refund(input).catch((e) => e);
+    expect(busy).toBeInstanceOf(ChapaBusy);
+    expect(busy.retryAfterMs).toBeGreaterThanOrEqual(20_000);
+    expect(client.busyFor()).toBeGreaterThanOrEqual(20_000);
+
+    // While paused, refund calls do not reach Chapa at all.
+    for (const call of [() => client.refund(input), () => client.verifyRefund('API-REF1'), () => client.findRefunds('X', new Date())]) {
+      await expect(call()).rejects.toBeInstanceOf(ChapaBusy);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    jest.setSystemTime(1_000_000 + 23_000);
+    expect(client.busyFor()).toBe(0);
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ status: 'success', data: { chapa_reference: 'API-REF9', status: 'pending' } }), { status: 200 }));
+    await expect(client.refund(input)).resolves.toMatchObject({ status: 'pending', reference: 'API-REF9' });
+  });
+
+  it('backs off longer on each 429 in a row, and starts over after a normal answer', async () => {
+    jest.useFakeTimers({ now: 5_000_000, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    const client = new ChapaClient(config);
+    const busyOnce = async () => {
+      fetchMock.mockResolvedValueOnce(new Response('{}', { status: 429 }));
+      const e = await client.verify('MEL438C5A07680B4FAAB').catch((x) => x);
+      jest.setSystemTime(Date.now() + client.busyFor() + 1);
+      return e.retryAfterMs as number;
+    };
+    const first = await busyOnce();
+    const second = await busyOnce();
+    expect(first).toBeGreaterThanOrEqual(30_000);
+    expect(second).toBeGreaterThanOrEqual(60_000);
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: null }), { status: 200 }));
+    await client.verify('MEL438C5A07680B4FAAB');
+    expect(await busyOnce()).toBeLessThan(34_000);
+  });
+});

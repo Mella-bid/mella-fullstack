@@ -56,7 +56,34 @@ export class ChapaRefused extends ChapaError {
   }
 }
 
+/** Chapa asked us to slow down (HTTP 429): nothing was done, so the same request may be sent again after `retryAfterMs`. */
+export class ChapaBusy extends ChapaError {
+  constructor(readonly retryAfterMs: number) {
+    super(`Chapa asked to slow down; try again in ${Math.ceil(retryAfterMs / 1000)} s`);
+  }
+}
+
 const TIMEOUT_MS = 15_000;
+/** Without a Retry-After, the first pause after a 429; each further 429 in a row doubles it, up to BUSY_MAX_MS. */
+const BUSY_FIRST_MS = 30_000;
+const BUSY_MAX_MS = 10 * 60_000;
+/** The longest Retry-After we honour. */
+const RETRY_AFTER_MAX_MS = 60 * 60_000;
+
+/** Retry-After as seconds ("120") or an HTTP date, in milliseconds from `now`. */
+export function retryAfterMs(header: string | null | undefined, now = Date.now()): number | undefined {
+  if (!header?.trim()) return undefined;
+  const seconds = Number(header.trim());
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const at = Date.parse(header);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
+
+/** How long to pause after the `streak`-th 429 in a row (1, 2, …), with up to 10% random extra so retries spread out. */
+export function busyPauseMs(retryAfter: number | undefined, streak: number, random = Math.random()): number {
+  const base = retryAfter !== undefined ? Math.min(retryAfter, RETRY_AFTER_MAX_MS) : Math.min(BUSY_FIRST_MS * 2 ** Math.max(0, streak - 1), BUSY_MAX_MS);
+  return Math.max(1000, Math.round(base * (1 + 0.1 * random)));
+}
 
 /** Mella's reference for a checkout: "MEL" and 17 upper-case hex characters (Chapa allows 20). */
 export const CHAPA_REF = /^MEL[A-F0-9]{17}$/;
@@ -134,8 +161,23 @@ const httpsOrUndefined = (url: string | undefined) => (url && url.startsWith('ht
 @Injectable()
 export class ChapaClient {
   private readonly logger = new Logger('Chapa');
+  /** Chapa said "too many requests": refund calls wait until this time (ms since epoch). */
+  private busyUntil = 0;
+  /** 429 answers in a row; any other answer resets it. */
+  private busyStreak = 0;
 
   constructor(@Inject(CONFIG) private readonly config: AppConfig) {}
+
+  /** How long (ms) refund calls must still wait after Chapa asked us to slow down; 0 when they may go. */
+  busyFor(now = Date.now()): number {
+    return Math.max(0, this.busyUntil - now);
+  }
+
+  /** Refund calls are background work: while Chapa is busy they are not sent at all. */
+  private holdWhileBusy() {
+    const wait = this.busyFor();
+    if (wait > 0) throw new ChapaBusy(wait);
+  }
 
   get enabled(): boolean {
     return !!this.config.chapa;
@@ -163,6 +205,14 @@ export class ChapaClient {
     } catch (e) {
       throw new ChapaError(`Chapa could not be reached: ${(e as Error).message}`);
     }
+    if (res.status === 429) {
+      this.busyStreak++;
+      const wait = busyPauseMs(retryAfterMs(res.headers.get('retry-after')), this.busyStreak);
+      this.busyUntil = Math.max(this.busyUntil, Date.now() + wait);
+      this.logger.warn({ message: 'chapa asked to slow down', path: path.split('?')[0], waitMs: wait, streak: this.busyStreak });
+      throw new ChapaBusy(wait);
+    }
+    this.busyStreak = 0;
     const json = await res.json().catch(() => ({}));
     return { ok: res.ok, status: res.status, json };
   }
@@ -228,6 +278,7 @@ export class ChapaClient {
    * reported as an unknown outcome (ChapaError), never as a refusal: see `findRefunds`.
    */
   async refund(input: { paymentReference: string; amount: string; reason: string; key: string }): Promise<ChapaRefund> {
+    this.holdWhileBusy();
     const body = { payment_reference: input.paymentReference, amount: toCents(input.amount), reason: chapaText(input.reason, 400) || 'Refund', merchant_reference: input.key };
     const r = await this.call('POST', '/v2/refunds', body, input.key);
     if (r.ok && r.json?.status === 'success' && r.json?.data) return parseRefund(r.json.data);
@@ -235,13 +286,14 @@ export class ChapaClient {
     const code = typeof r.json?.error?.code === 'string' ? r.json.error.code : undefined;
     this.logger.warn({ message: 'refund failed', status: r.status, chapaMessage: message, code, key: input.key });
     if (/merchant reference already exists/i.test(message)) throw new ChapaError(`Chapa already has refund ${input.key}`);
-    // A 4xx is a decision (or our mistake): retrying will not help. 5xx and odd answers might.
-    if (r.status >= 400 && r.status < 500 && r.status !== 408 && r.status !== 429) throw new ChapaRefused(message, code);
+    // A 4xx is a decision (or our mistake): retrying will not help. 5xx and odd answers might (429 is ChapaBusy, thrown by `call`).
+    if (r.status >= 400 && r.status < 500 && r.status !== 408) throw new ChapaRefused(message, code);
     throw new ChapaError(`Chapa refund failed: ${message}`);
   }
 
   /** Asks Chapa what happened to a refund (by Chapa's refund reference). */
   async verifyRefund(reference: string): Promise<ChapaRefund | null> {
+    this.holdWhileBusy();
     const r = await this.call('GET', `/v2/refunds/${encodeURIComponent(reference)}/verify`);
     if (r.status === 404) return null;
     if (!r.ok || !r.json?.data) throw new ChapaError(`Chapa refund verify failed with HTTP ${r.status}`);
@@ -256,6 +308,7 @@ export class ChapaClient {
    * an attempt went through.
    */
   async findRefunds(paymentReference: string, since: Date): Promise<ChapaRefund[]> {
+    this.holdWhileBusy();
     const found: ChapaRefund[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 5; page++) {
