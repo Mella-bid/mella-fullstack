@@ -24,8 +24,13 @@ export function AuctionShowcase({ a, withAbout = true }: { a: PublicAuction; wit
   return (
     <div className="space-y-6">
       <div className="overflow-hidden rounded-[1.25rem] border border-line bg-white">
-        <div className="relative aspect-[16/10] bg-paper-deep">
-          <LotImage src={images[active]} alt={images[active] ? ts('photoAlt', { title: a.title, n: active + 1, total: images.length }) : ''} className="size-full object-contain" iconClassName="size-10" />
+        <div className="relative isolate aspect-[4/3] overflow-hidden bg-paper-deep sm:aspect-[16/10]">
+          {/* A soft, blurred copy of the photo fills the frame, so the whole item shows without grey bars. */}
+          {images[active] && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={`bg-${images[active]}`} src={images[active]} alt="" aria-hidden className="absolute inset-0 -z-10 size-full scale-110 object-cover opacity-60 blur-2xl" />
+          )}
+          <LotImage src={images[active]} alt={images[active] ? ts('photoAlt', { title: a.title, n: active + 1, total: images.length }) : ''} className="size-full object-contain drop-shadow-sm" iconClassName="size-10" />
         </div>
         {images.length > 1 && (
           <ul className="flex gap-2 overflow-x-auto border-t border-line p-3" aria-label={ts('photos')}>

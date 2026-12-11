@@ -3,6 +3,7 @@
 import { ArrowRight, Bell, Check, Gavel, ShieldCheck, Ticket } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { localizePath } from '@/i18n/routing';
 import { Badge, Card, CardHeader, EmptyState, ErrorState, Skeleton, Avatar } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
 import { useDateFormat } from '@/hooks/use-date-format';
@@ -98,7 +99,7 @@ export function Overview() {
             <ul className="divide-y divide-line">
               {regs.data.slice(0, 4).map((r) => (
                 <li key={r.id}>
-                  <Link href={`/dashboard/auctions/${r.auction.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-paper sm:px-6">
+                  <Link href={localizePath(`/auctions/${r.auction.id}`, locale)} className="flex items-center gap-3 px-5 py-3.5 hover:bg-paper sm:px-6">
                     <span className="min-w-0 flex-1 truncate font-semibold">{r.auction.title}</span>
                     <StatusBadge status={registrationBadgeStatus(r)} />
                     <ArrowRight className="size-4 text-ink-muted" aria-hidden />

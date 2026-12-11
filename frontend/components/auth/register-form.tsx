@@ -25,7 +25,7 @@ const BAR = ['bg-coral-500', 'bg-coral-500', 'bg-marigold-500', 'bg-leaf-500', '
  * phone number" (a number Telegram signs, so it counts as verified), and links the new account to Telegram,
  * so the next visit is one tap.
  */
-export function RegisterForm() {
+export function RegisterForm({ next = '/dashboard' }: { next?: string }) {
   const t = useTranslations('auth.register');
   const ts = useTranslations('auth.strength');
   const locale = useLocale();
@@ -44,7 +44,7 @@ export function RegisterForm() {
   const phone = watch('phone');
   const phoneFromTelegram = !!shared && normalizePhone(phone ?? '') === shared.phone;
 
-  useEffect(() => { if (status === 'authenticated') router.replace('/dashboard'); }, [status, router]);
+  useEffect(() => { if (status === 'authenticated') router.replace(next); }, [status, router, next]);
 
   // Inside Telegram: start from the name Telegram knows (they can still change it).
   useEffect(() => {
@@ -76,7 +76,7 @@ export function RegisterForm() {
       await signUp({ ...values, preferredLanguage: locale }, tg ? { initData: tg.initData, contact: phoneFromTelegram ? shared!.signed : undefined } : undefined);
       haptic.success();
       if (tg) askToSendMessages();
-      router.replace('/dashboard');
+      router.replace(next);
     } catch (e) {
       haptic.error();
       if (!applyApiErrors(e, setError)) setFormError(errorMessage(e));

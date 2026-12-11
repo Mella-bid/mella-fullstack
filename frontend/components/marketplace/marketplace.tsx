@@ -37,6 +37,7 @@ export function Marketplace({ initial, initialQuery, categories, heading = 'brow
   const [error, setError] = useState<string | null>(null);
   const request = useRef(0); // only the newest request may update the list
   const first = useRef(true);
+  const [tools, setTools] = useState(initialQuery.q !== '' || initialQuery.sort !== DEFAULT_MARKET_QUERY.sort);
 
   const load = useCallback(async (q: MarketQuery, p: number) => {
     const n = ++request.current;
@@ -79,10 +80,10 @@ export function Marketplace({ initial, initialQuery, categories, heading = 'brow
 
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 bg-paper">
-      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:py-16">
+      <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-12 lg:py-16">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <h2 id={`${id}-title`} className="font-display text-[clamp(1.9rem,4vw,2.8rem)] font-extrabold leading-tight">{t(heading)}</h2>
+            <h2 id={`${id}-title`} className="font-display text-[clamp(1.5rem,4vw,2.8rem)] font-extrabold leading-tight">{t(heading)}</h2>
             <p className="mt-1 text-ink-soft" aria-live="polite">
               {busy ? t('updating') : total === 0 ? t('none') : t(filtered ? 'countMatch' : 'count', { count: total })}
             </p>
@@ -90,9 +91,44 @@ export function Marketplace({ initial, initialQuery, categories, heading = 'brow
           {filtered && <button type="button" onClick={reset} className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><X className="size-4" aria-hidden />{t('clearFilters')}</button>}
         </div>
 
-        {/* Controls */}
-        <div className="mt-6 space-y-4 rounded-[1.1rem] border border-line bg-white p-3 sm:p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        {/* Controls: one row of chips (status, then category). Search and sort open from the first chip on phones. */}
+        <div className="mt-5 space-y-3">
+          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0">
+            <button type="button" onClick={() => setTools((o) => !o)} aria-expanded={tools} aria-controls={`${id}-tools`}
+              className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors lg:hidden',
+                tools || query.q || query.sort !== DEFAULT_MARKET_QUERY.sort ? 'border-night bg-night text-white' : 'border-line-strong bg-white text-night')}>
+              <Search className="size-4" aria-hidden />{t(tools ? 'hideTools' : 'tools')}
+            </button>
+            <div role="radiogroup" aria-label={t('status')} className="flex shrink-0 gap-2">
+              {MARKET_PHASES.map((p) => {
+                const on = query.phase === p;
+                return (
+                  <button key={p} type="button" role="radio" aria-checked={on} onClick={() => set({ phase: p })}
+                    className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors',
+                      on ? 'border-night bg-night text-white' : 'border-line-strong bg-white text-ink-soft hover:text-night')}>
+                    {p === 'live' && <span className={cn('size-1.5 rounded-full bg-coral-500', on && 'animate-pulse-dot')} aria-hidden />}
+                    {t(`phases.${p}`)}
+                  </button>
+                );
+              })}
+            </div>
+            {categories.length > 0 && (
+              <div role="group" aria-label={t('filterByCategory')} className="flex shrink-0 gap-2 border-l border-line pl-2">
+                {categories.map((c) => {
+                  const on = query.category === c.id;
+                  return (
+                    <button key={c.id} type="button" aria-pressed={on} onClick={() => set({ category: on ? '' : c.id })}
+                      className={cn('shrink-0 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors',
+                        on ? 'border-blue-600 bg-blue-600 text-white' : 'border-line-strong bg-white text-ink-soft hover:border-blue-400 hover:text-blue-800')}>
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div id={`${id}-tools`} className={cn('flex-col gap-3 rounded-[1.1rem] border border-line bg-white p-3 lg:flex lg:flex-row lg:items-center lg:p-4', tools ? 'flex' : 'hidden')}>
             <form role="search" className="relative flex-1" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() }); }}>
               <label htmlFor={`${id}-search`} className="sr-only">{t('search')}</label>
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-ink-muted" aria-hidden />
@@ -114,40 +150,10 @@ export function Marketplace({ initial, initialQuery, categories, heading = 'brow
               </select>
             </div>
           </div>
-
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
-            <div role="radiogroup" aria-label={t('status')} className="no-scrollbar -mx-1 flex shrink-0 gap-1 overflow-x-auto px-1">
-              {MARKET_PHASES.map((p) => {
-                const on = query.phase === p;
-                return (
-                  <button key={p} type="button" role="radio" aria-checked={on} onClick={() => set({ phase: p })}
-                    className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors',
-                      on ? 'bg-night text-white' : 'text-ink-soft hover:bg-paper hover:text-night')}>
-                    {p === 'live' && <span className={cn('size-1.5 rounded-full', on ? 'bg-coral-500 animate-pulse-dot' : 'bg-coral-500')} aria-hidden />}
-                    {t(`phases.${p}`)}
-                  </button>
-                );
-              })}
-            </div>
-            {categories.length > 0 && (
-              <div role="group" aria-label={t('filterByCategory')} className="no-scrollbar -mx-1 flex min-w-0 gap-2 overflow-x-auto px-1">
-                {[{ id: '', name: t('allCategories') }, ...categories].map((c) => {
-                  const on = query.category === c.id;
-                  return (
-                    <button key={c.id || 'all'} type="button" aria-pressed={on} onClick={() => set({ category: c.id })}
-                      className={cn('shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors',
-                        on ? 'border-blue-600 bg-blue-600 text-white' : 'border-line-strong bg-white text-ink-soft hover:border-blue-400 hover:text-blue-800')}>
-                      {c.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* Results */}
-        <div className="mt-6">
+        <div className="mt-5">
           {error && items.length === 0 ? (
             <ErrorState message={error} onRetry={() => load(query, 1)} />
           ) : busy && items.length === 0 ? (
