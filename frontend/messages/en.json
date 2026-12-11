@@ -1,9 +1,9 @@
 {
   "meta": {
     "siteTitle": "Mella – Bid. Win. Enjoy.",
-    "siteDescription": "Mella is Ethiopia’s online auction house. Register for a lot, pay the entry fee with Telebirr, and bid once our team has verified your payment.",
+    "siteDescription": "Mella is an online auction site in Ethiopia. Find something you like, register and bid to win it.",
     "homeTitle": "Mella – Bid. Win. Enjoy. | Online auctions in Ethiopia",
-    "homeDescription": "Mella is Ethiopia’s online auction house. Browse real lots, register with a Telebirr payment that our team verifies by hand, and bid live to win.",
+    "homeDescription": "Online auctions in Ethiopia. Browse items, join an auction and bid to win.",
     "auctionsTitle": "Auctions",
     "auctionsDescription": "Browse Mella auctions: every lot shows its registration fee, goal, starting bid and dates.",
     "auctionTitle": "Auction",
@@ -70,7 +70,7 @@
     "account": "Account"
   },
   "footer": {
-    "blurb": "Ethiopia’s online auction house. Open bidding, Telebirr payments checked by people, and a fair finish for every lot.",
+    "blurb": "Ethiopia’s online auction house. Open bidding. Bid and win.",
     "explore": "Explore",
     "account": "Account",
     "legal": "Legal",
@@ -94,64 +94,64 @@
   "home": {
     "how": {
       "eyebrow": "How it works",
-      "title": "From browsing to winning in four steps",
+      "title": "Four steps to your next win",
       "steps": {
         "choose": {
-          "title": "Choose a lot",
-          "body": "Browse the auctions and open one you like. Each lot shows its photos, starting price, registration fee and dates before you commit."
+          "title": "Find an item",
+          "body": "Browse the auctions and pick something you like. Each item shows its photos, starting price, fee and dates."
         },
         "pay": {
-          "title": "Register & pay",
-          "body": "Register for the auction and pay its registration fee: online through Chapa, or by Telebirr with the transaction number from your SMS receipt. Some auctions are free to enter."
+          "title": "Register",
+          "body": "Register for the auction and pay the registration fee online. Some auctions are free to join."
         },
         "verify": {
           "title": "Get approved",
-          "body": "Online payments are confirmed in seconds. Telebirr transfers are checked by our team against Mella’s statement. Once your payment is verified you can bid; a few special lots also need a short eligibility review."
+          "body": "Once your payment is confirmed, you’re ready to bid. A few items also need a quick eligibility check."
         },
         "win": {
-          "title": "Bid & win",
-          "body": "When bidding opens, raise your bid as often as you like. The highest valid bid when the clock runs out wins, and you pay the winning amount from your dashboard to receive the item."
+          "title": "Bid and win",
+          "body": "When bidding opens, place your bids. The highest bid when time runs out wins."
         }
       },
-      "note": "<b>Two ways to pay.</b> Online payments through Chapa are confirmed automatically. Telebirr transfers are matched by a person, so they can take a little while. Either way, you get a notification as soon as your payment is verified."
+      "note": "<b>We keep you posted.</b> You get a notification when your payment is confirmed, when bidding opens and when you win."
     },
     "why": {
       "eyebrow": "Why Mella",
-      "title": "An auction house you can check",
-      "lead": "Mella is an online auction platform built for Ethiopia: open bidding, real verification by real people, and rules that are the same for everyone.",
+      "title": "Fair auctions, open to everyone",
+      "lead": "Mella makes online auctions simple. Everyone follows the same rules, and every bid is on record.",
       "reasons": {
         "transparent": {
-          "title": "Transparent bidding",
-          "body": "Every bid is recorded and can’t be edited. The bid history of each lot is public, with bidders’ names partly hidden."
+          "title": "Open bidding",
+          "body": "Every bid is saved and can’t be changed. Anyone can see an auction’s bid history, with bidder names hidden."
         },
         "secure": {
           "title": "Secure accounts",
-          "body": "Strongly protected passwords, sessions you can see and sign out from any device, and a confirmation step for sensitive changes."
+          "body": "Your account is well protected, and you can sign out of any device from your settings."
         },
         "fair": {
-          "title": "Fair participation",
-          "body": "Everyone pays the same entry fee and follows the same rules. Mella staff accounts can never register or bid."
+          "title": "The same rules for all",
+          "body": "Everyone in an auction pays the same fee. Mella staff can’t register or bid."
         },
         "convenient": {
-          "title": "Convenient access",
-          "body": "Browse, register and bid from your phone or computer, wherever you are. Pay with Telebirr, which you already use."
+          "title": "Bid from anywhere",
+          "body": "Browse, register, pay and bid from your phone or computer."
         },
         "clear": {
-          "title": "Clear payment checks",
-          "body": "Follow your payment from submitted to verified in your account. A person checks each transfer and tells you if anything is missing."
+          "title": "Track your payments",
+          "body": "See the status of every payment in your account. We’ll let you know if anything is missing."
         }
       }
     },
     "cta": {
       "title": "Raise your paddle.",
-      "lead": "Create a free account in a minute, then register for the lots you want. You only pay an entry fee for the auctions you join.",
+      "lead": "Create a free account and start bidding. You only pay to join the auctions you choose.",
       "create": "Create your account",
       "explore": "Explore auctions"
     }
   },
   "auctions": {
     "title": "Auctions",
-    "lead": "Every lot shows its entry fee, starting price and dates. Register, pay the fee with Telebirr, and bid once our team has verified your payment.",
+    "lead": "Every auction shows its fee, starting price and dates. Register, pay online and bid.",
     "phaseLabel": "Auction phase",
     "phases": {
       "upcoming": "Open for registration",
@@ -198,15 +198,16 @@
       "join": "Join this auction",
       "registrationClosed": "Registration closed",
       "step1": "Create a free Mella account (or sign in).",
-      "step2": "Pay the {fee} fee through Telebirr and submit the transaction number. That registers you.",
-      "step3Review": "Our team verifies the transfer and confirms your eligibility for this lot.",
-      "step3": "Once our finance team verifies the transfer, you can bid.",
+      "step2": "Pay the {fee} registration fee online.",
+      "step3Review": "Once your payment is confirmed, our team checks your eligibility for this item.",
+      "step3": "Once your payment is confirmed, you can bid.",
       "step4": "Bid when bidding opens. If the goal is missed, your fee is refunded.",
       "registerToBid": "Register to bid",
       "pinWarning": "Mella never asks for your Telebirr PIN. Only pay to the official number shown after you register.",
       "history": "Bidding history",
       "historyHint": "Bidders’ Telegram names are partly hidden.",
-      "notFoundBody": "It may have been removed, or the link may be incomplete. Browse the open auctions instead."
+      "notFoundBody": "It may have been removed, or the link may be incomplete. Browse the open auctions instead.",
+      "step2Free": "Register for this auction. It’s free to join."
     },
     "showcase": {
       "photoAlt": "{title}, photo {n} of {total}",
@@ -644,7 +645,7 @@
       "viewAll": "View all",
       "browseAuctions": "Browse auctions",
       "noAuctions": "No auctions yet",
-      "noAuctionsBody": "Register for a lot, pay its fee through Telebirr and bid once you are approved.",
+      "noAuctionsBody": "Find an auction you like, register and start bidding.",
       "recentActivity": "Recent activity",
       "nothingYet": "Nothing yet",
       "nothingYetBody": "Your sign-ins and account changes will appear here.",
@@ -762,7 +763,7 @@
       "showMine": "Show my auctions",
       "browse": "Browse auctions",
       "empty": "You have not joined an auction yet",
-      "emptyBody": "Pick a lot, pay its registration fee through Telebirr and bid once you are approved.",
+      "emptyBody": "Pick an auction, register and start bidding.",
       "nextPayment": "Payment: {status}",
       "nextPay": "Pay the registration fee",
       "nextLive": "Bidding is live",
@@ -772,9 +773,9 @@
     },
     "payments": {
       "title": "Payments",
-      "description": "Telebirr transfers you have submitted and where each one is in verification.",
+      "description": "Your payments and where each one stands.",
       "empty": "No payments yet",
-      "emptyBody": "When you pay a registration fee through Telebirr and submit the transaction number, it appears here.",
+      "emptyBody": "Payments you make will show up here.",
       "fromPhone": "{amount} from {phone}",
       "infoNeeded": "Information needed:",
       "reply": "Reply",
@@ -1051,10 +1052,10 @@
   "hero": {
     "liveNow": "Live now",
     "openForRegistration": "Open for registration",
-    "checked": "Every Telebirr payment checked by a person",
+    "checked": "Every payment confirmed before bidding",
     "eyebrow": "Ethiopia’s online auction house",
     "slogan": "Bid. Win. <em>Enjoy.</em>",
-    "lead": "Real items, open bidding and a clear finish. Register for a lot, pay the fee through Telebirr, and bid once our team has checked your payment.",
+    "lead": "Find something you like, register for the auction and bid to win it.",
     "browse": "Browse auctions",
     "create": "Create an account",
     "featured": "Featured auctions",

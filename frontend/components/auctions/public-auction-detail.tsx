@@ -51,7 +51,7 @@ export function PublicAuctionDetail({ id }: { id: string }) {
               <ol className="space-y-3 text-sm text-ink-soft">
                 {[
                   t('step1'),
-                  t('step2', { fee: etb(a.registrationFee) }),
+                  Number(a.registrationFee) > 0 ? t('step2', { fee: etb(a.registrationFee) }) : t('step2Free'),
                   t(a.requireEligibilityReview ? 'step3Review' : 'step3'),
                   t('step4'),
                 ].map((s, i) => (
