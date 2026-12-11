@@ -1,5 +1,6 @@
 'use client';
 
+import { LotImage } from '@/components/ui/lot-image';
 import { ArrowLeft, ImagePlus, Pause, Pencil, Play, Plus, Rocket, Square, Tags, Trash2, Trophy, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -48,8 +49,7 @@ export function AdminAuctionList() {
           columns={[
             { key: 'title', header: 'Auction', cell: (a) => (
               <div className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-paper-deep">{a.coverImageUrl && <img src={a.coverImageUrl} alt="" className="size-full object-cover" />}</span>
+                <span className="size-11 shrink-0 overflow-hidden rounded-lg bg-paper-deep"><LotImage src={a.coverImageUrl} loading="lazy" className="size-full object-cover" iconClassName="size-4" /></span>
                 <span className="min-w-0"><span className="block truncate font-bold">{a.title}</span><span className="text-xs text-ink-muted">{a.category?.name ?? 'Uncategorised'}</span></span>
               </div>) },
             { key: 'status', header: 'Status', cell: (a) => <StatusBadge status={a.status} /> },
@@ -214,8 +214,8 @@ export function AuctionForm({ auction, onSaved }: { auction?: AdminAuction; onSa
           <div className="space-y-2">
             {f.specifications.map((s, i) => (
               <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-2">
-                <input aria-label={`Specification ${i + 1} name`} value={s.label} onChange={(e) => setF((st) => ({ ...st, specifications: st.specifications.map((x, j) => j === i ? { ...x, label: e.target.value } : x) }))} placeholder="Brand" className="h-10 rounded-lg border border-line-strong px-3 text-sm" />
-                <input aria-label={`Specification ${i + 1} value`} value={s.value} onChange={(e) => setF((st) => ({ ...st, specifications: st.specifications.map((x, j) => j === i ? { ...x, value: e.target.value } : x) }))} placeholder="Value" className="h-10 rounded-lg border border-line-strong px-3 text-sm" />
+                <input aria-label={`Specification ${i + 1} name`} value={s.label} onChange={(e) => setF((st) => ({ ...st, specifications: st.specifications.map((x, j) => j === i ? { ...x, label: e.target.value } : x) }))} placeholder="Brand" className="h-10 rounded-lg border border-line-strong px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" />
+                <input aria-label={`Specification ${i + 1} value`} value={s.value} onChange={(e) => setF((st) => ({ ...st, specifications: st.specifications.map((x, j) => j === i ? { ...x, value: e.target.value } : x) }))} placeholder="Value" className="h-10 rounded-lg border border-line-strong px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" />
                 <button type="button" onClick={() => setF((st) => ({ ...st, specifications: st.specifications.filter((_, j) => j !== i) }))} className="grid size-10 place-items-center rounded-lg text-ink-muted hover:bg-coral-50 hover:text-coral-700" aria-label="Remove specification"><X className="size-4" aria-hidden /></button>
               </div>
             ))}

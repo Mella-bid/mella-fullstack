@@ -57,7 +57,7 @@ export function AdminOverview() {
         {d.payments && <Link href="/admin/payments?assigned=me" className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 hover:border-blue-300"><Receipt className="size-5 text-blue-600" aria-hidden /><span className="text-sm"><b className="tabular">{d.payments.assignedToMe}</b> payments assigned to you</span></Link>}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {d.customers && <StatTile label="Registered customers" value={d.customers.total} hint={`${d.customers.verified} verified · ${d.customers.newThisWeek} new this week`} icon={<Users className="size-4" aria-hidden />} href="/admin/customers" />}
         {d.registrations && <StatTile label="Pending registrations" value={d.registrations.pending} hint={`${d.registrations.awaitingEligibility} need eligibility review`} tone={d.registrations.awaitingEligibility ? 'alert' : 'neutral'} icon={<ShieldCheck className="size-4" aria-hidden />} href="/admin/registrations" />}
         {d.payments && <StatTile label="Telebirr verifications" value={d.payments.pending} hint={`${d.payments.flagged} flagged · ${d.payments.infoRequired} awaiting customer`} tone={d.payments.pending ? 'alert' : 'good'} icon={<Receipt className="size-4" aria-hidden />} href="/admin/payments" />}

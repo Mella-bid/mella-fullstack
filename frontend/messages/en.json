@@ -73,7 +73,7 @@
     "myDashboard": "My dashboard",
     "terms": "Terms and conditions",
     "privacy": "Privacy policy",
-    "rights": "© {year} Mella. All rights reserved.",
+    "rights": "© {year} {company}. All rights reserved.",
     "prices": "Prices are shown in Ethiopian birr (ETB).",
     "browse": "Browse auctions"
   },
@@ -195,7 +195,8 @@
       "registerToBid": "Register to bid",
       "pinWarning": "Mella never asks for your Telebirr PIN. Only pay to the official number shown after you register.",
       "history": "Bidding history",
-      "historyHint": "Bidders’ Telegram names are partly hidden."
+      "historyHint": "Bidders’ Telegram names are partly hidden.",
+      "notFoundBody": "It may have been removed, or the link may be incomplete. Browse the open auctions instead."
     },
     "showcase": {
       "photoAlt": "{title}, photo {n} of {total}",
@@ -398,97 +399,180 @@
   },
   "legal": {
     "lastUpdated": "Last updated {date}",
-    "draft": "<b>Early-access draft.</b> This text describes how Mella is intended to work while we prepare to launch auctions. It will be reviewed by legal counsel and finalised before the first auction opens.",
-    "privacy": {
-      "collect": {
-        "title": "What we collect",
-        "account": "<b>Account details:</b> your full name, email address, phone number and, if you choose to add it, your Telegram username.",
-        "picture": "<b>Profile picture:</b> only if you upload one. It is stored privately and is visible only to you.",
-        "security": "<b>Security records:</b> when you sign in or change account details, we record the time, your IP address and a short description of your browser or device. This powers your activity feed and your list of signed-in devices.",
-        "terms": "<b>Terms acceptance:</b> the time you accepted our terms."
-      },
-      "use": {
-        "title": "How we use it",
-        "account": "To create and protect your account and let you sign in.",
-        "activity": "To show you your own activity, sessions and notifications.",
-        "abuse": "To detect and prevent abuse, such as repeated failed sign-ins.",
-        "auctions": "To run auctions and verify payments once those features launch.",
-        "noSale": "We do not sell your personal data."
-      },
-      "protect": {
-        "title": "How we protect it",
-        "body": "Passwords are stored only as one-way hashes. Sign-in cookies are HTTP-only, so scripts on a page cannot read them. Refresh tokens are stored as hashes and replaced each time they are used. Access to the database is restricted to the Mella services that need it."
-      },
-      "cookies": {
-        "title": "Cookies",
-        "body": "Mella uses only the essential cookies needed to keep you signed in and to remember your language. We do not use advertising or analytics cookies.",
-        "at": "<b>mella_at:</b> a short-lived sign-in cookie.",
-        "rt": "<b>mella_rt:</b> a cookie used only to renew your sign-in.",
-        "auth": "<b>mella_auth:</b> a marker that tells the site whether to send you to the sign-in page.",
-        "locale": "<b>NEXT_LOCALE:</b> remembers the language you chose."
-      },
-      "retention": {
-        "title": "How long we keep it",
-        "body": "We keep your account details while your account exists. Sign-in sessions expire automatically. Activity records are kept so you can review your account’s history. Retention periods will be finalised before launch."
-      },
-      "choices": {
-        "title": "Your choices",
-        "body": "You can update your name, email, phone number, Telegram username and profile picture at any time in your account settings, and you can sign out any device. To ask for a copy of your data or to close your account, contact us."
-      },
-      "contact": {
-        "title": "Contact",
-        "body": "Privacy questions: <email></email>."
-      }
+    "contents": "On this page",
+    "translationNote": "If a translation of this page differs from the English version, the English version applies.",
+    "contact": {
+      "company": "Company",
+      "address": "Address",
+      "phone": "Phone",
+      "email": "Email"
     },
     "terms": {
-      "who": {
-        "title": "1. Who can use Mella",
-        "body": "You must be at least 18 years old and able to enter into a binding agreement. You are responsible for the accuracy of the details you give when you create an account."
-      },
-      "account": {
-        "title": "2. Your account",
-        "private": "Keep your password private. You are responsible for activity that happens through your account.",
-        "one": "Each person may hold one account. Your email address, phone number and Telegram username can each be linked to one account only.",
-        "change": "You can change your details in your account settings. Changing your email or phone number requires your current password.",
-        "close": "We may pause or close accounts that are used to break these terms, or that put other users or Mella at risk."
-      },
-      "auctions": {
-        "title": "3. Auctions and registration fees",
-        "body": "To take part in an auction you pay that auction’s fixed registration fee. Each auction states its starting bid, registration fee, minimum number of registrations and dates before you register.",
-        "cancel": "If an auction does not reach its minimum number of verified registrations, it is cancelled and every registration fee for that auction is refunded.",
-        "open": "If it reaches the minimum, bidding opens for registered participants. The highest valid bid wins, and the winner pays the winning bid.",
-        "rules": "Specific rules for each auction are shown on that auction’s page and form part of these terms for that auction."
-      },
-      "payments": {
-        "title": "4. Payments",
-        "body": "All prices are in Ethiopian birr (ETB). At launch, payments are confirmed manually by our team. A registration is confirmed only after your payment is verified. We will tell you in your Mella notifications when it is."
-      },
-      "use": {
-        "title": "5. Acceptable use",
-        "body": "Do not use Mella to commit fraud, interfere with other users’ bids, create accounts to evade a suspension, attempt to access other people’s accounts, or disrupt the service."
-      },
-      "availability": {
-        "title": "6. Availability",
-        "body": "Mella is in early access. Some features described on our website are still being built and are marked “Coming soon”. We work to keep the service available but cannot promise it will always be uninterrupted."
-      },
-      "liability": {
-        "title": "7. Liability",
-        "body": "To the extent allowed by law, Mella is not liable for indirect or consequential losses. Nothing in these terms limits rights you have under applicable consumer-protection law."
-      },
-      "changes": {
-        "title": "8. Changes",
-        "body": "We may update these terms as Mella grows. If a change is significant, we will notify you in the app before it takes effect."
-      },
-      "law": {
-        "title": "9. Governing law",
-        "body": "These terms are governed by the laws that apply in Ethiopia. This section will be confirmed by legal counsel before launch."
-      },
-      "contact": {
-        "title": "10. Contact",
-        "body": "Questions about these terms: <email></email>."
+      "intro": "These terms are an agreement between you and <company></company> (“Mella”, “we”, “us”), which runs the Mella online auction platform at mellabids.com and in the Mella Telegram Mini App. By creating an account, registering for an auction or placing a bid, you accept these terms. Please read them carefully.",
+      "sections": {
+        "who": {
+          "title": "Who can use Mella",
+          "p1": "You must be at least 18 years old and legally able to enter into a binding agreement. You are responsible for making sure the details you give us are true and up to date.",
+          "p2": "Mella staff accounts cannot register for auctions or place bids."
+        },
+        "account": {
+          "title": "Your account",
+          "li1": "Each person may hold one account. An email address, phone number or Telegram account can be linked to one Mella account only.",
+          "li2": "Keep your password and verification codes private. You are responsible for everything done through your account. Mella will never ask for your password, your Telebirr PIN or your card details.",
+          "li3": "Changing your email address, phone number or password requires your current password or a code sent to you.",
+          "li4": "We may suspend or close an account that breaks these terms, gives false information or puts other users or Mella at risk. Where we can, we will tell you why."
+        },
+        "auctions": {
+          "title": "How auctions work",
+          "p1": "Each auction page shows the item’s photos, description, condition and location, together with the starting bid, the minimum bid increment, the registration fee, the number of verified registrations needed for bidding to open (the registration goal), and the opening and closing times.",
+          "p2": "We describe every item as accurately as we can. If the auction page says the item can be inspected, you are encouraged to inspect it before you bid.",
+          "p3": "Bidding opens only when the registration goal is reached. If the goal is not reached by the closing time, the auction does not go ahead and every verified registration fee is refunded.",
+          "p4": "Specific conditions shown on an auction page, such as collection or delivery arrangements, form part of these terms for that auction."
+        },
+        "registration": {
+          "title": "Registration fees",
+          "li1": "To take part in an auction you pay that auction’s fixed registration fee. Some auctions are free to enter.",
+          "li2": "Your registration is confirmed only after your payment is verified. Some auctions also need an eligibility review by our team before you can bid.",
+          "li3": "You can withdraw a registration at any time before you submit a payment. After you have paid, the fee is refundable only in the cases listed under “Refunds”.",
+          "li4": "The registration fee is a charge for taking part. It is not a deposit and is not deducted from the price of an item you win."
+        },
+        "bidding": {
+          "title": "Bidding",
+          "li1": "Each bid must be at least the minimum shown in the auction room: the starting bid, or the current highest bid plus the minimum increment.",
+          "li2": "Bids are binding. Once placed, a bid cannot be withdrawn or changed.",
+          "li3": "The highest valid bid when the auction closes wins. Mella’s server clock decides the closing time, and all times are Addis Ababa time.",
+          "li4": "The bid history of each auction is public. Other bidders see your bidder number or a partly hidden name, or your Telegram username if you have linked Telegram.",
+          "li5": "We may cancel bids placed in breach of these terms, for example through fraud, bidding on your own item or a technical fault. The result is then based on the remaining valid bids."
+        },
+        "winning": {
+          "title": "Winning and paying for an item",
+          "li1": "If you win, we tell you in your Mella notifications and the winning amount appears in your dashboard with the payment steps.",
+          "li2": "You must pay the full winning amount using one of the methods offered, within the time shown in your dashboard.",
+          "li3": "The item is released to you only after your payment is verified, under the collection or delivery arrangements stated on the auction page. Please bring an ID that matches your account name when collecting an item.",
+          "li4": "If you do not pay in time, we may cancel the sale, offer the item to someone else and suspend your account. Your registration fee is not refunded in that case."
+        },
+        "payments": {
+          "title": "Payments",
+          "li1": "All prices are in Ethiopian birr (ETB).",
+          "li2": "<b>Telebirr transfers</b> are checked by our team. You send the amount to Mella’s Telebirr account and submit the transaction number from your receipt. A person matches it with our statement, so verification can take some time. Submitting a false or someone else’s transaction number may lead to account suspension.",
+          "li3": "<b>Online payments through Chapa</b> are confirmed automatically. Chapa may charge a transaction fee, which is shown to you before you pay.",
+          "li4": "We tell you in your Mella notifications when a payment is verified, rejected or needs more information."
+        },
+        "refunds": {
+          "title": "Refunds",
+          "p1": "Your verified registration fee is refunded in full when:",
+          "li1": "the auction is cancelled;",
+          "li2": "the registration goal is not reached, so bidding never opens;",
+          "li3": "your registration is not approved after an eligibility review;",
+          "li4": "your payment is verified only after bidding on that auction has already ended.",
+          "p2": "Telebirr payments are refunded to the Telebirr number they were sent from. Chapa payments are refunded through Chapa to the account or wallet you paid from; Chapa does not return its own transaction fee. Every refund is reviewed and approved by our team, and you can follow its progress under Refunds in your dashboard. Fees are not refundable in other cases."
+        },
+        "use": {
+          "title": "Acceptable use",
+          "p1": "You must not use Mella to:",
+          "li1": "commit fraud or submit false payment details;",
+          "li2": "bid on your own items, bid on behalf of a seller, or work with others to influence the price;",
+          "li3": "hold more than one account or create a new account while suspended;",
+          "li4": "use scripts or automated tools to place bids;",
+          "li5": "try to access other people’s accounts or interfere with the service."
+        },
+        "disputes": {
+          "title": "Problems and disputes",
+          "p1": "If something goes wrong during an auction, use “Report a bidding problem” in the auction room or contact us. Our support team will investigate and reply. Please include times and amounts where you can."
+        },
+        "availability": {
+          "title": "Availability",
+          "p1": "We work to keep Mella available at all times, but we cannot promise that the service will always be uninterrupted. If a technical fault affects an auction, we may pause it, extend it or cancel it. If we cancel it, registration fees are refunded as described under “Refunds”."
+        },
+        "liability": {
+          "title": "Liability",
+          "p1": "To the extent allowed by law, Mella is not liable for indirect or consequential losses, or for losses caused by events outside our reasonable control. Nothing in these terms limits any rights you have under applicable consumer-protection law."
+        },
+        "changes": {
+          "title": "Changes to these terms",
+          "p1": "We may update these terms from time to time. If a change is significant, we will tell you in the app before it takes effect. Changes do not affect auctions you have already registered for."
+        },
+        "law": {
+          "title": "Governing law",
+          "p1": "These terms are governed by the laws of the Federal Democratic Republic of Ethiopia. Any dispute that cannot be resolved with our support team will be handled by the competent courts in Addis Ababa."
+        },
+        "contact": {
+          "title": "Contact us",
+          "p1": "Questions about these terms are welcome:"
+        }
       }
     },
-    "translationNote": "If a translation of this page differs from the English version, the English version applies."
+    "privacy": {
+      "intro": "This policy explains what personal information <company></company> (“Mella”, “we”, “us”) collects when you use the Mella auction platform at mellabids.com or in the Mella Telegram Mini App, how we use it and the choices you have.",
+      "sections": {
+        "collect": {
+          "title": "What we collect",
+          "li1": "<b>Account details:</b> your full name, email address and phone number, and the time you accepted our terms.",
+          "li2": "<b>Telegram details:</b> if you sign in with Telegram or link it, your Telegram user ID, username and the name on your Telegram profile.",
+          "li3": "<b>Profile picture:</b> only if you upload one.",
+          "li4": "<b>Auction activity:</b> the auctions you register for, your bidder number, your bids and the results.",
+          "li5": "<b>Payment details:</b> for Telebirr, the transaction number, the phone number you paid from, the amount and the date; for Chapa, the payment reference, amount and payment method that Chapa reports. We never receive your Telebirr PIN or your full card number.",
+          "li6": "<b>Refund details:</b> the phone number or account a refund is sent to.",
+          "li7": "<b>Support messages:</b> what you tell us when you report a problem or contact us.",
+          "li8": "<b>Security records:</b> when you sign in or change account details, the time, your IP address and a short description of your browser or device."
+        },
+        "use": {
+          "title": "How we use it",
+          "li1": "To create and protect your account and let you sign in.",
+          "li2": "To run auctions: registrations, bidding, results and the bid history.",
+          "li3": "To verify payments and to process refunds.",
+          "li4": "To send you notifications in the app, verification codes by email and, if you linked Telegram, messages through the Mella Telegram bot.",
+          "li5": "To answer your questions and investigate reported problems.",
+          "li6": "To detect and prevent fraud and abuse, such as false payment details or repeated failed sign-ins.",
+          "li7": "To meet our legal, tax and accounting obligations.",
+          "p1": "We do not sell your personal information, and we do not use it for advertising."
+        },
+        "visible": {
+          "title": "What other people can see",
+          "p1": "Bid histories are public. Other users see the amount and time of each bid with your bidder number or a partly hidden name, or your Telegram username if you have linked Telegram. Your email address, phone number and profile picture are never shown to other users."
+        },
+        "share": {
+          "title": "Who we share it with",
+          "li1": "<b>Mella staff,</b> only as far as their role needs. Staff access to customer records is recorded in an audit log.",
+          "li2": "<b>Chapa,</b> when you choose to pay online, to process the payment and any refund.",
+          "li3": "<b>Service providers</b> that help us run Mella, such as hosting, file storage and email delivery. They may use the information only to provide their service to us.",
+          "li4": "<b>Telegram,</b> to deliver messages if you linked your Telegram account.",
+          "li5": "<b>Authorities,</b> when Ethiopian law requires it."
+        },
+        "protect": {
+          "title": "How we protect it",
+          "p1": "Passwords are stored only as one-way hashes. Sign-in cookies are HTTP-only, so scripts on a page cannot read them, and sign-in tokens are replaced each time they are used. Profile pictures and payment records are stored privately. Staff use separate, time-limited sessions and must confirm their password again for sensitive actions."
+        },
+        "cookies": {
+          "title": "Cookies",
+          "p1": "Mella uses only the essential cookies needed to keep you signed in and to remember your language. We do not use advertising or analytics cookies.",
+          "li1": "<b>mella_at:</b> a short-lived sign-in cookie.",
+          "li2": "<b>mella_rt:</b> a cookie used only to renew your sign-in.",
+          "li3": "<b>mella_auth:</b> a marker that tells the site whether you are signed in.",
+          "li4": "<b>NEXT_LOCALE:</b> remembers the language you chose."
+        },
+        "retention": {
+          "title": "How long we keep it",
+          "p1": "We keep your account details while your account is open. Sign-in sessions expire automatically. Bid, payment and refund records are kept for as long as the law requires us to keep business and accounting records, even after an account is closed. Other information is deleted or anonymised when we no longer need it."
+        },
+        "rights": {
+          "title": "Your choices and rights",
+          "p1": "You can update your name, email, phone number, Telegram link and profile picture at any time in your account settings, and sign out any device. You can also ask us for a copy of your information, ask us to correct it, or ask us to close your account and delete what we are not required to keep. Contact us using the details below and we will reply as soon as we can."
+        },
+        "children": {
+          "title": "Children",
+          "p1": "Mella is not for anyone under 18. If we learn that an account belongs to someone under 18, we will close it."
+        },
+        "changes": {
+          "title": "Changes to this policy",
+          "p1": "We may update this policy as Mella changes. If a change is significant, we will tell you in the app before it takes effect."
+        },
+        "contact": {
+          "title": "Contact us",
+          "p1": "Privacy questions and requests:"
+        }
+      }
+    }
   },
   "dash": {
     "meta": {
@@ -530,7 +614,7 @@
     "overview": {
       "welcome": "Welcome back, {name}",
       "welcomeNew": "Welcome to Mella, {name}",
-      "lastSignIn": "Your last sign-in before this was on {date}.",
+      "lastSignIn": "Previous sign-in: {date}.",
       "ready": "Your account is ready.",
       "browse": "Browse the open auctions or check on the ones you have joined.",
       "profileSummary": "Profile summary",
@@ -814,7 +898,7 @@
       "review": "Review bid",
       "confirmTitle": "Confirm your bid",
       "youAreBidding": "You are bidding",
-      "binding": "on “{title}”. Bids are binding and cannot be withdrawn. If you win, you pay this amount through Telebirr.",
+      "binding": "on “{title}”. Bids are binding and cannot be withdrawn. If you win, you pay this amount to Mella.",
       "place": "Place bid"
     },
     "dispute": {
@@ -943,7 +1027,8 @@
       "waiting": "Opens after",
       "needed": "{count, plural, one {# more registration} other {# more registrations}}",
       "soon": "Opens",
-      "anyMoment": "any moment"
+      "anyMoment": "any moment",
+      "closing": "Closing"
     },
     "pill": {
       "LIVE": "Live",

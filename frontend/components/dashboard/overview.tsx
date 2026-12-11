@@ -63,7 +63,7 @@ export function Overview() {
               </div>
             </div>
             <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
-              <div><dt className="text-ink-muted">{t('email')}</dt><dd className="mt-0.5 break-all font-semibold">{user.email}</dd></div>
+              <div><dt className="text-ink-muted">{t('email')}</dt><dd className="mt-0.5 break-words font-semibold [overflow-wrap:anywhere]">{user.email}</dd></div>
               <div><dt className="text-ink-muted">{t('phone')}</dt><dd className="mt-0.5 font-semibold tabular">{user.phone}</dd></div>
               <div><dt className="text-ink-muted">Telegram</dt><dd className="mt-0.5 font-semibold">{user.telegramLinked ? (user.telegramUsername ? `@${user.telegramUsername}` : t('linked')) : <span className="font-normal text-ink-muted">{t('notLinked')}</span>}</dd></div>
               <div><dt className="text-ink-muted">{t('passwordChanged')}</dt><dd className="mt-0.5 font-semibold">{fmt.date(user.passwordChangedAt)}</dd></div>

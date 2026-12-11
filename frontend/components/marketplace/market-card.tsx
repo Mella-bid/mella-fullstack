@@ -1,4 +1,5 @@
-import { Clock, Gavel, ImageOff } from 'lucide-react';
+import { Clock, Gavel } from 'lucide-react';
+import { LotImage } from '@/components/ui/lot-image';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { ClockLabel, ClockValue } from './clock';
@@ -34,10 +35,7 @@ export function MarketCard({ a, href = `/auctions/${a.id}`, priority }: { a: Pub
       )}
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-paper-deep">
-        {a.coverImageUrl
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={a.coverImageUrl} alt="" loading={priority ? 'eager' : 'lazy'} decoding="async" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
-          : <div className="grid size-full place-items-center text-ink-muted"><ImageOff className="size-8" aria-hidden /></div>}
+        <LotImage src={a.coverImageUrl} loading={priority ? 'eager' : 'lazy'} decoding="async" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
         <div className="absolute left-3 top-3"><StatusPill status={a.status} /></div>
         {clock && (
           <div className={cn('absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold tabular shadow-sm backdrop-blur', live ? 'bg-night/85 text-white' : 'bg-white/90 text-night')}>

@@ -57,9 +57,9 @@ export const TextareaField = forwardRef<HTMLTextAreaElement, TextareaProps>(func
 export function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
   const id = useId();
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 basis-[calc(50%-0.25rem)] items-center gap-2 sm:basis-auto">
       <label htmlFor={id} className="sr-only">{label}</label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 rounded-lg border border-line-strong bg-white px-3 pr-8 text-sm font-medium text-indigo-ink focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15">
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} title={label} className="h-9 w-full min-w-0 rounded-lg border border-line-strong bg-white px-3 pr-8 text-sm font-medium text-indigo-ink hover:border-blue-300 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15 sm:w-auto">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </div>
@@ -68,7 +68,7 @@ export function FilterSelect({ label, value, onChange, options }: { label: strin
 
 export function Tabs<T extends string>({ value, onChange, tabs, label }: { value: T; onChange: (v: T) => void; tabs: { value: T; label: string; count?: number }[]; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="-mx-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line px-4 sm:mx-0 sm:px-0 [scrollbar-width:thin]">
+    <div role="tablist" aria-label={label} className="-mx-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line px-4 no-scrollbar sm:mx-0 sm:px-0">
       {tabs.map((t) => (
         <button key={t.value} type="button" role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}
           className={cn('-mb-px flex shrink-0 items-center gap-2 border-b-[3px] px-4 py-2.5 text-[0.93rem] font-semibold transition-colors', value === t.value ? 'border-blue-600 text-blue-800' : 'border-transparent text-ink-soft hover:text-indigo-ink')}>

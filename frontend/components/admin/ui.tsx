@@ -50,7 +50,7 @@ export function Toolbar({ children }: { children: ReactNode }) {
 export function SearchBox({ placeholder, onSearch }: { placeholder: string; onSearch: (q: string) => void }) {
   const [q, setQ] = useState('');
   return (
-    <form role="search" className="relative min-w-[12rem] flex-1 sm:max-w-xs" onSubmit={(e) => { e.preventDefault(); onSearch(q.trim()); }}>
+    <form role="search" className="relative min-w-[12rem] basis-full sm:basis-auto sm:flex-1 sm:max-w-xs" onSubmit={(e) => { e.preventDefault(); onSearch(q.trim()); }}>
       <label className="sr-only" htmlFor="admin-search">{placeholder}</label>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />
       <input id="admin-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="h-9 w-full rounded-lg border border-line-strong bg-white pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" />
@@ -69,26 +69,51 @@ export function DataTable<T extends { id: string }>({ rows, columns, onRowClick,
   if (loading && !rows) return <div className="space-y-2 p-4"><Skeleton className="h-11" /><Skeleton className="h-11" /><Skeleton className="h-11" /></div>;
   if (error && !rows) return <ErrorState message={error} onRetry={onRetry} />;
   if (!rows?.length) return <>{empty}</>;
+  const open = (r: T) => { if (rowHref) router.push(rowHref(r)); else onRowClick?.(r); };
+  const clickable = !!(onRowClick || rowHref);
+  const [lead, ...rest] = columns;
   return (
-    <div className="overflow-x-auto">
+    <>
+    {/* Phones: one card per row, the first column as its heading and the rest as labelled facts. */}
+    <ul className="divide-y divide-line md:hidden">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <div role={clickable ? 'link' : undefined} tabIndex={clickable ? 0 : undefined} onClick={clickable ? () => open(r) : undefined}
+            onKeyDown={(e) => { if (clickable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r); } }}
+            className={cn('block px-4 py-3.5', clickable && 'cursor-pointer active:bg-blue-50/60')}>
+            <div className="min-w-0 text-sm">{lead.cell(r)}</div>
+            {rest.length > 0 && (
+              <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                {rest.filter((c) => c.header && !c.hideOnMobile).map((c) => (
+                  <div key={c.key} className="min-w-0">
+                    <dt className="text-[0.7rem] font-bold uppercase tracking-wide text-ink-muted">{c.header}</dt>
+                    <dd className="mt-0.5 min-w-0 break-words">{c.cell(r)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {rest.filter((c) => !c.header).map((c) => <div key={c.key} className="mt-2.5 flex flex-wrap gap-2">{c.cell(r)}</div>)}
+          </div>
+        </li>
+      ))}
+    </ul>
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full min-w-[36rem] text-left text-sm">
         <thead className="bg-paper text-xs font-bold uppercase tracking-wide text-ink-muted">
           <tr>{columns.map((c) => <th key={c.key} scope="col" className={cn('px-4 py-2.5 sm:px-5', c.hideOnMobile && 'hidden md:table-cell', c.className)}>{c.header}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {rows.map((r) => {
-            const clickable = !!(onRowClick || rowHref);
-            return (
-              <tr key={r.id} className={cn(clickable && 'cursor-pointer hover:bg-blue-50/50')} onClick={() => { if (rowHref) router.push(rowHref(r)); else onRowClick?.(r); }}
-                onKeyDown={(e) => { if (clickable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (rowHref) router.push(rowHref(r)); else onRowClick?.(r); } }}
-                tabIndex={clickable ? 0 : undefined}>
-                {columns.map((c) => <td key={c.key} className={cn('px-4 py-3 align-middle sm:px-5', c.hideOnMobile && 'hidden md:table-cell', c.className)}>{c.cell(r)}</td>)}
-              </tr>
-            );
-          })}
+          {rows.map((r) => (
+            <tr key={r.id} className={cn('transition-colors', clickable && 'cursor-pointer hover:bg-blue-50/50 focus-visible:bg-blue-50/50')} onClick={() => open(r)}
+              onKeyDown={(e) => { if (clickable && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r); } }}
+              tabIndex={clickable ? 0 : undefined}>
+              {columns.map((c) => <td key={c.key} className={cn('px-4 py-3 align-middle sm:px-5', c.hideOnMobile && 'hidden md:table-cell', c.className)}>{c.cell(r)}</td>)}
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

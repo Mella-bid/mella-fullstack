@@ -1,6 +1,7 @@
 'use client';
 
-import { CalendarClock, ImageOff, MapPin, Tag } from 'lucide-react';
+import { LotImage } from '@/components/ui/lot-image';
+import { CalendarClock, MapPin, Tag } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Card, CardHeader } from '@/components/ui/primitives';
@@ -12,7 +13,7 @@ import type { PublicAuction, PublicBid } from '@/types/admin';
 import { GoalBar, TimingLine } from './auction-card';
 
 /** Gallery + key facts shared by the public auction page and the customer's auction room. */
-export function AuctionShowcase({ a }: { a: PublicAuction }) {
+export function AuctionShowcase({ a, withAbout = true }: { a: PublicAuction; withAbout?: boolean }) {
   const t = useTranslations('auctions');
   const ts = useTranslations('auctions.showcase');
   const when = useDateFormat().dateTime;
@@ -24,10 +25,7 @@ export function AuctionShowcase({ a }: { a: PublicAuction }) {
     <div className="space-y-6">
       <div className="overflow-hidden rounded-[1.25rem] border border-line bg-white">
         <div className="relative aspect-[16/10] bg-paper-deep">
-          {images[active]
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={images[active]} alt={ts('photoAlt', { title: a.title, n: active + 1, total: images.length })} className="size-full object-contain" />
-            : <div className="grid size-full place-items-center text-ink-muted"><ImageOff className="size-10" aria-hidden /></div>}
+          <LotImage src={images[active]} alt={images[active] ? ts('photoAlt', { title: a.title, n: active + 1, total: images.length }) : ''} className="size-full object-contain" iconClassName="size-10" />
         </div>
         {images.length > 1 && (
           <ul className="flex gap-2 overflow-x-auto border-t border-line p-3" aria-label={ts('photos')}>
@@ -35,8 +33,7 @@ export function AuctionShowcase({ a }: { a: PublicAuction }) {
               <li key={src}>
                 <button type="button" onClick={() => setActive(i)} aria-label={ts('showPhoto', { n: i + 1 })} aria-pressed={i === active}
                   className={cn('block size-16 overflow-hidden rounded-lg border-2', i === active ? 'border-blue-600' : 'border-transparent opacity-75 hover:opacity-100')}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt="" className="size-full object-cover" />
+                  <LotImage src={src} loading="lazy" className="size-full object-cover" iconClassName="size-4" />
                 </button>
               </li>
             ))}
@@ -75,7 +72,16 @@ export function AuctionShowcase({ a }: { a: PublicAuction }) {
         </p>
       </div>
 
-      {a.description && (
+      {withAbout && <AuctionAbout a={a} />}
+    </div>
+  );
+}
+
+/** The seller's description and specification table. */
+export function AuctionAbout({ a }: { a: PublicAuction }) {
+  const ts = useTranslations('auctions.showcase');
+  if (!a.description) return null;
+  return (
         <Card>
           <CardHeader title={ts('about')} />
           <div className="space-y-5 p-5 sm:p-6">
@@ -91,8 +97,6 @@ export function AuctionShowcase({ a }: { a: PublicAuction }) {
             )}
           </div>
         </Card>
-      )}
-    </div>
   );
 }
 

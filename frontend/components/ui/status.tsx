@@ -29,7 +29,7 @@ export function useEnumLabel() {
 export function StatusBadge({ status, context, className }: { status: string; context?: StatusContext; className?: string }) {
   const label = useStatusLabel();
   const s = statusInfo(status, context);
-  return <Badge tone={s.tone} className={className}><span className="size-1.5 rounded-full bg-current" aria-hidden />{label(status, context)}</Badge>;
+  return <Badge tone={s.tone} className={className}><span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden />{label(status, context)}</Badge>;
 }
 
 /** Numeric tile for dashboards. */
@@ -37,14 +37,14 @@ export function StatTile({ label, value, hint, tone = 'neutral', href, icon }: {
   const body = (
     <>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-semibold text-ink-soft">{label}</p>
-        {icon && <span className={cn('grid size-8 place-items-center rounded-lg', tone === 'alert' ? 'bg-coral-50 text-coral-700' : tone === 'good' ? 'bg-leaf-50 text-leaf-700' : 'bg-blue-50 text-blue-600')}>{icon}</span>}
+        <p className="text-[0.82rem] font-semibold leading-snug text-ink-soft sm:text-sm">{label}</p>
+        {icon && <span className={cn('hidden size-8 shrink-0 place-items-center rounded-lg sm:grid', tone === 'alert' ? 'bg-coral-50 text-coral-700' : tone === 'good' ? 'bg-leaf-50 text-leaf-700' : 'bg-blue-50 text-blue-600')}>{icon}</span>}
       </div>
-      <p className="display-wide mt-2 font-display text-3xl font-extrabold tabular leading-none">{value}</p>
+      <p className="display-wide mt-2 font-display text-2xl font-extrabold tabular leading-none sm:text-3xl">{value}</p>
       {hint && <p className="mt-2 text-xs text-ink-muted">{hint}</p>}
     </>
   );
-  const cls = 'block rounded-[1.1rem] border border-line bg-white p-5 transition-colors';
+  const cls = 'block min-w-0 rounded-[1.1rem] border border-line bg-white p-4 transition-colors sm:p-5';
   return href ? <a href={href} className={cn(cls, 'hover:border-blue-300 hover:bg-blue-50/40')}>{body}</a> : <div className={cls}>{body}</div>;
 }
 

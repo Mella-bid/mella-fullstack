@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, SearchX, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import NextLink from 'next/link';
 import { ShareAuctionButton } from '@/components/telegram/share-auction-button';
@@ -11,7 +11,7 @@ import { usePolling } from '@/hooks/use-polling';
 import { Link } from '@/i18n/navigation';
 import { etb } from '@/lib/format';
 import { auctionsService } from '@/services/auctions';
-import { AuctionShowcase, BidHistory } from './auction-showcase';
+import { AuctionAbout, AuctionShowcase, BidHistory } from './auction-showcase';
 
 export function PublicAuctionDetail({ id }: { id: string }) {
   const t = useTranslations('auctions.detail');
@@ -21,6 +21,16 @@ export function PublicAuctionDetail({ id }: { id: string }) {
   usePolling(() => { void auction.reload(); void bids.reload(); }, live ? 8000 : null);
 
   if (auction.loading && !auction.data) return <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8"><Skeleton className="h-[28rem]" /></div>;
+  if (auction.notFound) {
+    return (
+      <div className="mx-auto max-w-xl px-5 py-20 text-center sm:px-8">
+        <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-blue-50 text-blue-600"><SearchX className="size-8" aria-hidden /></div>
+        <h1 className="display-wide mt-5 text-2xl font-extrabold sm:text-3xl">{t('notFound')}</h1>
+        <p className="mt-2 text-ink-soft">{t('notFoundBody')}</p>
+        <Link href="/auctions" className={buttonStyles('primary', 'md', 'mt-6')}><ArrowLeft className="size-4" aria-hidden />{t('back')}</Link>
+      </div>
+    );
+  }
   if (auction.error || !auction.data) return <div className="mx-auto max-w-3xl px-5 py-16 sm:px-8"><ErrorState message={auction.error ?? t('notFound')} onRetry={auction.reload} /></div>;
   const a = auction.data;
   // A lot past its closing time takes no more registrations, even if it never opened (missed goal).
@@ -32,9 +42,9 @@ export function PublicAuctionDetail({ id }: { id: string }) {
         <Link href="/auctions" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />{t('back')}</Link>
         <ShareAuctionButton id={a.id} title={a.title} />
       </div>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <AuctionShowcase a={a} />
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+      <div className="grid gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 lg:col-start-1"><AuctionShowcase a={a} withAbout={false} /></div>
+        <aside className="space-y-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
           <Card>
             <CardHeader title={t(open ? 'join' : 'registrationClosed')} />
             <div className="space-y-4 p-5 sm:p-6">
@@ -58,6 +68,7 @@ export function PublicAuctionDetail({ id }: { id: string }) {
             {bids.data ? <BidHistory bids={bids.data} /> : <div className="p-5"><Skeleton className="h-24" /></div>}
           </Card>
         </aside>
+        <div className="min-w-0 lg:col-start-1"><AuctionAbout a={a} /></div>
       </div>
     </div>
   );

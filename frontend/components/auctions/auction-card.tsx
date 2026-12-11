@@ -1,6 +1,7 @@
 'use client';
 
-import { Gavel, ImageOff, Users } from 'lucide-react';
+import { LotImage } from '@/components/ui/lot-image';
+import { Gavel, Users } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/ui/status';
@@ -62,11 +63,8 @@ export function AuctionCard({ a, href }: { a: PublicAuction; href: string }) {
   const t = useTranslations('auctions');
   return (
     <Link href={href} className="group flex flex-col overflow-hidden rounded-[1.1rem] border border-line bg-white transition-[box-shadow,border-color] hover:border-blue-300 hover:shadow-[var(--shadow-pop)]">
-      <div className="relative aspect-[4/3] bg-paper-deep">
-        {a.coverImageUrl
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={a.coverImageUrl} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" loading="lazy" />
-          : <div className="grid size-full place-items-center text-ink-muted"><ImageOff className="size-8" aria-hidden /></div>}
+      <div className="relative aspect-[4/3] overflow-hidden bg-paper-deep">
+        <LotImage src={a.coverImageUrl} loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
         <div className="absolute left-3 top-3"><StatusBadge status={auctionBadgeStatus(a)} className="bg-white/95 shadow-sm" /></div>
       </div>
       <div className="flex flex-1 flex-col p-5">
