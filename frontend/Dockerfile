@@ -6,7 +6,7 @@ RUN npm ci
 COPY . .
 # Baked into the /api/v1 rewrite at build time (see next.config.ts).
 ARG BACKEND_INTERNAL_URL=http://backend:4000
-ARG NEXT_PUBLIC_SUPPORT_EMAIL=support@mella.example
+ARG NEXT_PUBLIC_SUPPORT_EMAIL=support@mellabids.com
 ENV BACKEND_INTERNAL_URL=$BACKEND_INTERNAL_URL \
     NEXT_PUBLIC_SUPPORT_EMAIL=$NEXT_PUBLIC_SUPPORT_EMAIL \
     NEXT_TELEMETRY_DISABLED=1

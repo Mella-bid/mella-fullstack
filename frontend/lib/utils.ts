@@ -44,4 +44,6 @@ export function safeNext(next: string | null | undefined, fallback = '/dashboard
   return path.startsWith('/auctions') ? next : fallback;
 }
 
-export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? 'support@mella.example';
+export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? 'support@mellabids.com';
+/** False until a real support address is configured (NEXT_PUBLIC_SUPPORT_EMAIL): placeholders are never advertised. */
+export const HAS_SUPPORT_EMAIL = !/\.example$|\.test$|\.invalid$/i.test(SUPPORT_EMAIL);

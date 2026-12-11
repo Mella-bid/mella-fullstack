@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: '#0c0f2e', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#0c0f2e', colorScheme: 'light', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 /**
  * One root layout for the whole app. The language comes from the URL on public pages and from the saved

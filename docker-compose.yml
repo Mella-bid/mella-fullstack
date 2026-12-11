@@ -63,7 +63,7 @@ services:
       context: ./frontend
       args:
         BACKEND_INTERNAL_URL: http://backend:4000
-        NEXT_PUBLIC_SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@mella.example}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@mellabids.com}
     restart: unless-stopped
     depends_on:
       backend:

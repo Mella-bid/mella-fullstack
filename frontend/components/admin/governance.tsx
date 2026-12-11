@@ -208,7 +208,7 @@ function StaffDepartmentsDialog({ data, onClose, onSaved }: { data: StaffDetailD
                   <span><b>{d.name}</b><span className="block text-xs text-ink-muted">{d.permissions.length} permission{d.permissions.length === 1 ? '' : 's'}{!d.isActive && ' · inactive'}</span></span>
                 </label>
                 {chosen[d.id] && (
-                  <select aria-label={`Position in ${d.name}`} value={chosen[d.id]} onChange={(e) => setChosen((c) => ({ ...c, [d.id]: e.target.value as 'HEAD' | 'MEMBER' }))} className="h-8 rounded-lg border border-line-strong px-2 text-sm">
+                  <select aria-label={`Position in ${d.name}`} value={chosen[d.id]} onChange={(e) => setChosen((c) => ({ ...c, [d.id]: e.target.value as 'HEAD' | 'MEMBER' }))} className="h-8 rounded-lg border border-line-strong px-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15">
                     <option value="MEMBER">Member</option><option value="HEAD">Head</option>
                   </select>
                 )}
@@ -447,7 +447,7 @@ export function DepartmentDetail({ id }: { id: string }) {
                   <Link href={`/admin/staff/${m.user.id}`} className="min-w-0"><b className="hover:underline">{m.user.fullName}</b>{self && <span className="text-xs text-ink-muted"> (you)</span>}<span className="block text-xs text-ink-muted">{m.user.email}</span></Link>
                   <div className="flex items-center gap-2">
                     {manager && !self ? (
-                      <select aria-label={`Position of ${m.user.fullName}`} value={m.position} onChange={(e) => run(m.id, () => adminService.updateMember(id, m.user.id, e.target.value as 'HEAD' | 'MEMBER'), 'Position updated.', reload)} className="h-8 rounded-lg border border-line-strong px-2 text-sm">
+                      <select aria-label={`Position of ${m.user.fullName}`} value={m.position} onChange={(e) => run(m.id, () => adminService.updateMember(id, m.user.id, e.target.value as 'HEAD' | 'MEMBER'), 'Position updated.', reload)} className="h-8 rounded-lg border border-line-strong px-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15">
                         <option value="MEMBER">Member</option><option value="HEAD">Head</option>
                       </select>
                     ) : <Badge tone={m.position === 'HEAD' ? 'blue' : 'neutral'}>{humanize(m.position)}</Badge>}

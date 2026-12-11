@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowRight, Gavel, ImageOff, Receipt, RotateCcw } from 'lucide-react';
+import { LotImage } from '@/components/ui/lot-image';
+import { ArrowRight, Gavel, Receipt, RotateCcw } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -57,11 +58,10 @@ export function MyAuctions() {
                     <li key={r.id}>
                       <Link href={`/dashboard/auctions/${r.auction.id}`} className="flex items-center gap-4 px-5 py-4 hover:bg-paper sm:px-6">
                         <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-paper-deep text-ink-muted">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          {r.auction.coverImageUrl ? <img src={r.auction.coverImageUrl} alt="" className="size-full object-cover" /> : <ImageOff className="size-5" aria-hidden />}
+                          <LotImage src={r.auction.coverImageUrl} loading="lazy" className="size-full object-cover" iconClassName="size-5" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold">{r.auction.title}</span>
+                          <span className="line-clamp-2 font-bold leading-snug">{r.auction.title}</span>
                           <span className="mt-1 flex flex-wrap items-center gap-2"><StatusBadge status={r.status} /><StatusBadge status={r.auction.status} /></span>
                           <span className="mt-1 block text-sm text-ink-soft">{next}</span>
                         </span>

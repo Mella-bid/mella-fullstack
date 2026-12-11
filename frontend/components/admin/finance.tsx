@@ -123,7 +123,7 @@ function ReferenceCheck() {
     <SectionCard title="Look up a reference" description="Check whether a Telebirr number has been used before.">
       <form className="flex gap-2 p-5" onSubmit={async (e) => { e.preventDefault(); if (ref.trim().length >= 4) setResult(await adminService.checkReference(ref.trim()).catch(() => null)); }}>
         <label htmlFor="ref-check" className="sr-only">Reference</label>
-        <input id="ref-check" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="CHK…" className="h-10 flex-1 rounded-lg border border-line-strong px-3 font-mono text-sm uppercase" />
+        <input id="ref-check" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="CHK…" className="h-10 flex-1 rounded-lg border border-line-strong px-3 font-mono text-sm uppercase focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" />
         <Button type="submit" variant="secondary" leadingIcon={<Search className="size-4" aria-hidden />}>Check</Button>
       </form>
       {result && (

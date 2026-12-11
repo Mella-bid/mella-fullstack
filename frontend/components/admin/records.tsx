@@ -151,7 +151,7 @@ export function SettingsView() {
                 {f.steps.map((s, i) => (
                   <li key={i} className="flex gap-2">
                     <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-paper-deep text-sm font-bold">{i + 1}</span>
-                    <input aria-label={`Step ${i + 1}`} value={s} onChange={(e) => setF({ ...f, steps: f.steps.map((x, j) => (j === i ? e.target.value : x)) })} className="h-10 flex-1 rounded-lg border border-line-strong px-3 text-sm" />
+                    <input aria-label={`Step ${i + 1}`} value={s} onChange={(e) => setF({ ...f, steps: f.steps.map((x, j) => (j === i ? e.target.value : x)) })} className="h-10 flex-1 rounded-lg border border-line-strong px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/15" />
                     <button type="button" onClick={() => setF({ ...f, steps: f.steps.filter((_, j) => j !== i) })} className="grid size-10 place-items-center rounded-lg text-ink-muted hover:bg-coral-50 hover:text-coral-700" aria-label={`Remove step ${i + 1}`}><Trash2 className="size-4" aria-hidden /></button>
                   </li>
                 ))}

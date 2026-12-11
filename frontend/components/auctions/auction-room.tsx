@@ -1,5 +1,7 @@
 'use client';
 
+import { ClockLabel, ClockValue } from '@/components/marketplace/clock';
+import { countdownOf } from '@/lib/marketplace';
 import { AlertTriangle, ArrowLeft, Check, Clock, Crown, Flag, Gavel, Hourglass, Trophy } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -23,7 +25,7 @@ import { cn } from '@/lib/utils';
 import { auctionsService, paymentsService } from '@/services/auctions';
 import { ShareAuctionButton } from '@/components/telegram/share-auction-button';
 import { isLivePayment, type Payment, type PublicAuction, type Standing } from '@/types/admin';
-import { AuctionShowcase, BidHistory } from './auction-showcase';
+import { AuctionAbout, AuctionShowcase, BidHistory } from './auction-showcase';
 import { PayOptions } from './payment-form';
 import { ChapaPending } from './chapa-pending';
 
@@ -77,6 +79,7 @@ function PaymentStatusNote({ p }: { p: Payment }) {
 function BidPanel({ a, standing, onBid }: { a: PublicAuction; standing: Standing; onBid: () => void }) {
   const t = useTranslations('room.bid');
   const tc = useTranslations('dash.common');
+  const ta = useTranslations('auctions');
   const toast = useToast();
   const min = a.currentBidAmount ? Number(a.currentBidAmount) + Number(a.minIncrement) : Number(a.startingBid);
   const [amount, setAmount] = useState('');
@@ -106,8 +109,22 @@ function BidPanel({ a, standing, onBid }: { a: PublicAuction; standing: Standing
     } catch (e) { haptic.error(); setErr(errorMessage(e)); setConfirm(null); onBid(); } finally { setBusy(false); }
   }
 
+  const clock = countdownOf(a);
   return (
     <div className="space-y-4">
+      {/* The two numbers a bidder watches, next to where they bid (the photos sit above this on phones). */}
+      <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-paper">
+        <div className="px-4 py-3">
+          <dt className="text-xs font-semibold text-ink-muted">{ta(a.currentBidAmount ? 'currentBid' : 'startingBid')}</dt>
+          <dd className="mt-0.5 whitespace-nowrap font-display text-lg font-extrabold tabular text-coral-700 sm:text-xl">{etb(a.currentBidAmount ?? a.startingBid)}</dd>
+        </div>
+        {clock && (
+          <div className="border-l border-line px-4 py-3">
+            <dt className="text-xs font-semibold text-ink-muted"><ClockLabel clock={clock} /></dt>
+            <dd className="mt-0.5 whitespace-nowrap font-display text-lg font-extrabold tabular sm:text-xl"><ClockValue clock={clock} /></dd>
+          </div>
+        )}
+      </dl>
       {standing.isLeading
         ? <p className="flex items-center gap-2 rounded-xl bg-leaf-50 px-4 py-3 text-sm font-bold text-leaf-700"><Crown className="size-4" aria-hidden />{t('leading', { amount: etb(standing.myHighestBid) })}</p>
         : standing.myHighestBid
@@ -117,7 +134,7 @@ function BidPanel({ a, standing, onBid }: { a: PublicAuction; standing: Standing
       <Field label={t('yourBid')} type="number" inputMode="decimal" min={min} step="0.01" value={amount} placeholder={String(min)} onChange={(e) => setAmount(e.target.value)} hint={t('hint', { min: etb(min), inc: etb(inc) })} disabled={standing.isLeading} />
       <div className="flex flex-wrap gap-2">
         {[min, min + inc, min + inc * 4].map((v) => (
-          <button key={v} type="button" disabled={standing.isLeading} onClick={() => setAmount(String(v))} className="rounded-lg border border-line-strong bg-white px-3 py-1.5 text-sm font-semibold tabular hover:border-blue-300 hover:bg-blue-50 disabled:opacity-50">{etb(v)}</button>
+          <button key={v} type="button" disabled={standing.isLeading} onClick={() => setAmount(String(v))} className="h-10 rounded-lg border border-line-strong bg-white px-3.5 text-sm font-semibold tabular transition-colors hover:border-blue-300 hover:bg-blue-50 disabled:opacity-50">{etb(v)}</button>
         ))}
       </div>
       <Button size="lg" className="w-full" onClick={review} disabled={standing.isLeading} leadingIcon={<Gavel className="size-4" aria-hidden />}>{t('review')}</Button>
@@ -287,9 +304,10 @@ export function AuctionRoom({ id }: { id: string }) {
         <Link href="/dashboard/auctions" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="size-4" aria-hidden />{t('back')}</Link>
         <ShareAuctionButton id={a.id} title={a.title} />
       </div>
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <AuctionShowcase a={a} />
-        <aside className="space-y-6 xl:sticky xl:top-6 xl:self-start">
+      {/* Phones: photos and price, then the bidding panel, then the description. Wide screens: panel alongside. */}
+      <div className="grid gap-6 sm:gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="min-w-0 xl:col-start-1"><AuctionShowcase a={a} withAbout={false} /></div>
+        <aside className="space-y-6 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-start">
           <Card>
             <CardHeader title={t('participation')} description={reg && reg.status !== 'WITHDRAWN' ? user?.telegramUsername ? t('youAreNamed', { username: user.telegramUsername }) : t('youAre', { number: reg.bidderNumber }) : undefined} />
             <div className="space-y-5 p-5 sm:p-6">
@@ -305,6 +323,7 @@ export function AuctionRoom({ id }: { id: string }) {
             <button type="button" onClick={() => setDispute(true)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-coral-700"><Flag className="size-4" aria-hidden />{t('report')}</button>
           )}
         </aside>
+        <div className="min-w-0 xl:col-start-1"><AuctionAbout a={a} /></div>
       </div>
       <DisputeDialog auctionId={id} open={dispute} onClose={() => setDispute(false)} />
     </div>

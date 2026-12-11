@@ -1,5 +1,6 @@
 'use client';
 
+import { LotImage } from '@/components/ui/lot-image';
 import { ArrowDown, ArrowRight, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
@@ -131,8 +132,7 @@ export function HeroBanner({ lots, liveTotal, openTotal }: { lots: PublicAuction
           </div>
 
           <Link href={`/auctions/${a.id}`} tabIndex={-1} aria-hidden className="order-1 block overflow-hidden rounded-[1.4rem] border border-white/10 bg-night-soft shadow-[0_40px_80px_-30px_rgb(0_0_0/0.7)] lg:order-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={a.coverImageUrl!} alt="" fetchPriority={index === 0 ? 'high' : 'auto'} decoding="async" className="aspect-[4/3] w-full object-cover" />
+            <span className="block aspect-[16/10] sm:aspect-[4/3]"><LotImage src={a.coverImageUrl} fetchPriority={index === 0 ? 'high' : 'auto'} decoding="async" className="size-full object-cover" fallbackClassName="bg-night-soft bg-none text-white/30" iconClassName="size-12" /></span>
           </Link>
         </div>
 
