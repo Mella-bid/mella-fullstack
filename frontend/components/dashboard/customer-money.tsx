@@ -2,8 +2,9 @@
 
 import { LotImage } from '@/components/ui/lot-image';
 import { ArrowRight, Gavel, Receipt, RotateCcw } from 'lucide-react';
-import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+import { localizePath } from '@/i18n/routing';
 import { useState } from 'react';
 import { AuctionCatalogue } from '@/components/auctions/public-auctions';
 import { PageHeader } from '@/components/dashboard/page-header';
@@ -32,13 +33,14 @@ function fieldErrors(e: unknown) {
 
 export function MyAuctions() {
   const t = useTranslations('dash.auctions');
+  const locale = useLocale();
   const statusLabel = useStatusLabel();
   const { data, error, loading, reload } = useFetch(() => auctionsService.myRegistrations());
   const [browse, setBrowse] = useState(false);
   return (
     <>
       <PageHeader title={t('title')} description={t('description')} action={<Button variant={browse ? 'secondary' : 'primary'} onClick={() => setBrowse((b) => !b)}>{browse ? t('showMine') : t('browse')}</Button>} />
-      {browse ? <AuctionCatalogue basePath="/dashboard/auctions" /> : (
+      {browse ? <AuctionCatalogue /> : (
         <Card>
           {loading && !data ? <div className="space-y-3 p-5"><Skeleton className="h-20" /><Skeleton className="h-20" /></div>
             : error && !data ? <ErrorState message={error} onRetry={reload} />
@@ -56,7 +58,7 @@ export function MyAuctions() {
                     : r.status === 'APPROVED' ? (r.auction.status === 'LIVE' ? t('nextLive') : r.outcome === 'WON' ? t('nextWon') : r.outcome === 'LOST' || ['CLOSED', 'COMPLETED', 'CANCELLED'].includes(r.auction.status) ? t('nextEnded') : t('nextReady')) : statusLabel(r.status);
                   return (
                     <li key={r.id}>
-                      <Link href={`/dashboard/auctions/${r.auction.id}`} className="flex items-center gap-4 px-5 py-4 hover:bg-paper sm:px-6">
+                      <Link href={localizePath(`/auctions/${r.auction.id}`, locale)} className="flex items-center gap-4 px-5 py-4 hover:bg-paper sm:px-6">
                         <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-paper-deep text-ink-muted">
                           <LotImage src={r.auction.coverImageUrl} loading="lazy" className="size-full object-cover" iconClassName="size-5" />
                         </span>

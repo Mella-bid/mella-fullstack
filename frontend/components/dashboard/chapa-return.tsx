@@ -1,7 +1,8 @@
 'use client';
 
 import { CheckCircle2, Hourglass, Loader2, XCircle } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { localizePath } from '@/i18n/routing';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -37,6 +38,7 @@ const INTERVAL_MS = 3000;
  */
 export function ChapaReturn() {
   const t = useTranslations('dash.chapaReturn');
+  const locale = useLocale();
   const failureText = useChapaFailureText();
   const params = useSearchParams();
   const txRef = params.get('tx_ref') ?? params.get('trx_ref') ?? '';
@@ -63,7 +65,7 @@ export function ChapaReturn() {
 
   useEffect(() => { if (valid) void check(); }, [valid, check]);
 
-  const auctionHref = result?.auction ? `/dashboard/auctions/${result.auction.id}` : '/dashboard/auctions';
+  const auctionHref = result?.auction ? localizePath(`/auctions/${result.auction.id}`, locale) : '/dashboard/auctions';
   const status = result?.status;
   let body: React.ReactNode;
   if (!valid) {

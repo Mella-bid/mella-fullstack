@@ -69,6 +69,16 @@
     "accountMenu": "Account menu",
     "account": "Account"
   },
+  "tabs": {
+    "label": "Main menu",
+    "home": "Home",
+    "auctions": "Auctions",
+    "myBids": "My bids",
+    "alerts": "Alerts",
+    "account": "Account",
+    "signIn": "Sign in",
+    "alertsUnread": "Alerts, {count} unread"
+  },
   "footer": {
     "blurb": "Ethiopia’s online auction house. Open bidding. Bid and win.",
     "explore": "Explore",
@@ -851,6 +861,12 @@
         "UNAVAILABLE": "Online payment could not be started.",
         "FAILED": "The payment was declined."
       }
+    },
+    "account": {
+      "title": "Account",
+      "lead": "Everything about your account in one place.",
+      "language": "Language",
+      "site": "Back to the auctions"
     }
   },
   "room": {
@@ -954,7 +970,26 @@
       "pending": "You started an online payment that is not confirmed yet. If you paid, it will show here shortly.",
       "stillWaiting": "Not confirmed yet.",
       "checkNow": "Check now"
-    }
+    },
+    "cancel": "Cancel",
+    "guest": {
+      "intro": "Sign in or create a free account to take part. Then pay the {fee} entry fee online and you’re ready to bid.",
+      "introFree": "Sign in or create a free account to take part. It’s free to join.",
+      "signIn": "Sign in to bid",
+      "create": "Create a free account"
+    },
+    "bar": {
+      "signIn": "Sign in to bid",
+      "joinFee": "Join · {fee}",
+      "joinFree": "Join free",
+      "bid": "Bid {amount}",
+      "leading": "You’re winning",
+      "finishPayment": "Finish paying",
+      "details": "See details",
+      "verify": "Verify email",
+      "more": "Other amount"
+    },
+    "quick": "Tap an amount to bid it, or type your own."
   },
   "activity": {
     "REGISTERED": "Account created",
@@ -1047,6 +1082,15 @@
       "PAUSED": "Paused",
       "CLOSED": "Closed",
       "COMPLETED": "Sold"
+    },
+    "tools": "Search and sort",
+    "hideTools": "Hide search",
+    "wins": {
+      "title": "Recently won",
+      "lead": "Real auctions that ended on Mella.",
+      "wonFor": "Won for",
+      "ended": "Ended {date}",
+      "seeAll": "See all"
     }
   },
   "hero": {
@@ -1072,7 +1116,12 @@
     "button": "Share",
     "text": "{title} on Mella",
     "copied": "Link copied. Paste it anywhere to share this auction.",
-    "copyFailed": "Could not copy the link. Copy it from the address bar instead."
+    "copyFailed": "Could not copy the link. Copy it from the address bar instead.",
+    "title": "Share with friends",
+    "telegram": "Telegram",
+    "whatsapp": "WhatsApp",
+    "facebook": "Facebook",
+    "copy": "Copy link"
   },
   "telegram": {
     "addToHome": "Add Mella to your home screen",

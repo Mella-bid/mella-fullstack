@@ -1,12 +1,13 @@
 'use client';
 
-import { Bell, Gavel, History, LayoutDashboard, LogOut, Menu, Receipt, RotateCcw, Settings, ShieldHalf, X } from 'lucide-react';
+import { Bell, Gavel, History, LayoutDashboard, LogOut, Receipt, RotateCcw, Settings, ShieldHalf } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Logo } from '@/components/brand/logo';
 import { LanguageSwitcher } from '@/components/i18n/language-switcher';
+import { BottomNav, BottomNavSpacer, NOTIFICATIONS_CHANGED } from '@/components/layout/bottom-nav';
 import { AddToHomeScreen } from '@/components/telegram/add-to-home-screen';
 import { TelegramLinkBanner } from '@/components/telegram/telegram-account';
 import { Avatar, Skeleton } from '@/components/ui/primitives';
@@ -15,9 +16,9 @@ import { localizePath } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 import { notificationsService } from '@/services/notifications';
 
-export const NOTIFICATIONS_CHANGED = 'mella:notifications-changed';
+export { NOTIFICATIONS_CHANGED };
 
-const NAV = [
+export const NAV = [
   { href: '/dashboard', label: 'overview', icon: LayoutDashboard, match: (p: string) => p === '/dashboard' },
   { href: '/dashboard/auctions', label: 'auctions', icon: Gavel, match: (p: string) => p.startsWith('/dashboard/auctions') },
   { href: '/dashboard/payments', label: 'payments', icon: Receipt, match: (p: string) => p.startsWith('/dashboard/payments') },
@@ -27,6 +28,11 @@ const NAV = [
   { href: '/dashboard/settings/profile', label: 'settings', icon: Settings, match: (p: string) => p.startsWith('/dashboard/settings') },
 ] as const;
 
+interface ShellState { unread: number; signOut: () => Promise<void> }
+const ShellContext = createContext<ShellState>({ unread: 0, signOut: async () => undefined });
+/** The unread count and the sign-out that pages inside the dashboard (the phone account page) share. */
+export const useShell = () => useContext(ShellContext);
+
 /** Blocks the dashboard until the session is confirmed; sends visitors without one to sign in. */
 export function DashboardShell({ children }: { children: ReactNode }) {
   const t = useTranslations('dash.shell');
@@ -34,7 +40,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const { status, user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const [drawer, setDrawer] = useState(false);
   const [unread, setUnread] = useState(0);
   const signingOut = useRef(false);
 
@@ -52,15 +57,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     window.addEventListener(NOTIFICATIONS_CHANGED, loadUnread);
     return () => window.removeEventListener(NOTIFICATIONS_CHANGED, loadUnread);
   }, [status, loadUnread, pathname]);
-
-  useEffect(() => { setDrawer(false); }, [pathname]);
-  useEffect(() => {
-    if (!drawer) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false); };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
-  }, [drawer]);
 
   if (status !== 'authenticated' || !user) {
     return (
@@ -129,36 +125,21 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   );
 
   return (
+    <ShellContext.Provider value={{ unread, signOut }}>
     <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh border-r border-line bg-white lg:block">{sidebar}</aside>
 
       <div className="min-w-0">
+        {/* Phones: a plain header; the bottom menu does the navigating. */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-white px-4 lg:hidden">
           <Logo />
-          <div className="flex items-center gap-1">
-            <LanguageSwitcher mode="cookie" signedIn tone="dark" />
-            <Link href="/dashboard/notifications" className="relative grid size-11 place-items-center rounded-xl hover:bg-paper" aria-label={unread ? t('notificationsUnread', { count: unread }) : t('nav.notifications')}>
-              <Bell className="size-5" aria-hidden />
-              {unread > 0 && <span aria-hidden className="absolute right-2.5 top-2.5 size-2.5 rounded-full bg-coral-500 ring-2 ring-white" />}
-            </Link>
-            <button type="button" onClick={() => setDrawer(true)} className="grid size-11 place-items-center rounded-xl hover:bg-paper" aria-label={t('openMenu')} aria-expanded={drawer} aria-controls="dashboard-drawer">
-              <Menu className="size-5" aria-hidden />
-            </button>
-          </div>
+          <LanguageSwitcher mode="cookie" signedIn tone="dark" />
         </header>
 
-        {drawer && (
-          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t('menu')} id="dashboard-drawer">
-            <button type="button" className="absolute inset-0 bg-indigo-deep/55" onClick={() => setDrawer(false)} aria-label={t('closeMenu')} tabIndex={-1} />
-            <div className="absolute inset-y-0 left-0 w-[19rem] max-w-[85%] animate-rise bg-white shadow-[var(--shadow-pop)]">
-              <button type="button" onClick={() => setDrawer(false)} className="absolute right-3 top-4 grid size-10 place-items-center rounded-xl hover:bg-paper" aria-label={t('closeMenu')}><X className="size-5" aria-hidden /></button>
-              {sidebar}
-            </div>
-          </div>
-        )}
-
-        <main id="main" className={cn('mx-auto w-full px-4 py-8 sm:px-8 lg:py-12', pathname.startsWith('/dashboard/auctions/') ? 'max-w-7xl' : 'max-w-5xl')}><TelegramLinkBanner />{children}</main>
+        <main id="main" className={cn('mx-auto w-full px-4 py-8 sm:px-8 lg:py-12', 'max-w-5xl')}><TelegramLinkBanner />{children}<BottomNavSpacer /></main>
+        <BottomNav />
       </div>
     </div>
+    </ShellContext.Provider>
   );
 }

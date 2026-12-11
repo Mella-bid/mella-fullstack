@@ -5,6 +5,7 @@ import { HowItWorks } from '@/components/landing/how-it-works';
 import { WhyMella } from '@/components/landing/why-mella';
 import { HeroBanner } from '@/components/marketplace/hero-banner';
 import { Marketplace } from '@/components/marketplace/marketplace';
+import { RecentWins } from '@/components/marketplace/recent-wins';
 import { landingData } from '@/lib/landing-data';
 import { parseMarketQuery } from '@/lib/marketplace';
 
@@ -23,6 +24,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
     <>
       <HeroBanner lots={d.banner} liveTotal={d.liveTotal} openTotal={d.openTotal} />
       <Marketplace initial={d.first} initialQuery={query} categories={d.categories} />
+      <RecentWins lots={d.wins} />
       <HowItWorks />
       <WhyMella />
       <FinalCta />

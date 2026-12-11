@@ -17,7 +17,8 @@ beforeEach(() => { auth = { status: 'unauthenticated', user: null }; });
 describe('SiteNav', () => {
   it('offers Log in and Register to visitors', () => {
     render(<SiteNav />);
-    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+    // Wide screens and phones each have their own Log in button.
+    for (const link of screen.getAllByRole('link', { name: 'Log in' })) expect(link).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: /Register/ })).toHaveAttribute('href', '/register');
     expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
   });
@@ -44,6 +45,13 @@ describe('SiteNav', () => {
     render(<SiteNav signedInHint />);
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }));
     expect(screen.getByRole('menuitem', { name: 'Admin workspace' })).toHaveAttribute('href', '/admin');
+  });
+
+  it('has no hamburger menu: phones get a labelled account button and the bottom menu', () => {
+    auth = { status: 'authenticated', user: makeUser() };
+    render(<SiteNav signedInHint />);
+    expect(screen.queryByRole('button', { name: /Open menu/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/dashboard/account');
   });
 
   it('holds the space while it checks a probable session, without flashing Log in', () => {

@@ -33,14 +33,17 @@ export async function marketplaceData(query: MarketQuery): Promise<MarketplaceDa
   return { first, categories };
 }
 
-export interface LandingData extends MarketplaceData { banner: PublicAuction[]; liveTotal: number; openTotal: number }
+export interface LandingData extends MarketplaceData { banner: PublicAuction[]; liveTotal: number; openTotal: number; wins: PublicAuction[] }
 
 /** Home page: banner lots and counts, plus the marketplace's first page. */
 export async function landingData(query: MarketQuery): Promise<LandingData> {
-  const [live, upcoming, market] = await Promise.all([
+  const [live, upcoming, ended, market] = await Promise.all([
     get<P>('/auctions?phase=live&sort=ending_soon&limit=5', EMPTY),
     get<P>('/auctions?phase=upcoming&sort=ending_soon&limit=5', EMPTY),
+    get<P>('/auctions?phase=ended&sort=newest&limit=24', EMPTY),
     marketplaceData(query),
   ]);
-  return { ...market, banner: bannerLots(live.items, upcoming.items), liveTotal: live.total, openTotal: upcoming.total };
+  // Proof that people really win: finished auctions that sold, newest first.
+  const wins = ended.items.filter((a) => a.status === 'COMPLETED' && a.winningAmount !== null).slice(0, 10);
+  return { ...market, banner: bannerLots(live.items, upcoming.items), liveTotal: live.total, openTotal: upcoming.total, wins };
 }

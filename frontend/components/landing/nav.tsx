@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRight, Bell, ChevronDown, CreditCard, Gavel, LayoutDashboard, LogOut, Menu, Settings, ShieldHalf, X } from 'lucide-react';
+import { ArrowUpRight, Bell, ChevronDown, CreditCard, Gavel, LayoutDashboard, LogOut, Settings, ShieldHalf } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import NextLink from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -91,18 +91,8 @@ function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void })
  */
 export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
   const t = useTranslations('nav');
-  const tc = useTranslations('common');
-  const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const { status, user, logout, refresh } = useAuth();
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
-  }, [open]);
 
   // Another tab may have signed in or out while this one was in the background (checked at most every 30 s).
   const lastCheck = useRef(0);
@@ -162,63 +152,20 @@ export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
           ))}
         </ul>
         <div className="hidden items-center gap-2 lg:flex"><LanguageSwitcher signedIn={signedIn} />{desktopActions}</div>
+        {/* Phones: language and one clear account button. Everything else is in the bottom menu. */}
         <div className="flex items-center gap-2 lg:hidden">
           <LanguageSwitcher signedIn={signedIn} />
-          {signedIn && (
-            <NextLink href="/dashboard" aria-label={t('dashboard')} className="rounded-full">
+          {signedIn ? (
+            <NextLink href="/dashboard/account" aria-label={t('account')} className="rounded-full">
               <Avatar name={user.fullName} src={user.avatarUrl} size={36} />
             </NextLink>
+          ) : pending && signedInHint ? (
+            <div aria-hidden className="size-9 animate-pulse rounded-full bg-white/15" />
+          ) : (
+            <Link href="/login" className="inline-flex h-10 items-center rounded-full bg-marigold-400 px-4 text-[0.95rem] font-bold text-night hover:bg-marigold-300">{t('logIn')}</Link>
           )}
-          <button
-            type="button"
-            className="grid size-11 place-items-center rounded-full border border-white/20"
-            aria-expanded={open}
-            aria-controls="mobile-menu"
-            aria-label={t(open ? 'closeMenu' : 'openMenu')}
-            onClick={() => setOpen((o) => !o)}
-          >
-            {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
-          </button>
         </div>
       </nav>
-
-      {open && (
-        <div id="mobile-menu" className="fixed inset-x-0 bottom-0 top-[4.25rem] z-40 overflow-y-auto bg-night px-5 pb-10 pt-4 lg:hidden">
-          {signedIn && (
-            <div className="mb-4 flex items-center gap-3 rounded-2xl bg-white/5 p-3">
-              <Avatar name={user.fullName} src={user.avatarUrl} size={44} />
-              <div className="min-w-0"><p className="truncate font-bold">{user.fullName}</p><p className="truncate text-sm text-white/60">{user.email}</p></div>
-            </div>
-          )}
-          <ul className="border-b border-white/10">
-            {LINKS.map((l, i) => (
-              <li key={l.href} className="border-t border-white/10">
-                <Link href={l.href} onClick={() => setOpen(false)} aria-current={current(l.href) ? 'page' : undefined}
-                  className="flex items-baseline justify-between py-4 font-display text-3xl font-extrabold display-wide">
-                  {t(l.label)}<span className="font-sans text-xs font-semibold tabular text-white/40">0{i + 1}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {signedIn ? (
-            <div className="mt-6">
-              <NextLink href="/dashboard" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full bg-marigold-400 py-3.5 text-lg font-bold text-night">{t('goToDashboard')}</NextLink>
-              <ul className="mt-4 grid grid-cols-2 gap-2">
-                {accountLinks(user).slice(1).map(({ href, label, icon: Icon }) => (
-                  <li key={href}><NextLink href={href} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm font-semibold"><Icon className="size-4 text-white/60" aria-hidden />{t(label)}</NextLink></li>
-                ))}
-              </ul>
-              <button type="button" onClick={() => { setOpen(false); signOut(); }} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-white/25 py-3.5 font-semibold text-coral-500"><LogOut className="size-4" aria-hidden />{t('signOut')}</button>
-            </div>
-          ) : (
-            <div className="mt-8 grid gap-3">
-              <Link href="/register" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full bg-marigold-400 py-3.5 text-lg font-bold text-night">{t('register')}</Link>
-              <Link href="/login" onClick={() => setOpen(false)} className="grid h-13 place-items-center rounded-full border border-white/25 py-3.5 text-lg font-semibold">{t('logIn')}</Link>
-            </div>
-          )}
-          <p className="mt-10 text-sm text-white/50">{tc('tagline')}</p>
-        </div>
-      )}
     </header>
   );
 }

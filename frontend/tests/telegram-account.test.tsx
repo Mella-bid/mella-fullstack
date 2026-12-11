@@ -124,7 +124,7 @@ describe('Sign-up inside Telegram', () => {
     insideTelegram();
     register.mockResolvedValue(makeUser({ telegramLinked: true }));
     render(<RegisterForm />);
-    expect(await screen.findByText(/Signing up with Telegram/)).toBeInTheDocument();
+    expect(await screen.findByText(/signing up with Telegram/i)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Abel Mesfin'));
     await userEvent.type(screen.getByLabelText('Phone number'), '0912345678');
     await fill();
