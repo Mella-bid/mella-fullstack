@@ -311,8 +311,8 @@
   },
   "auth": {
     "aside": {
-      "title": "Join an auction. If it misses its goal, you get your fee back.",
-      "body": "That one rule is why Mella auctions play fair."
+      "title": "Join an auction and bid to win.",
+      "body": "If an auction misses its registration goal, your fee is refunded."
     },
     "login": {
       "title": "Welcome back",
@@ -323,7 +323,7 @@
       "password": "Password",
       "remember": "Keep me signed in on this device",
       "submit": "Sign in",
-      "trouble": "Having trouble? Failed attempts pause sign-in for a few minutes. <link>Read the FAQ</link>",
+      "trouble": "Can’t sign in? After several wrong passwords, sign-in pauses for a few minutes. <link>Read the FAQ</link>",
       "reset": "Your password is changed. Sign in with the new one.",
       "forgot": "Forgot password?"
     },
@@ -340,12 +340,12 @@
       "confirmPassword": "Confirm password",
       "acceptTerms": "I accept the <terms>terms of use</terms> and <privacy>privacy policy</privacy>.",
       "submit": "Create account",
-      "tg": "Signing up with Telegram. Your account will be linked, so next time you sign in here with one tap.",
-      "tgNamed": "Signing up with Telegram as <b>@{username}</b>. Your account will be linked, so next time you sign in here with one tap.",
+      "tg": "You’re signing up with Telegram. Next time, you can sign in here with one tap.",
+      "tgNamed": "You’re signing up with Telegram as <b>@{username}</b>. Next time, you can sign in here with one tap.",
       "tgVerified": "Verified by Telegram",
       "tgPhone": "Use my Telegram phone number",
       "tgNoNumber": "Telegram did not send the number here. Type it in instead.",
-      "tgDeclined": "No problem, type your number in instead.",
+      "tgDeclined": "Type your number in instead.",
       "tgFilled": "Number filled in from Telegram."
     },
     "strength": {
@@ -1077,7 +1077,7 @@
   "telegram": {
     "addToHome": "Add Mella to your home screen",
     "welcome": "Welcome to Mella, {name}!",
-    "noAccount": "There’s no Mella account for this Telegram yet. Create one in about a minute: your name is filled in from Telegram, and you’ll sign in here with one tap from then on.",
+    "noAccount": "There’s no Mella account for this Telegram yet. Create one in about a minute, and next time you can sign in here with one tap.",
     "create": "Create my Mella account",
     "haveAccount": "<b>Already have an account?</b> Sign in below with your email or phone, and we’ll offer to link this Telegram.",
     "continue": "Continue as {name} with Telegram",
@@ -1085,22 +1085,22 @@
     "linkRegion": "Link Telegram",
     "linkTitle": "Link this Telegram account?",
     "linkTitleNamed": "Link this Telegram account (@{username})?",
-    "linkBody": "Next time you open Mella in Telegram, you can sign in with one tap. Telegram confirms it’s you; we never see your Telegram password or messages.",
+    "linkBody": "Next time you open Mella in Telegram, you can sign in with one tap. We never see your Telegram password or messages.",
     "link": "Link Telegram",
     "notNow": "Not now",
     "dismiss": "Dismiss",
     "linkedOneTap": "Telegram linked. Next time, sign in here with one tap.",
     "linkedDone": "Telegram linked.",
-    "cardDescription": "Sign in from the Mella Mini App with one tap. Telegram confirms who you are; we never see your Telegram password or messages.",
+    "cardDescription": "Sign in from the Mella Mini App with one tap. We never see your Telegram password or messages.",
     "linked": "Linked",
     "linkedAs": "Linked as @{username}",
-    "bidName": "People see part of this name next to your bids, never all of it.",
+    "bidName": "Others see only part of this name next to your bids.",
     "confirmUnlink": "Yes, unlink",
     "cancel": "Cancel",
     "unlink": "Unlink",
     "unlinked": "Telegram unlinked.",
     "alerts": "Send me alerts on Telegram",
-    "alertsBody": "New auctions, when you’re outbid, when bidding opens or is about to close, and news about your payments and refunds. Nothing arriving? Open @{bot} and press Start.",
+    "alertsBody": "Get alerts for new auctions, outbids, bidding times, payments and refunds. Nothing arriving? Open @{bot} and press Start.",
     "alertsOn": "Telegram alerts are on.",
     "alertsOff": "Telegram alerts are off.",
     "inTelegram": "You’re in Telegram. Link it to this Mella account?",
