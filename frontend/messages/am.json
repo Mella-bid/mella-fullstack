@@ -30,7 +30,17 @@
     "loadFailed": "ይህን መጫን አልቻልንም።",
     "notFoundTitle": "ይህን ገጽ ማግኘት አልቻልንም",
     "notFoundBody": "ሊንኩ የቆየ ሊሆን ይችላል፤ ወይም ገጹ ተዛውሮ ሊሆን ይችላል።",
-    "backHome": "ወደ መላ ይመለሱ"
+    "backHome": "ወደ መላ ይመለሱ",
+    "announcement": {
+      "label": "ማስታወቂያዎች",
+      "dismiss": "ማስታወቂያውን ዝጋ",
+      "types": {
+        "EMERGENCY": "አስቸኳይ",
+        "WARNING": "ማሳሰቢያ",
+        "INFO": "መረጃ",
+        "SUCCESS": "መልካም ዜና"
+      }
+    }
   },
   "language": {
     "label": "ቋንቋ",

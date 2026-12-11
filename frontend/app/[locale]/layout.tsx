@@ -3,6 +3,7 @@ import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { AnnouncementBanner } from '@/components/announcements/announcement-banner';
 import { HtmlLang } from '@/components/i18n/html-lang';
 import { clientMessages } from '@/i18n/client-messages';
 import { routing } from '@/i18n/routing';
@@ -25,6 +26,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   return (
     <NextIntlClientProvider locale={locale} messages={clientMessages(messages)}>
       <HtmlLang locale={locale} />
+      <AnnouncementBanner />
       {children}
     </NextIntlClientProvider>
   );

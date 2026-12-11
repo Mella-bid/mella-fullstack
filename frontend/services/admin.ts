@@ -6,6 +6,9 @@ import type {
   FinanceSummary, PermissionDef, PersonRef, Refund, RoleRow, SeparationSettings, StaffDetailData, StaffMember, Task, TelebirrInstructions,
 } from '@/types/admin';
 import { qs } from './auctions';
+import type { AdminAnnouncement, AnnouncementType } from '@/lib/announcements';
+
+export interface AnnouncementInput { type: AnnouncementType; message: string; messageAm: string | null; expiresAt: string | null }
 
 type Q = Record<string, string | number | boolean | null | undefined>;
 const post = <T>(path: string, body?: unknown) => adminApi<T>(path, { method: 'POST', body: body ?? {} });
@@ -37,6 +40,11 @@ export const adminService = {
   auctionBids: (id: string, page = 1) => api<Page<AdminBid>>(`/admin/auctions/${id}/bids${qs({ page, limit: 50 })}`),
   recentBids: () => api<(AdminBid & { auction: { id: string; title: string; status: string } })[]>('/admin/auctions/recent-bids'),
   voidBid: (bidId: string, reason: string) => post<Approval>(`/admin/bids/${bidId}/void-request`, { reason }),
+  announcements: () => api<AdminAnnouncement[]>('/admin/announcements'),
+  createAnnouncement: (body: AnnouncementInput & { publish?: boolean }) => post<AdminAnnouncement>('/admin/announcements', body),
+  updateAnnouncement: (id: string, body: AnnouncementInput) => patch<AdminAnnouncement>(`/admin/announcements/${id}`, body),
+  publishAnnouncement: (id: string, publish: boolean) => post<AdminAnnouncement>(`/admin/announcements/${id}/${publish ? 'publish' : 'unpublish'}`),
+  deleteAnnouncement: (id: string) => del(`/admin/announcements/${id}`),
   categories: () => api<Category[]>('/admin/categories'),
   createCategory: (body: { name: string; description?: string }) => post<Category>('/admin/categories', body),
   updateCategory: (id: string, body: { name: string; description?: string }) => patch<Category>(`/admin/categories/${id}`, body),
