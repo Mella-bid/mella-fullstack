@@ -98,22 +98,22 @@
       "steps": {
         "choose": {
           "title": "Choose a lot",
-          "body": "Browse the catalogue and open an auction. Each one shows its photos, starting price, entry fee and dates before you commit."
+          "body": "Browse the auctions and open one you like. Each lot shows its photos, starting price, registration fee and dates before you commit."
         },
         "pay": {
           "title": "Register & pay",
-          "body": "Register for the auction and pay the entry fee with Telebirr. Then submit the transaction number from your SMS receipt."
+          "body": "Register for the auction and pay its registration fee: online through Chapa, or by Telebirr with the transaction number from your SMS receipt. Some auctions are free to enter."
         },
         "verify": {
-          "title": "Get verified",
-          "body": "A member of our team checks your transfer against Mella’s Telebirr statement. Once it’s verified you’re approved to bid. A few special lots get an extra eligibility review."
+          "title": "Get approved",
+          "body": "Online payments are confirmed in seconds. Telebirr transfers are checked by our team against Mella’s statement. Once your payment is verified you can bid; a few special lots also need a short eligibility review."
         },
         "win": {
           "title": "Bid & win",
-          "body": "When bidding opens, raise your bid as often as you like. The highest valid bid when the clock runs out wins the lot."
+          "body": "When bidding opens, raise your bid as often as you like. The highest valid bid when the clock runs out wins, and you pay the winning amount from your dashboard to receive the item."
         }
       },
-      "note": "<b>Payments are checked by hand.</b> Mella doesn’t connect to Telebirr automatically: a person matches every transaction number with our statement, so verification can take a little while. You’ll get a notification as soon as yours is done."
+      "note": "<b>Two ways to pay.</b> Online payments through Chapa are confirmed automatically. Telebirr transfers are matched by a person, so they can take a little while. Either way, you get a notification as soon as your payment is verified."
     },
     "why": {
       "eyebrow": "Why Mella",
