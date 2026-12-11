@@ -73,6 +73,7 @@ export const PERMISSIONS: PermissionDef[] = [
   // support
   { key: 'disputes.read', domain: 'support', description: 'View bidding disputes' },
   { key: 'disputes.manage', domain: 'support', description: 'Investigate and resolve bidding disputes' },
+  { key: 'announcements.manage', domain: 'support', description: 'Publish, edit and remove the site-wide announcement banner', sensitive: true },
   // reports
   { key: 'reports.read', domain: 'reports', description: 'View dashboards, financial summaries and exports' },
 ];
@@ -185,7 +186,7 @@ const ADMIN_PERMISSIONS = [
   'customers.read', 'customers.manage', 'registrations.read', 'registrations.approve',
   'payments.read', 'payments.assign', 'payments.reopen',
   'refunds.read', 'refunds.create', 'refunds.review',
-  'disputes.read', 'disputes.manage',
+  'disputes.read', 'disputes.manage', 'announcements.manage',
 ];
 
 export const SYSTEM_ROLES: { name: string; level: Level; description: string; permissions: string[] }[] = [

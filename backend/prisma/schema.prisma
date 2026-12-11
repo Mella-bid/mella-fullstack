@@ -102,6 +102,8 @@ model User {
   taskEvents            TaskEvent[]
   auditEntries          AuditLog[]
   settingsUpdated       SystemSetting[]
+  announcementsCreated  Announcement[]     @relation("AnnouncementCreator")
+  announcementsUpdated  Announcement[]     @relation("AnnouncementEditor")
 
   // auctions & bidding
   auctionsCreated    Auction[]             @relation("AuctionCreator")
@@ -420,6 +422,36 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@index([createdAt])
+}
+
+enum AnnouncementType {
+  EMERGENCY
+  WARNING
+  INFO
+  SUCCESS
+}
+
+/// A site-wide notice shown above every customer-facing page while it is published and not expired.
+model Announcement {
+  id          String           @id @default(uuid()) @db.Uuid
+  type        AnnouncementType @default(INFO)
+  /// English text, always shown when there is no translation for the reader's language.
+  message     String
+  /// Optional Amharic text.
+  messageAm   String?
+  isPublished Boolean          @default(false)
+  publishedAt DateTime?
+  /// Hidden automatically from this moment. Null = until someone unpublishes it.
+  expiresAt   DateTime?
+  createdById String?          @db.Uuid
+  updatedById String?          @db.Uuid
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  createdBy User? @relation("AnnouncementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User? @relation("AnnouncementEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, expiresAt])
 }
 
 model SystemSetting {

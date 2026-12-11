@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  BarChart3, Building2, CheckSquare, ClipboardCheck, FileClock, Gavel, KeyRound, LayoutDashboard, LogOut, Menu, Receipt, RotateCcw,
+  BarChart3, Building2, CheckSquare, ClipboardCheck, FileClock, Gavel, KeyRound, LayoutDashboard, LogOut, Megaphone, Menu, Receipt, RotateCcw,
   Scale, Settings, ShieldCheck, UserCog, Users, X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -35,6 +35,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
   { title: 'Auctions', items: [
     { href: '/admin/auctions', label: 'Auctions', icon: Gavel, perms: ['auctions.read'] },
     { href: '/admin/disputes', label: 'Disputes', icon: Scale, perms: ['disputes.read'] },
+    { href: '/admin/announcements', label: 'Announcements', icon: Megaphone, perms: ['announcements.manage'] },
   ] },
   { title: 'Customers', items: [
     { href: '/admin/registrations', label: 'Registrations', icon: ShieldCheck, perms: ['registrations.read'] },

@@ -21,6 +21,7 @@ import { SettingsModule } from './settings/settings.module';
 import { PaymentsModule } from './payments/payments.module';
 import { AuctionsModule } from './auctions/auctions.module';
 import { OperationsModule } from './operations/operations.module';
+import { AnnouncementsModule } from './announcements/announcements.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { OperationsModule } from './operations/operations.module';
     PaymentsModule,
     AuctionsModule,
     OperationsModule,
+    AnnouncementsModule,
     UsersModule,
     ActivityModule,
     NotificationsModule,
