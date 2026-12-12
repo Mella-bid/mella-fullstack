@@ -13,7 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { syncAccountLanguage } from '@/lib/account-language';
 import { ApiError } from '@/lib/api';
 import { errorMessage } from '@/lib/forms';
-import { miniAppLink, TELEGRAM_BOT, type TelegramWebApp } from '@/lib/telegram';
+import { TELEGRAM_BOT, type TelegramWebApp } from '@/lib/telegram';
+import { ConnectTelegram } from './connect-telegram';
 import { askToSendMessages, haptic, onTelegramReady } from '@/lib/telegram-runtime';
 import { safeNext } from '@/lib/utils';
 import { profileService } from '@/services/profile';
@@ -195,12 +196,63 @@ export function TelegramCard({ user }: { user: User }) {
             <Button type="button" loading={busy} onClick={() => run(async () => { const u = await profileService.linkTelegram(session.initData); askToSendMessages(); return u; }, t('linkedDone'))} className="!bg-[#229ED9] hover:!bg-[#1c8cc2]"><Link2 className="size-4" aria-hidden />{t('linkThis')}</Button>
           </div>
         ) : (
-          <p className="text-sm text-ink-soft">
-            {t.rich('notLinked', { b: (c) => <strong>{c}</strong> })}{' '}
-            <a href={miniAppLink()} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline underline-offset-2">{t('open')}</a>
-          </p>
+          <div className="space-y-3">
+            <p className="text-sm text-ink-soft">{t('connect.cardIntro')}</p>
+            <ConnectTelegram onLinked={(u) => { setUser(u); toast.success(t('connect.done')); }} />
+          </div>
         )}
       </div>
     </Card>
+  );
+}
+
+const CONNECT_DISMISS_KEY = (userId: string) => `mella:telegram-connect-dismissed:${userId}`;
+
+/**
+ * Dashboard, in an ordinary browser: invites customers who have not connected Telegram yet.
+ * "Not now" hides it on this device. Inside Telegram the one-tap TelegramLinkBanner is used instead.
+ */
+export function TelegramConnectBanner() {
+  const t = useTranslations('telegram');
+  const session = useTelegramSession();
+  const { user, setUser } = useAuth();
+  const toast = useToast();
+  const [dismissed, setDismissed] = useState(true);
+  const [open, setOpen] = useState(false);
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    try { setDismissed(localStorage.getItem(CONNECT_DISMISS_KEY(userId)) === '1'); } catch { setDismissed(false); }
+  }, [userId]);
+
+  if (session || !user || user.isStaff || user.telegramLinked || dismissed) return null;
+
+  const dismiss = () => {
+    setDismissed(true);
+    try { localStorage.setItem(CONNECT_DISMISS_KEY(user.id), '1'); } catch { /* storage unavailable: hidden for now only */ }
+  };
+
+  return (
+    <div role="region" aria-label={t('connect.bannerTitle')} className="mb-6 rounded-2xl border border-[#229ED9]/30 bg-[#229ED9]/[0.07] p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#229ED9] text-white"><Send className="size-5" aria-hidden /></span>
+        <div className="min-w-0 flex-1">
+          <p className="font-bold">{t('connect.bannerTitle')}</p>
+          <p className="mt-0.5 text-sm text-ink-soft">{t('connect.bannerBody')}</p>
+          <div className="mt-3">
+            {open
+              ? <ConnectTelegram autoStart onLinked={(u) => { setUser(u); toast.success(t('connect.done')); }} onUnavailable={() => setDismissed(true)} />
+              : (
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" onClick={() => setOpen(true)} className="!bg-[#229ED9] hover:!bg-[#1c8cc2]"><Send className="size-4" aria-hidden />{t('connect.button')}</Button>
+                  <Button type="button" variant="ghost" onClick={dismiss}>{t('notNow')}</Button>
+                </div>
+              )}
+          </div>
+        </div>
+        <button type="button" onClick={dismiss} aria-label={t('dismiss')} className="grid size-8 place-items-center rounded-lg text-ink-muted hover:bg-white/60"><X className="size-4" aria-hidden /></button>
+      </div>
+    </div>
   );
 }

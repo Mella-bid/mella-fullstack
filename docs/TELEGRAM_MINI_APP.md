@@ -2,7 +2,7 @@
 
 Mella opens inside Telegram as a **Mini App** of the bot **[@MellaBidsBot](https://t.me/MellaBidsBot)**.
 It is the normal website: people sign in with their email or phone and password, exactly as on the web.
-Telegram does no authentication, and the bot has no commands or notifications yet.
+The bot sends alerts and reset codes, and answers **Start** (used by "Connect Telegram" on the website, below).
 
 | | |
 |---|---|
@@ -28,6 +28,24 @@ Telegram adds `#tgWebAppData=…` to the address it opens; that is the signal. O
 
 The bot username comes from `NEXT_PUBLIC_TELEGRAM_BOT` (default `MellaBidsBot`).
 
+## Connect Telegram from the website (phones first)
+
+Most customers sign up in their phone's browser. Right after sign-up they see **Get your alerts on Telegram** (`/dashboard/connect-telegram`, with **Later**). Customers who skip it see a dashboard banner until they connect or tap **Not now**, and **Settings → Telegram** has the same button.
+
+1. **Connect Telegram** asks the API for a one-time link (`POST /api/v1/profile/telegram/connect`) and shows **Open Telegram**: `https://t.me/MellaBidsBot?start=c_<token>`. Phones open the Telegram app straight into the bot chat.
+2. They tap **Start**. Telegram sends `/start c_<token>` to our webhook (`POST /api/v1/telegram/webhook`) with their Telegram id. The bot answers "Almost done! Go back to Mella…".
+3. The website, which checks every few seconds and again as soon as they come back to it, shows **Is this your Telegram account? @name** with **Yes, that's me** / **No, cancel**. Only **Yes** links it (`…/connect/:id/confirm`). The bot then says "Connected ✅", and the account gets a security notification and an email.
+
+**How it stays safe** (`backend/src/profile/telegram-connect.service.ts`)
+- The link is created only for a signed-in user. It is random (62 characters), works **once**, for **10 minutes**, and a new one cancels the old. Only its hash is stored.
+- The Telegram id comes from Telegram itself: the webhook refuses any call without the secret header Telegram got from us when the webhook was set (derived from the bot token).
+- The first Telegram account to press Start keeps the link; anyone else is told it has expired.
+- Nothing is linked until the **owner approves it on their own signed-in screen**, so a leaked or screenshotted link links nothing. Declining tells the Telegram account that nothing was connected.
+- A Telegram account already linked to another Mella account is refused (and the owner is told why).
+- Pressing Start also lets the bot message them, so alerts and Telegram reset codes work from then on.
+
+**Setup (production):** set `TELEGRAM_WEBHOOK_URL=https://<api host>/api/v1/telegram/webhook` (Render → mella-api → Environment). The API registers it with Telegram on start (`setWebhook`). **Leave it unset locally**: a dev machine using the live bot token would otherwise take the bot's messages away from the real site.
+
 ## Linking Telegram and one-tap sign-in
 
 People never type a Telegram username: anyone could type anyone else's. Instead:
@@ -46,7 +64,7 @@ People never type a Telegram username: anyone could type anyone else's. Instead:
 
 **How it stays safe** (`backend/src/auth/telegram-init-data.ts`)
 - **Signature.** Telegram signs `initData` with a key derived from the bot token (HMAC-SHA256, "WebAppData"). The API recomputes it, so forged or edited data is refused (`TELEGRAM_INVALID`).
-- **Freshness.** Data older than 1 hour is refused (`TELEGRAM_EXPIRED`), so a copied note cannot be replayed later.
+- **Freshness.** One-tap sign-in refuses data older than 15 minutes, linking and sign-up older than 1 hour (`TELEGRAM_EXPIRED`), so a copied note cannot be replayed later.
 - **Permanent key.** Accounts are keyed by the **numeric Telegram id**, never by the username (usernames change and can be taken by someone else). The username is only a display copy, refreshed on every sign-in.
 - **One account each.** One Telegram account links to one Mella account (`TELEGRAM_ALREADY_LINKED`).
 - **Link requires a password sign-in first.** Nobody can attach their Telegram to someone else's account.

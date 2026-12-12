@@ -64,6 +64,9 @@ export function startParamPath(param: string | null | undefined): string | null 
 export const miniAppLink = (startParam?: string) =>
   `https://t.me/${TELEGRAM_BOT}?startapp${startParam ? `=${encodeURIComponent(startParam)}` : ''}`;
 
+/** Opens a chat with the bot and, on Start, sends it this parameter ("Connect Telegram"). */
+export const botStartLink = (startParam: string) => `https://t.me/${TELEGRAM_BOT}?start=${encodeURIComponent(startParam)}`;
+
 /** Telegram's share screen (pick a chat, add a message), prefilled with a link and text. */
 export const telegramShareUrl = (url: string, text: string) =>
   `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;

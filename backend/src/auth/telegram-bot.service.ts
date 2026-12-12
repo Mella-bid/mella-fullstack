@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { AppConfig, CONFIG } from '../config/configuration';
 
 /** A button under a message: copies text, or opens a page of the site as the Mini App (https only). */
@@ -12,7 +13,36 @@ export class TelegramBotService implements OnApplicationBootstrap {
   constructor(@Inject(CONFIG) private readonly config: AppConfig) {}
 
   onApplicationBootstrap() {
-    if (!this.config.isTest) void this.setMenuButton();
+    if (this.config.isTest) return;
+    void this.setMenuButton();
+    void this.setWebhook();
+  }
+
+  /**
+   * The secret Telegram sends back in a header with every webhook call, so nobody else can post fake updates.
+   * Derived from the bot token (allowed characters: letters, digits, "_" and "-"), so there is nothing extra to set.
+   */
+  get webhookSecret(): string | undefined {
+    const token = this.config.telegramBotToken;
+    return token ? createHmac('sha256', token).update('mella:telegram-webhook').digest('hex') : undefined;
+  }
+
+  /** True only when the header carries this bot's webhook secret. */
+  isWebhookCall(header: string | undefined): boolean {
+    const secret = this.webhookSecret;
+    if (!secret || !header) return false;
+    const a = Buffer.from(secret);
+    const b = Buffer.from(header);
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+
+  /** Asks Telegram to deliver the bot's messages to TELEGRAM_WEBHOOK_URL (only when it is set). */
+  async setWebhook(): Promise<boolean> {
+    const url = this.config.telegramWebhookUrl;
+    if (!url || !this.webhookSecret) return false;
+    const ok = (await this.call('setWebhook', { url, secret_token: this.webhookSecret, allowed_updates: ['message'], max_connections: 20 })) === 200;
+    if (ok) this.logger.log('Telegram webhook set');
+    return ok;
   }
 
   /** A page of the public site, or undefined without https: Telegram refuses any other address. */
