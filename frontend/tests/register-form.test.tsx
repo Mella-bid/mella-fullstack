@@ -42,7 +42,7 @@ describe('RegisterForm', () => {
     expect(register).not.toHaveBeenCalled();
   });
 
-  it('registers and lands on the dashboard', async () => {
+  it('registers, then offers to connect Telegram before the dashboard', async () => {
     register.mockResolvedValue(makeUser());
     render(<RegisterForm />);
     await fill();
@@ -50,7 +50,7 @@ describe('RegisterForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
     expect(register.mock.calls[0][0]).toMatchObject({ fullName: 'Muluken Bekele', email: 'muluken@example.com', acceptTerms: true, preferredLanguage: 'en' });
-    expect(replace).toHaveBeenCalledWith('/dashboard');
+    expect(replace).toHaveBeenCalledWith('/dashboard/connect-telegram?next=%2Fdashboard');
   });
 
   it('maps API field errors (duplicate email) onto the field', async () => {

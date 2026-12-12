@@ -84,12 +84,13 @@ model User {
   updatedAt           DateTime   @updatedAt
   deletedAt           DateTime?
 
-  profile       UserProfile?
-  oneTimeCodes  OneTimeCode[]
-  roles         UserRole[]
-  sessions      Session[]
-  notifications Notification[]
-  activities    ActivityLog[]
+  profile              UserProfile?
+  oneTimeCodes         OneTimeCode[]
+  telegramLinkRequests TelegramLinkRequest[]
+  roles                UserRole[]
+  sessions             Session[]
+  notifications        Notification[]
+  activities           ActivityLog[]
 
   // administration
   departmentMemberships DepartmentMember[] @relation("MemberUser")
@@ -318,6 +319,28 @@ model Session {
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
+}
+
+/// "Connect Telegram" from the website. The signed-in owner gets a one-time link (t.me/<bot>?start=<token>);
+/// pressing Start in the bot records which Telegram account it was (Telegram vouches for it), and the
+/// owner then approves that account on the website. Only a hash of the token is stored.
+model TelegramLinkRequest {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  tokenHash        String    @unique
+  expiresAt        DateTime
+  /// Set when someone presses Start with this link. The first Telegram account to do so is kept.
+  telegramId       String?
+  telegramUsername String?
+  telegramName     String?
+  startedAt        DateTime?
+  linkedAt         DateTime?
+  cancelledAt      DateTime?
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 /// Failed sign-ins per account AND address. Locking per address means a stranger who types someone's email

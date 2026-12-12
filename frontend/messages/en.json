@@ -1155,7 +1155,31 @@
     "inTelegram": "You’re in Telegram. Link it to this Mella account?",
     "inTelegramNamed": "You’re in Telegram as @{username}. Link it to this Mella account?",
     "linkThis": "Link this Telegram",
-    "notLinked": "Not linked. Open Mella in Telegram, sign in, and tap <b>Link Telegram</b>.",
-    "open": "Open Mella in Telegram"
+    "connect": {
+      "button": "Connect Telegram",
+      "open": "Open Telegram",
+      "step1": "Tap “Open Telegram”.",
+      "step2": "In the Mella bot, tap “Start”.",
+      "step3": "Come back here to confirm.",
+      "waiting": "Waiting for Telegram…",
+      "isThisYou": "Is this your Telegram account?",
+      "yes": "Yes, that’s me",
+      "no": "No, cancel",
+      "taken": "{who} is already connected to another Mella account. Disconnect it there first, or use another Telegram account.",
+      "expired": "This link has expired.",
+      "cancelled": "Connection cancelled. Nothing was connected.",
+      "retry": "Try again",
+      "done": "Telegram connected. Your alerts will arrive there.",
+      "stepTitle": "Get your alerts on Telegram",
+      "stepBody": "Connect Telegram once. It takes a few seconds.",
+      "benefit1": "Know at once when someone outbids you",
+      "benefit2": "A reminder before an auction closes",
+      "benefit3": "Sign in with one tap inside Telegram",
+      "later": "Later",
+      "continue": "Continue",
+      "bannerTitle": "Get bid alerts on Telegram",
+      "bannerBody": "Connect once and we’ll message you when you’re outbid or an auction is about to close.",
+      "cardIntro": "Not connected yet. Connect Telegram to get your alerts there and sign in with one tap in Telegram."
+    }
   }
 }

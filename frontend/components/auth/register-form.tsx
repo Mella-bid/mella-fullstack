@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { BadgeCheck, Send, Smartphone } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTelegramSession } from '@/components/telegram/telegram-account';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { Link } from '@/i18n/navigation';
 import { applyApiErrors, errorMessage } from '@/lib/forms';
 import { telegramPhone } from '@/lib/telegram';
 import { askToSendMessages, haptic } from '@/lib/telegram-runtime';
+import { connectTelegramStep } from '@/components/telegram/connect-telegram-step';
 import { cn } from '@/lib/utils';
 import { normalizePhone, passwordStrength, registerSchema, type RegisterValues } from '@/lib/validation';
 
@@ -44,7 +45,9 @@ export function RegisterForm({ next = '/dashboard' }: { next?: string }) {
   const phone = watch('phone');
   const phoneFromTelegram = !!shared && normalizePhone(phone ?? '') === shared.phone;
 
-  useEffect(() => { if (status === 'authenticated') router.replace(next); }, [status, router, next]);
+  // Someone already signed in has no business here. Not after this form's own sign-up, which picks its own next page.
+  const signedUpHere = useRef(false);
+  useEffect(() => { if (status === 'authenticated' && !signedUpHere.current) router.replace(next); }, [status, router, next]);
 
   // Inside Telegram: start from the name Telegram knows (they can still change it).
   useEffect(() => {
@@ -71,13 +74,16 @@ export function RegisterForm({ next = '/dashboard' }: { next?: string }) {
 
   async function onSubmit(values: RegisterValues) {
     setFormError(null);
+    signedUpHere.current = true;
     try {
       // The account starts in the language the person signed up in.
       await signUp({ ...values, preferredLanguage: locale }, tg ? { initData: tg.initData, contact: phoneFromTelegram ? shared!.signed : undefined } : undefined);
       haptic.success();
       if (tg) askToSendMessages();
-      router.replace(next);
+      // Signed up in a browser: offer Telegram right away (bid alerts, one-tap sign-in). Inside Telegram it is already linked.
+      router.replace(tg ? next : connectTelegramStep(next));
     } catch (e) {
+      signedUpHere.current = false;
       haptic.error();
       if (!applyApiErrors(e, setError)) setFormError(errorMessage(e));
     }

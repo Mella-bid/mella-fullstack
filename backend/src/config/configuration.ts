@@ -21,6 +21,12 @@ export interface AppConfig {
   cloudinaryUrl?: string;
   /** Bot token from @BotFather. Needed to check Telegram Mini App sign-in and linking; unset turns them off. */
   telegramBotToken?: string;
+  /**
+   * Public https address of POST /api/v1/telegram/webhook. Set: the API asks Telegram to send the bot's
+   * messages there when it starts ("Connect Telegram"). Leave unset locally, or a dev machine using the
+   * live bot token would take the bot's messages away from the real site.
+   */
+  telegramWebhookUrl?: string;
   /** Brevo API key and sender address. Both unset: no email is sent, and verification is not required. */
   email?: { apiKey: string; from: string };
   avatarMaxBytes: number;
@@ -93,6 +99,10 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
   if (telegramBotToken && !/^\d{5,15}:[A-Za-z0-9_-]{30,}$/.test(telegramBotToken)) {
     problems.push('TELEGRAM_BOT_TOKEN does not look like a bot token from @BotFather (123456789:ABC…)');
   }
+  const telegramWebhookUrl = env.TELEGRAM_WEBHOOK_URL?.trim() || undefined;
+  if (telegramWebhookUrl && !/^https:\/\/[^\s/]+\/\S*telegram\/webhook$/.test(telegramWebhookUrl)) {
+    problems.push('TELEGRAM_WEBHOOK_URL must be the https address of the API ending in /api/v1/telegram/webhook');
+  }
   const chapaKey = env.CHAPA_SECRET_KEY?.trim() || undefined;
   if (chapaKey && !/^CHAPA_(TEST|LIVE)_[A-Za-z0-9_]{10,}$/.test(chapaKey)) {
     problems.push('CHAPA_SECRET_KEY does not look like a Chapa private key (CHAPA_TEST_… or CHAPA_LIVE_…, from dashboard.chapa.global → Settings → API)');
@@ -127,6 +137,7 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     uploadDir: env.UPLOAD_DIR ?? './uploads',
     cloudinaryUrl,
     telegramBotToken,
+    telegramWebhookUrl,
     email: brevoKey && emailFrom ? { apiKey: brevoKey, from: emailFrom } : undefined,
     avatarMaxBytes: num(env.AVATAR_MAX_BYTES, 2 * 1024 * 1024),
     loginMaxAttempts: num(env.LOGIN_MAX_ATTEMPTS, 5),

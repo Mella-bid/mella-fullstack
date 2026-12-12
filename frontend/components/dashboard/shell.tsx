@@ -9,7 +9,8 @@ import { Logo } from '@/components/brand/logo';
 import { LanguageSwitcher } from '@/components/i18n/language-switcher';
 import { BottomNav, BottomNavSpacer, NOTIFICATIONS_CHANGED } from '@/components/layout/bottom-nav';
 import { AddToHomeScreen } from '@/components/telegram/add-to-home-screen';
-import { TelegramLinkBanner } from '@/components/telegram/telegram-account';
+import { TelegramConnectBanner, TelegramLinkBanner } from '@/components/telegram/telegram-account';
+import { CONNECT_TELEGRAM_PATH } from '@/components/telegram/connect-telegram-step';
 import { Avatar, Skeleton } from '@/components/ui/primitives';
 import { useAuth } from '@/hooks/use-auth';
 import { localizePath } from '@/i18n/routing';
@@ -136,7 +137,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <LanguageSwitcher mode="cookie" signedIn tone="dark" />
         </header>
 
-        <main id="main" className={cn('mx-auto w-full px-4 py-8 sm:px-8 lg:py-12', 'max-w-5xl')}><TelegramLinkBanner />{children}<BottomNavSpacer /></main>
+        <main id="main" className={cn('mx-auto w-full px-4 py-8 sm:px-8 lg:py-12', 'max-w-5xl')}><TelegramLinkBanner />{pathname !== CONNECT_TELEGRAM_PATH && <TelegramConnectBanner />}{children}<BottomNavSpacer /></main>
         <BottomNav />
       </div>
     </div>

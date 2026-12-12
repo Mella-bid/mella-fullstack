@@ -4,6 +4,21 @@ import { normalizePhone } from '@/lib/validation';
 
 type UserResponse = { user: User };
 
+/** "Connect Telegram" from the website: a one-time bot link, then the owner's approval. */
+export interface TelegramConnect {
+  id: string;
+  status: 'waiting' | 'started' | 'linked' | 'cancelled' | 'expired';
+  expiresAt: string;
+  /** Who pressed Start in the bot (shown so the owner can check it is them). */
+  telegram: { username: string | null; name: string | null } | null;
+  /** TELEGRAM_ALREADY_LINKED: that Telegram account belongs to another Mella account. */
+  problem?: string;
+  /** Only when the link is created: goes after t.me/<bot>?start= */
+  startParam?: string;
+  /** Only after approval. */
+  user?: User;
+}
+
 export const profileService = {
   get: () => api<UserResponse>('/profile').then((r) => r.user),
   update: (v: { fullName?: string; preferredLanguage?: string }) =>
@@ -11,6 +26,10 @@ export const profileService = {
   /** Links the Telegram account the Mini App runs in (Telegram signs `initData`; the API checks it). */
   linkTelegram: (initData: string) => api<UserResponse>('/profile/telegram', { method: 'POST', body: { initData } }).then((r) => r.user),
   setTelegramAlerts: (telegramAlerts: boolean) => api<UserResponse>('/profile', { method: 'PATCH', body: { telegramAlerts } }).then((r) => r.user),
+  startTelegramConnect: () => api<TelegramConnect>('/profile/telegram/connect', { method: 'POST' }),
+  telegramConnectStatus: (id: string) => api<TelegramConnect>(`/profile/telegram/connect/${id}`),
+  confirmTelegramConnect: (id: string) => api<TelegramConnect>(`/profile/telegram/connect/${id}/confirm`, { method: 'POST' }),
+  cancelTelegramConnect: (id: string) => api<TelegramConnect>(`/profile/telegram/connect/${id}/cancel`, { method: 'POST' }),
   unlinkTelegram: () => api<UserResponse>('/profile/telegram', { method: 'DELETE' }).then((r) => r.user),
   sendEmailCode: () => api<{ ok: true }>('/profile/email/code', { method: 'POST' }),
   verifyEmail: (code: string) => api<UserResponse>('/profile/email/verify', { method: 'POST', body: { code } }).then((r) => r.user),

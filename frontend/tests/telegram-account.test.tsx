@@ -105,10 +105,10 @@ describe('Telegram card (settings)', () => {
     expect(setTelegramAlerts).toHaveBeenCalledWith(false);
   });
 
-  it('outside Telegram, explains where to link instead of offering a button that cannot work', () => {
+  it('outside Telegram, offers Connect Telegram (through the bot) instead of the Mini App link button', () => {
     render(<TelegramCard user={makeUser()} />);
-    expect(screen.queryByRole('button', { name: /Link/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open Mella in Telegram' })).toHaveAttribute('href', 'https://t.me/MellaBidsBot?startapp');
+    expect(screen.queryByRole('button', { name: /Link this/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect Telegram' })).toBeInTheDocument();
   });
 });
 
