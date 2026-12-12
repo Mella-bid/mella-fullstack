@@ -20,11 +20,18 @@ export interface CodeTargets { telegramId?: string | null; email?: string | null
  */
 @Injectable()
 export class OneTimeCodesService {
-  constructor(private readonly prisma: PrismaService, @Inject(CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly prisma: PrismaService, @Inject(CONFIG) config: AppConfig) {
+    this.key = createHmac('sha256', config.jwtAccessSecret).update('mella:one-time-codes:v2').digest();
+  }
 
-  /** Keyed, so a leaked table cannot be reversed by trying all million codes. */
+  /**
+   * Keyed, so a leaked table cannot be reversed by trying all million codes. The key is derived from the
+   * server secret for this one purpose, so it is never the same key that signs sign-in tokens.
+   */
+  private readonly key: Buffer;
+
   private hash(id: string, code: string) {
-    return createHmac('sha256', this.config.jwtAccessSecret).update(`one-time-code:${id}:${code}`).digest('hex');
+    return createHmac('sha256', this.key).update(`${id}:${code}`).digest('hex');
   }
 
   /** Null when the account has asked too often. */

@@ -28,7 +28,7 @@ export async function createTestApp(extraControllers: Type<unknown>[] = []): Pro
 
 /** Wipes every table (append-only triggers do not fire on TRUNCATE) and re-seeds the RBAC catalogue. */
 export async function resetDb(prisma: PrismaService) {
-  await prisma.$executeRawUnsafe('TRUNCATE "User", "ActivityLog", "Department", "Role", "Permission", "AuctionCategory", "SystemSetting" RESTART IDENTITY CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE "User", "ActivityLog", "LoginThrottle", "Department", "Role", "Permission", "AuctionCategory", "SystemSetting" RESTART IDENTITY CASCADE');
   await seedRbac(prisma);
 }
 

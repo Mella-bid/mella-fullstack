@@ -18,11 +18,20 @@ export class ApiError extends Error {
 }
 
 let refreshInFlight: Promise<boolean> | null = null;
+const REFRESH_RACE_WAIT_MS = 750;
 
 /** One refresh at a time, shared by every request that needs it (refresh tokens are single-use). */
 function refreshSession(): Promise<boolean> {
   refreshInFlight ??= fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
-    .then((r) => r.ok)
+    .then(async (r) => {
+      if (r.ok) return true;
+      // Another tab renewed the session a moment earlier: give its new cookies time to land, then retry.
+      if (r.status === 409 && (await parse(r))?.code === 'REFRESH_RACE') {
+        await new Promise((done) => setTimeout(done, REFRESH_RACE_WAIT_MS));
+        return true;
+      }
+      return false;
+    })
     .catch(() => false)
     .finally(() => { refreshInFlight = null; });
   return refreshInFlight;

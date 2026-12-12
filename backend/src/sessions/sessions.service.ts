@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { AppConfig, CONFIG } from '../config/configuration';
 import { generateOpaqueToken, sha256 } from '../common/utils/crypto';
@@ -9,6 +9,8 @@ import { notice } from '../notifications/messages';
 
 /** A token reused this soon after rotation is treated as a multi-tab race, not theft. */
 const REUSE_GRACE_MS = 10_000;
+/** Answer to a refresh that lost a race with another tab. The cookies must be left alone: the winner's are valid. */
+export const REFRESH_RACE = 'REFRESH_RACE';
 
 @Injectable()
 export class SessionsService {
@@ -55,6 +57,7 @@ export class SessionsService {
    */
   async rotate(rawToken: string, ctx: RequestContext) {
     const invalid = () => new UnauthorizedException({ message: 'Your session has expired. Please sign in again.', code: 'SESSION_EXPIRED' });
+    const raced = () => new ConflictException({ message: 'Your session was just renewed in another tab. Try again.', code: REFRESH_RACE });
     const token = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(rawToken) }, include: { session: true } });
     if (!token) throw invalid();
 
@@ -67,11 +70,11 @@ export class SessionsService {
     }
 
     if (token.usedAt) {
-      if (now.getTime() - token.usedAt.getTime() > REUSE_GRACE_MS) {
-        await this.revoke(session.id, 'token_reuse');
-        await this.activity.log(session.userId, 'TOKEN_REUSE_DETECTED', ctx, { sessionId: session.id });
-        await this.notifications.create(session.userId, 'SECURITY', notice('account.tokenReuse'));
-      }
+      // Another tab just renewed this session: its new cookies are on their way. Not an error worth signing out for.
+      if (now.getTime() - token.usedAt.getTime() <= REUSE_GRACE_MS) throw raced();
+      await this.revoke(session.id, 'token_reuse');
+      await this.activity.log(session.userId, 'TOKEN_REUSE_DETECTED', ctx, { sessionId: session.id });
+      await this.notifications.create(session.userId, 'SECURITY', notice('account.tokenReuse'));
       throw invalid();
     }
 
@@ -84,8 +87,14 @@ export class SessionsService {
       await tx.session.update({ where: { id: session.id }, data: { lastUsedAt: now, ipAddress: ctx.ip, userAgent: ctx.userAgent, deviceLabel: describeDevice(ctx.userAgent) } });
       return true;
     });
-    if (!claimed) throw invalid();
+    if (!claimed) throw raced();
     return { session, refreshToken: nextRaw };
+  }
+
+  /** The live session a refresh token belongs to, if any (used by sign-out when the access cookie has lapsed). */
+  async findByRefreshToken(rawToken: string) {
+    const token = await this.prisma.refreshToken.findUnique({ where: { tokenHash: sha256(rawToken) }, select: { session: { select: { id: true, userId: true } } } });
+    return token?.session ?? null;
   }
 
   /** Records a password re-confirmation, unlocking sensitive admin actions for the re-auth window. */

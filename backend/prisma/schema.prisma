@@ -320,6 +320,20 @@ model Session {
   @@index([expiresAt])
 }
 
+/// Failed sign-ins per account AND address. Locking per address means a stranger who types someone's email
+/// wrongly five times locks only themselves out, not the owner (a real risk before an auction closes).
+/// `subject` is "user:<id>", or "ident:<hash>" for an identifier with no account (so a lock looks the same).
+model LoginThrottle {
+  subject        String
+  ipAddress      String
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  @@id([subject, ipAddress])
+  @@index([updatedAt])
+}
+
 /// 6-digit codes for resetting a password or verifying an email. Only a keyed hash of the code is stored.
 model OneTimeCode {
   id         String    @id @default(uuid()) @db.Uuid

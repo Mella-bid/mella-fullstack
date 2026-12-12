@@ -55,6 +55,9 @@ describe('Telegram linking and sign-in (e2e)', () => {
     expect((await agent.post('/api/v1/profile/telegram').send({ initData: tampered }).expect(400)).body.code).toBe('TELEGRAM_INVALID');
     const old = await t.agent().post('/api/v1/auth/telegram').send({ initData: initData({ id: 1 }, { ageSeconds: 2 * 3600 }) }).expect(401);
     expect(old.body.code).toBe('TELEGRAM_EXPIRED');
+    // One-tap sign-in is stricter than linking: 20-minute-old init data no longer signs anyone in.
+    const stale = await t.agent().post('/api/v1/auth/telegram').send({ initData: initData({ id: 1 }, { ageSeconds: 20 * 60 }) }).expect(401);
+    expect(stale.body.code).toBe('TELEGRAM_EXPIRED');
     expect(await t.prisma.user.count({ where: { telegramId: { not: null } } })).toBe(0);
   });
 

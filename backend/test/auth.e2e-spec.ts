@@ -114,6 +114,41 @@ describe('Authentication (e2e)', () => {
       expect(acts).toHaveLength(1);
     });
 
+    it('locks only the address that failed: the owner can still sign in from elsewhere', async () => {
+      const { payload } = await registerAndSignIn(t);
+      const from = (ip: string) => t.agent().post('/api/v1/auth/login').set('X-Forwarded-For', ip);
+      for (let i = 0; i < 5; i++) await from('198.51.100.7').send({ identifier: payload.email, password: 'Wrong-pass-123' }).expect(401);
+      expect((await from('198.51.100.7').send({ identifier: payload.email, password: payload.password }).expect(429)).body.code).toBe('ACCOUNT_LOCKED');
+      await from('203.0.113.9').send({ identifier: payload.email, password: payload.password }).expect(200);
+      const n = await t.prisma.notification.findFirstOrThrow({ where: { type: 'SECURITY' }, orderBy: { createdAt: 'desc' } });
+      expect(n.body).toMatch(/You can still sign in/);
+    });
+
+    it('locks the whole account after too many failures spread over many addresses', async () => {
+      const { payload } = await registerAndSignIn(t);
+      const user = await t.prisma.user.findUniqueOrThrow({ where: { email: payload.email } });
+      await t.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 49 } });
+      await t.agent().post('/api/v1/auth/login').set('X-Forwarded-For', '198.51.100.20').send({ identifier: payload.email, password: 'Wrong-pass-123' }).expect(401);
+      const locked = await t.agent().post('/api/v1/auth/login').set('X-Forwarded-For', '203.0.113.30').send({ identifier: payload.email, password: payload.password }).expect(429);
+      expect(locked.body.code).toBe('ACCOUNT_LOCKED');
+    });
+
+    it('locks an unknown identifier the same way, so a lock does not reveal an account', async () => {
+      for (let i = 0; i < 5; i++) await t.agent().post('/api/v1/auth/login').send({ identifier: 'nobody@example.com', password: 'Wrong-pass-123' }).expect(401);
+      const res = await t.agent().post('/api/v1/auth/login').send({ identifier: 'Nobody@Example.com', password: 'Wrong-pass-123' }).expect(429);
+      expect(res.body.code).toBe('ACCOUNT_LOCKED');
+      const rows = await t.prisma.loginThrottle.findMany();
+      expect(JSON.stringify(rows)).not.toContain('nobody');
+    });
+
+    it('counts parallel failures exactly', async () => {
+      const { payload } = await registerAndSignIn(t);
+      await Promise.all(Array.from({ length: 4 }, () => t.agent().post('/api/v1/auth/login').send({ identifier: payload.email, password: 'Wrong-pass-123' })));
+      const user = await t.prisma.user.findUniqueOrThrow({ where: { email: payload.email } });
+      expect(user.failedLoginAttempts).toBe(4);
+      expect((await t.prisma.loginThrottle.findFirstOrThrow()).failedAttempts).toBe(4);
+    });
+
     it('resets the failure counter after a successful sign-in', async () => {
       const { payload } = await registerAndSignIn(t);
       for (let i = 0; i < 3; i++) await t.agent().post('/api/v1/auth/login').send({ identifier: payload.email, password: 'Wrong-pass-123' }).expect(401);
@@ -211,8 +246,23 @@ describe('Authentication (e2e)', () => {
       const login = await t.agent().post('/api/v1/auth/login').send({ identifier: payload.email, password: payload.password }).expect(200);
       const rtA = cookieValue(login, 'mella_rt')!;
       const next = await request(t.server).post('/api/v1/auth/refresh').set('Cookie', `mella_rt=${rtA}`).expect(200);
-      await request(t.server).post('/api/v1/auth/refresh').set('Cookie', `mella_rt=${rtA}`).expect(401);
+      const raced = await request(t.server).post('/api/v1/auth/refresh').set('Cookie', `mella_rt=${rtA}`).expect(409);
+      expect(raced.body.code).toBe('REFRESH_RACE');
+      // The loser must not delete the cookies: the winner's new ones may already be in the browser.
+      expect(cookiesFrom(raced).filter((c) => /^mella_(at|rt|auth)=/.test(c))).toEqual([]);
       await request(t.server).post('/api/v1/auth/refresh').set('Cookie', `mella_rt=${cookieValue(next, 'mella_rt')}`).expect(200);
+      expect(await t.prisma.session.count({ where: { revokedAt: { not: null } } })).toBe(0);
+    });
+
+    it('ends the session on sign-out even after the access cookie has lapsed', async () => {
+      const { payload } = await registerAndSignIn(t);
+      const login = await t.agent().post('/api/v1/auth/login').send({ identifier: payload.email, password: payload.password }).expect(200);
+      const rt = cookieValue(login, 'mella_rt')!;
+      // Only the refresh cookie is left, as in a browser 15 minutes later.
+      await request(t.server).post('/api/v1/auth/logout').set('Cookie', `mella_rt=${rt}`).expect(200);
+      const session = await t.prisma.session.findFirstOrThrow({ orderBy: { createdAt: 'desc' } });
+      expect(session.revokedReason).toBe('logout');
+      await request(t.server).post('/api/v1/auth/refresh').set('Cookie', `mella_rt=${rt}`).expect(401);
     });
 
     it('rejects missing and expired refresh tokens', async () => {
