@@ -81,12 +81,14 @@ export function verifyTelegramInitData(initData: string, botToken: string, maxAg
  * Verifies init data with the configured bot token and turns every failure into a clear API error.
  * `status` lets sign-in answer 401 and signed-in actions (linking) answer 400.
  */
-export function telegramIdentityOrThrow(botToken: string | undefined, initData: string, status: 400 | 401 = 401): TelegramIdentity {
+export function telegramIdentityOrThrow(
+  botToken: string | undefined, initData: string, status: 400 | 401 = 401, maxAgeSeconds = 3600,
+): TelegramIdentity {
   if (!botToken) {
     throw new ServiceUnavailableException({ message: 'Telegram sign-in is not set up yet.', code: 'TELEGRAM_NOT_CONFIGURED' });
   }
   try {
-    return verifyTelegramInitData(initData, botToken);
+    return verifyTelegramInitData(initData, botToken, maxAgeSeconds);
   } catch (e) {
     if (!(e instanceof TelegramInitDataError)) throw e;
     const expired = e.problem === 'EXPIRED';
@@ -98,6 +100,12 @@ export function telegramIdentityOrThrow(botToken: string | undefined, initData: 
     }, status);
   }
 }
+
+/**
+ * One-tap sign-in accepts init data for this long only: a copy that leaks (a log, a screenshot) stops working
+ * soon. Linking and registration keep the hour, since filling in a form can take a while.
+ */
+export const TELEGRAM_SIGN_IN_MAX_AGE_SECONDS = 15 * 60;
 
 /** A phone number a user shared from Telegram ("Share my phone number"), as Telegram signed it. */
 export interface TelegramContact { userId: string; phone: string }

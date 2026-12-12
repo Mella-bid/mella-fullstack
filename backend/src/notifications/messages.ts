@@ -20,6 +20,10 @@ export const MESSAGES = {
     en: ['Sign-in temporarily blocked', 'There were {attempts} failed sign-in attempts. Sign-in is paused for {minutes} minutes.'],
     am: ['መግባት ለጊዜው ታግዷል', '{attempts} ያልተሳኩ የመግቢያ ሙከራዎች ተደርገዋል። መግባት ለ{minutes} ደቂቃዎች ታግዷል።'],
   },
+  'account.lockedDevice': {
+    en: ['Failed sign-ins on your account', 'Someone entered a wrong password {attempts} times from one device. That device is blocked for {minutes} minutes. You can still sign in as usual. If this was not you, change your password.'],
+    am: ['ያልተሳኩ የመግቢያ ሙከራዎች', 'አንድ ሰው ከአንድ መሣሪያ {attempts} ጊዜ የተሳሳተ የይለፍ ቃል አስገብቷል። ያ መሣሪያ ለ{minutes} ደቂቃዎች ታግዷል። እርስዎ እንደተለመደው መግባት ይችላሉ። እርስዎ ካልሆኑ የይለፍ ቃልዎን ይቀይሩ።'],
+  },
   'account.tokenReuse': {
     en: ['A signed-in device was removed', 'We detected an old sign-in token being reused, so we signed that device out for your safety. If this was not you, change your password.'],
     am: ['አንድ መሣሪያ ከመለያዎ ወጥቷል', 'አሮጌ የመግቢያ መረጃ እንደገና ጥቅም ላይ ስለዋለ ለደህንነትዎ ሲባል ያንን መሣሪያ አስወጥተናል። እርስዎ ካልሆኑ የይለፍ ቃልዎን ይቀይሩ።'],

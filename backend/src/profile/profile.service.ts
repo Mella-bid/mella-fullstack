@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { clearAllLoginLocks } from '../auth/login-throttle';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../database/prisma.service';
 import { AppConfig, CONFIG } from '../config/configuration';
@@ -117,6 +118,7 @@ export class ProfileService {
       throw new BadRequestException({ message: 'Choose a password you have not used here before.', code: 'VALIDATION_FAILED', fieldErrors: { newPassword: ['Your new password must be different from the current one.'] } });
     }
     await this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(dto.newPassword), passwordChangedAt: new Date(), mustChangePassword: false, failedLoginAttempts: 0, lockedUntil: null } });
+    await clearAllLoginLocks(this.prisma, userId);
     const { revoked } = await this.sessions.revokeOthers(userId, sessionId, ctx, 'password_changed');
     await this.activity.log(userId, 'PASSWORD_CHANGED', ctx, { otherSessionsSignedOut: revoked });
     await this.notifications.create(userId, 'SECURITY', notice(revoked > 0 ? 'account.passwordChangedOthers' : 'account.passwordChanged'));

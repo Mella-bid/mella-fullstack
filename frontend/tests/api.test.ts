@@ -36,6 +36,22 @@ describe('api client', () => {
     expect(fetchMock.mock.calls.filter((c) => String(c[0]).endsWith('/auth/refresh'))).toHaveLength(1);
   });
 
+  it('waits and retries when another tab renewed the session first, without signalling expiry', async () => {
+    vi.useFakeTimers();
+    const onExpired = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    fetchMock
+      .mockResolvedValueOnce(json(401, { code: 'TOKEN_EXPIRED' }))
+      .mockResolvedValueOnce(json(409, { code: 'REFRESH_RACE' }))
+      .mockResolvedValueOnce(json(200, { data: 2 }));
+    const result = api('/profile');
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toEqual({ data: 2 });
+    expect(onExpired).not.toHaveBeenCalled();
+    window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    vi.useRealTimers();
+  });
+
   it('signals session expiry when refresh fails', async () => {
     const onExpired = vi.fn();
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);

@@ -26,6 +26,8 @@ export interface AppConfig {
   avatarMaxBytes: number;
   loginMaxAttempts: number;
   loginLockMinutes: number;
+  /** Wrong passwords from all addresses together before the whole account is locked. */
+  loginAccountMaxAttempts: number;
   /** Requests a minute per route: per user when signed in, per IP otherwise. */
   throttleLimit: number;
   /** Requests a minute per route and IP for public read-only pages (catalogue, auction pages, bid lists). */
@@ -129,6 +131,7 @@ export function loadConfiguration(env: NodeJS.ProcessEnv = process.env): AppConf
     avatarMaxBytes: num(env.AVATAR_MAX_BYTES, 2 * 1024 * 1024),
     loginMaxAttempts: num(env.LOGIN_MAX_ATTEMPTS, 5),
     loginLockMinutes: num(env.LOGIN_LOCK_MINUTES, 15),
+    loginAccountMaxAttempts: num(env.LOGIN_ACCOUNT_MAX_ATTEMPTS, 50),
     throttleLimit: num(env.THROTTLE_LIMIT, 120),
     throttlePublicReadLimit: num(env.THROTTLE_PUBLIC_READ_LIMIT, 600),
     throttleAuthIpLimit: num(env.THROTTLE_AUTH_IP_LIMIT, 100),

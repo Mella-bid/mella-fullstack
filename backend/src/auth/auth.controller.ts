@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpException, Inject, Post, Req, Res } from '@nestjs/common';
 import { AuthRateLimit } from '../common/rate-limit';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
@@ -12,6 +12,7 @@ import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from './cookies';
 import { toPublicUser } from '../users/user.mapper';
 import { JwtService } from '@nestjs/jwt';
 import { ACCESS_COOKIE } from './cookies';
+import { REFRESH_RACE, SessionsService } from '../sessions/sessions.service';
 
 @Controller({ path: 'auth', version: '1' })
 export class AuthController {
@@ -20,6 +21,7 @@ export class AuthController {
     private readonly resets: PasswordResetService,
     private readonly users: UsersService,
     private readonly jwt: JwtService,
+    private readonly sessions: SessionsService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -82,21 +84,26 @@ export class AuthController {
       setAuthCookies(res, this.config, r, r.session);
       return { user: r.user };
     } catch (e) {
-      clearAuthCookies(res, this.config);
+      // Losing a race with another tab is harmless: deleting the cookies here would throw away the winner's new ones.
+      if (!(e instanceof HttpException && (e.getResponse() as { code?: string })?.code === REFRESH_RACE)) clearAuthCookies(res, this.config);
       throw e;
     }
   }
 
-  /** Public so a user with an expired access token can still sign out; identity comes from the cookie if valid. */
+  /**
+   * Public so a user with an expired access token can still sign out. The session is found from the access
+   * cookie, or else from the refresh cookie: the browser drops the access cookie after 15 minutes, and the
+   * session must still end on the server then.
+   */
   @Public()
   @HttpCode(200)
   @Post('logout')
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const token: string | undefined = req.cookies?.[ACCESS_COOKIE];
-    if (token) {
-      const payload = await this.jwt.verifyAsync<{ sub: string; sid: string }>(token, { ignoreExpiration: true }).catch(() => null);
-      if (payload) await this.auth.logout(payload.sid, payload.sub, getRequestContext(req));
-    }
+    const payload = token ? await this.jwt.verifyAsync<{ sub: string; sid: string }>(token, { ignoreExpiration: true }).catch(() => null) : null;
+    const rawRefresh: string | undefined = req.cookies?.[REFRESH_COOKIE];
+    const session = payload ? { id: payload.sid, userId: payload.sub } : rawRefresh ? await this.sessions.findByRefreshToken(rawRefresh) : null;
+    if (session) await this.auth.logout(session.id, session.userId, getRequestContext(req));
     clearAuthCookies(res, this.config);
     return { ok: true };
   }

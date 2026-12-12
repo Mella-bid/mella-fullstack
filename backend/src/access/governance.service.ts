@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { clearAllLoginLocks } from '../auth/login-throttle';
 import { Prisma, RoleLevel, UserStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -227,6 +228,7 @@ export class GovernanceService {
         data: { passwordHash, passwordChangedAt: now, mustChangePassword: true, failedLoginAttempts: 0, lockedUntil: null },
       });
       await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now, revokedReason: 'password_reset' } });
+      await clearAllLoginLocks(tx, id);
       await this.audit.record(actor, { action: 'staff.password_reset', entityType: 'User', entityId: id, metadata: { reason: dto.reason } }, tx);
       await tx.notification.create({ data: { userId: id, type: 'SECURITY', title: 'Your password was reset', body: `${actor.fullName} set a temporary password for you and signed out all your devices. If you did not ask for this, tell a super admin.` } });
       return user;

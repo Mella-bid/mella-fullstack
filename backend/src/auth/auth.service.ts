@@ -15,7 +15,10 @@ import { toPublicUser } from '../users/user.mapper';
 import { ROLES } from '../database/rbac';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
 import { notice } from '../notifications/messages';
-import { telegramContactOrThrow, telegramIdentityOrThrow } from './telegram-init-data';
+import { TELEGRAM_SIGN_IN_MAX_AGE_SECONDS, telegramContactOrThrow, telegramIdentityOrThrow } from './telegram-init-data';
+import {
+  addressLockedUntil, clearAddressFailures, loginSubject, recordAccountFailure, recordAddressFailure, unknownSubject,
+} from './login-throttle';
 
 // OWASP-recommended argon2id parameters (19 MiB, 2 iterations, 1 lane).
 export const ARGON_OPTIONS = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
@@ -97,38 +100,41 @@ export class AuthService {
 
   async login(dto: LoginDto, ctx: RequestContext) {
     const rejected = () => new UnauthorizedException({ message: 'The details you entered are not correct.', code: 'INVALID_CREDENTIALS' });
+    const lockedOut = (until: Date) => {
+      const minutes = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000));
+      return new HttpException(
+        { message: `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`, code: 'ACCOUNT_LOCKED' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    };
+    const { loginMaxAttempts: max, loginAccountMaxAttempts: accountMax, loginLockMinutes: lockMinutes } = this.config;
     const user = await this.users.findByIdentifier(dto.identifier);
+    // Unknown identifiers are counted and locked the same way, so a lock does not reveal that an account exists.
+    const subject = user ? loginSubject(user.id) : unknownSubject(dto.identifier);
+
+    const addressLock = await addressLockedUntil(this.prisma, subject, ctx.ip);
+    if (addressLock) throw lockedOut(addressLock);
+    if (user?.lockedUntil && user.lockedUntil > new Date()) throw lockedOut(user.lockedUntil);
 
     if (!user) {
       // Equalise timing so response time does not reveal which accounts exist.
       this.dummyHash ??= hashPassword('mella-timing-equaliser');
       await argon2.verify(await this.dummyHash, dto.password).catch(() => false);
+      await recordAddressFailure(this.prisma, subject, ctx.ip, max, lockMinutes);
       await this.activity.log(null, 'LOGIN_FAILED', ctx, { reason: 'unknown_identifier' });
       throw rejected();
     }
 
-    if (user.lockedUntil && user.lockedUntil > new Date()) {
-      const minutes = Math.max(1, Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000));
-      throw new HttpException(
-        { message: `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`, code: 'ACCOUNT_LOCKED' },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
     const ok = await argon2.verify(user.passwordHash, dto.password).catch(() => false);
     if (!ok) {
-      const attempts = user.failedLoginAttempts + 1;
-      const lock = attempts >= this.config.loginMaxAttempts;
-      await this.prisma.user.update({
-        where: { id: user.id },
-        data: lock
-          ? { failedLoginAttempts: 0, lockedUntil: new Date(Date.now() + this.config.loginLockMinutes * 60_000) }
-          : { failedLoginAttempts: attempts },
-      });
+      const addressLocked = await recordAddressFailure(this.prisma, subject, ctx.ip, max, lockMinutes);
+      const accountLocked = await recordAccountFailure(this.prisma, user.id, accountMax, lockMinutes);
       await this.activity.log(user.id, 'LOGIN_FAILED', ctx);
-      if (lock) {
-        await this.activity.log(user.id, 'ACCOUNT_LOCKED', ctx);
-        await this.notifications.create(user.id, 'SECURITY', notice('account.locked', { attempts: this.config.loginMaxAttempts, minutes: this.config.loginLockMinutes }));
+      if (addressLocked || accountLocked) {
+        await this.activity.log(user.id, 'ACCOUNT_LOCKED', ctx, { scope: accountLocked ? 'account' : 'address' });
+        await this.notifications.create(user.id, 'SECURITY', accountLocked
+          ? notice('account.locked', { attempts: accountMax, minutes: lockMinutes })
+          : notice('account.lockedDevice', { attempts: max, minutes: lockMinutes }));
       }
       throw rejected();
     }
@@ -137,6 +143,7 @@ export class AuthService {
       throw new ForbiddenException({ message: 'This account is not active. Contact support for help.', code: 'ACCOUNT_INACTIVE' });
     }
 
+    await clearAddressFailures(this.prisma, subject, ctx.ip);
     await this.prisma.user.update({ where: { id: user.id }, data: { failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: new Date() } });
     const { session, refreshToken } = await this.sessions.create(user.id, ctx, !!dto.rememberMe);
     await this.activity.log(user.id, 'LOGIN_SUCCEEDED', ctx, { sessionId: session.id });
@@ -148,7 +155,7 @@ export class AuthService {
    * Telegram account. Staff always sign in with their password.
    */
   async telegramSignIn(initData: string, rememberMe: boolean, ctx: RequestContext) {
-    const tg = telegramIdentityOrThrow(this.config.telegramBotToken, initData, 401);
+    const tg = telegramIdentityOrThrow(this.config.telegramBotToken, initData, 401, TELEGRAM_SIGN_IN_MAX_AGE_SECONDS);
     const user = await this.users.findByTelegramId(tg.id);
     if (!user) {
       await this.activity.log(null, 'LOGIN_FAILED', ctx, { reason: 'telegram_not_linked' });

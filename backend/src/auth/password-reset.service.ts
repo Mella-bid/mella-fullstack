@@ -9,6 +9,7 @@ import { UsersService } from '../users/users.service';
 import { hashPassword } from './auth.service';
 import { ResetPasswordDto } from './dto/auth.dto';
 import { EmailService } from './email.service';
+import { clearAllLoginLocks } from './login-throttle';
 import { CODE_MINUTES, OneTimeCodesService } from './one-time-codes.service';
 import { TelegramBotService } from './telegram-bot.service';
 
@@ -91,6 +92,7 @@ export class PasswordResetService {
         },
       });
       await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now, revokedReason: 'password_reset' } });
+      await clearAllLoginLocks(tx, user.id);
       return true;
     });
     if (!done) throw invalid();
