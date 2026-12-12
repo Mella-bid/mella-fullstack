@@ -1,5 +1,6 @@
 import createIntlMiddleware from 'next-intl/middleware';
 import { NextResponse, type NextRequest } from 'next/server';
+import { SESSION_MARKER_COOKIE } from './lib/session';
 import { AREA_HEADER, isAdminPath, isAppLocale, isUnprefixedPath, LOCALE_COOKIE, localizePath, routing, stripLocale } from './i18n/routing';
 
 const intl = createIntlMiddleware(routing);
@@ -27,7 +28,7 @@ export function middleware(req: NextRequest) {
   }
 
   if (isUnprefixedPath(pathname)) {
-    if (req.cookies.has('mella_auth')) {
+    if (req.cookies.has(SESSION_MARKER_COOKIE)) {
       if (!isAdminPath(pathname)) return NextResponse.next();
       // The admin workspace is English-only: tell i18n/request.ts (the header never reaches the browser).
       const headers = new Headers(req.headers);

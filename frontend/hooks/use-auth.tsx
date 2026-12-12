@@ -22,6 +22,11 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 /**
+ * One provider for the whole site, in the root layout: the public pages, dashboard and admin all read the same
+ * state, so signing in or out anywhere shows everywhere at once. Server-rendered pages never depend on who is
+ * signed in (only the root layout reads the marker cookie, once per page load), so no stored page can show
+ * an old sign-in state.
+ *
  * `checkSession={false}` skips the first "who am I" call when the server already knows there is no session
  * (no session marker cookie): visitors who never signed in make no auth requests at all.
  */

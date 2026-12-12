@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { AnnouncementBanner } from '@/components/announcements/announcement-banner';
 import { DashboardShell } from '@/components/dashboard/shell';
 import { IntlProvider } from '@/components/i18n/intl-provider';
-import { AuthProvider } from '@/hooks/use-auth';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('dash.meta');
@@ -15,9 +14,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <IntlProvider area="dashboard">
       <AnnouncementBanner />
-      <AuthProvider>
-        <DashboardShell>{children}</DashboardShell>
-      </AuthProvider>
+      <DashboardShell>{children}</DashboardShell>
     </IntlProvider>
   );
 }
