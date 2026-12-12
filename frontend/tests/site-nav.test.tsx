@@ -25,7 +25,7 @@ describe('SiteNav', () => {
 
   it('shows Dashboard and an account menu once signed in, instead of Log in / Register', async () => {
     auth = { status: 'authenticated', user: makeUser() };
-    render(<SiteNav signedInHint />);
+    render(<SiteNav />);
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Register/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Dashboard/ })[0]).toHaveAttribute('href', '/dashboard');
@@ -42,27 +42,27 @@ describe('SiteNav', () => {
 
   it('gives staff a link to the admin workspace as well', async () => {
     auth = { status: 'authenticated', user: makeUser({ isStaff: true }) };
-    render(<SiteNav signedInHint />);
+    render(<SiteNav />);
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }));
     expect(screen.getByRole('menuitem', { name: 'Admin workspace' })).toHaveAttribute('href', '/admin');
   });
 
   it('has no hamburger menu: phones get a labelled account button and the bottom menu', () => {
     auth = { status: 'authenticated', user: makeUser() };
-    render(<SiteNav signedInHint />);
+    render(<SiteNav />);
     expect(screen.queryByRole('button', { name: /Open menu/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/dashboard/account');
   });
 
   it('holds the space while it checks a probable session, without flashing Log in', () => {
     auth = { status: 'loading', user: null };
-    render(<SiteNav signedInHint />);
+    render(<SiteNav />);
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument();
   });
 
   it('closes the account menu with Escape', async () => {
     auth = { status: 'authenticated', user: makeUser() };
-    render(<SiteNav signedInHint />);
+    render(<SiteNav />);
     await userEvent.click(screen.getByRole('button', { name: /Account menu/ }));
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();

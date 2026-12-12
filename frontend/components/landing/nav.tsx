@@ -89,7 +89,7 @@ function AccountMenu({ user, onSignOut }: { user: User; onSignOut: () => void })
  * signed in. The server passes a hint (the session marker cookie) so the right buttons appear at once;
  * the API then confirms who it is, and again whenever the tab comes back into view.
  */
-export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
+export function SiteNav() {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const { status, user, logout, refresh } = useAuth();
@@ -121,7 +121,7 @@ export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
         <AccountMenu user={user} onSignOut={signOut} />
       </>
     );
-  } else if (pending && signedInHint) {
+  } else if (pending) {
     // Probably signed in: hold the space of the signed-in buttons until the API confirms.
     desktopActions = <div className="flex items-center gap-2" aria-hidden><div className="h-10 w-32 animate-pulse rounded-full bg-white/15" /><div className="h-10 w-28 animate-pulse rounded-full bg-white/10" /></div>;
   } else {
@@ -159,7 +159,7 @@ export function SiteNav({ signedInHint = false }: { signedInHint?: boolean }) {
             <NextLink href="/dashboard/account" aria-label={t('account')} className="rounded-full">
               <Avatar name={user.fullName} src={user.avatarUrl} size={36} />
             </NextLink>
-          ) : pending && signedInHint ? (
+          ) : pending ? (
             <div aria-hidden className="size-9 animate-pulse rounded-full bg-white/15" />
           ) : (
             <Link href="/login" className="inline-flex h-10 items-center rounded-full bg-marigold-400 px-4 text-[0.95rem] font-bold text-night hover:bg-marigold-300">{t('logIn')}</Link>
